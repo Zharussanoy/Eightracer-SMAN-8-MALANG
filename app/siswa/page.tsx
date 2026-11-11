@@ -471,6 +471,7 @@ export default function SiswaDashboardPage() {
                 status: biodata.status,
               }}
               summaryCards={liveSummaryCards.length > 0 ? liveSummaryCards : undefined}
+              mapelData={liveMapelList.length > 0 ? liveMapelList : undefined}
             />
 
 
