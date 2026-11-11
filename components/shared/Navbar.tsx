@@ -1,17 +1,27 @@
 "use client";
 
-import { useState, Suspense } from "react";
+import { useState, useSyncExternalStore, Suspense } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { ChevronDown, Menu, X, ArrowUpRight } from "lucide-react";
 import { useUser } from "@/context/UserContext";
 
+const emptySubscribe = () => () => {};
+
 function NavbarContent() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [servicesDropdownOpen, setServicesDropdownOpen] = useState(false);
+  // Ensure server and initial client hydration render the same logged-out shell
+  // even if UserProvider updates from localStorage before this Suspense boundary hydrates.
+  const isHydrated = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
   const pathname = usePathname();
   const { isLoggedIn, currentUser, getDisplayRole } = useUser();
+  const showLoggedIn = isHydrated && isLoggedIn;
   const displayRole = getDisplayRole();
 
   const isHome = pathname === "/";
@@ -134,7 +144,7 @@ function NavbarContent() {
           </nav>
 
           {/* Sudut Kanan Atas: Login jika belum login, Profile jika sudah login */}
-          {isLoggedIn ? (
+          {showLoggedIn ? (
             <div className="hidden md:flex items-center gap-3">
               <Link
                 href="/profile"
@@ -208,7 +218,7 @@ function NavbarContent() {
       {mobileMenuOpen && (
         <div className="md:hidden border-t border-purple-100 bg-white px-4 pt-4 pb-6 space-y-4 animate-in slide-in-from-top-2 duration-150">
           {/* Card Profil jika sudah login */}
-          {isLoggedIn && (
+          {showLoggedIn && (
             <Link
               href="/profile"
               onClick={() => setMobileMenuOpen(false)}
@@ -283,7 +293,7 @@ function NavbarContent() {
           </div>
 
           {/* Tombol Masuk & Daftar jika belum login */}
-          {!isLoggedIn && (
+          {!showLoggedIn && (
             <div className="pt-4 border-t border-purple-100 flex flex-col gap-2">
               <Link
                 href="/login"

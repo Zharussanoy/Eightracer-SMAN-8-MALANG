@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans, Montserrat } from "next/font/google";
-import { Suspense } from "react";
 import "./globals.css";
 import { UserProvider } from "@/context/UserContext";
 import Navbar from "@/components/shared/Navbar";
@@ -43,15 +42,7 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col bg-white text-slate-900 selection:bg-purple-100 selection:text-purple-900">
         <UserProvider>
           {/* Universal Navbar aktif di SEMUA halaman */}
-          <Suspense
-            fallback={
-              <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-purple-100 h-20 transition-all">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between" />
-              </header>
-            }
-          >
-            <Navbar />
-          </Suspense>
+          <Navbar />
           <div className="flex-1 flex flex-col">
             {children}
           </div>
