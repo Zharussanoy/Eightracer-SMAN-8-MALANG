@@ -17,7 +17,7 @@ test("student views refresh on focus and while visible, withdraw old data, and c
   "@/lib/b4-recommendation-data":{recommendationRequest:async path=>{assert.equal(path,"/api/b4/rekomendasi?role=siswa");calls++;const value=values.shift();if(value instanceof Error)throw value;return value;}}
  };
  const compiled=ts.transpileModule(fs.readFileSync("components/b4/useStudentRecommendations.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
- const testModule={exports:{}};vm.runInNewContext(compiled,{module:testModule,exports:testModule.exports,require:id=>modules[id],AbortController,Error,document,window});
+ const testModule={exports:{}};vm.runInNewContext(compiled,{module:testModule,exports:testModule.exports,require:id=>modules[id],AbortController,AbortSignal,Error,document,window});
  testModule.exports.useStudentRecommendations();const cleanup=effect();await tick();
  assert.equal(state.value.data[0].key,"7-4");
  await events.get("focus")();await tick();assert.equal(state.value.data.length,0);
@@ -43,7 +43,7 @@ test("alumni list reloads the school-published data on focus and drops data with
  };
  const compiled=ts.transpileModule(fs.readFileSync("components/b4/StudentAlumniApi.tsx","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;
  const testModule={exports:{}},fetch=async path=>{assert.match(path,/^\/api\/b4\/student-alumni/);calls++;return calls===1?Response.json({data:[{id:1}],total:1}):Response.json({message:"Alumni tidak dipublikasikan."},{status:404});};
- vm.runInNewContext(compiled,{module:testModule,exports:testModule.exports,require:id=>modules[id]??require(id),AbortController,Error,document,window,fetch,console,URLSearchParams});
+ vm.runInNewContext(compiled,{module:testModule,exports:testModule.exports,require:id=>modules[id]??require(id),AbortController,AbortSignal,Error,document,window,fetch,console,URLSearchParams});
  testModule.exports.default();const cleanup=effect();await tick();
  assert.equal(states[5].data.total,1);
  await events.get("focus")();await tick();

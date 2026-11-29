@@ -1,4 +1,5 @@
 "use client";
+import ChatMessageText from "./ChatMessageText";
 import {useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {ArrowLeft,CheckCircle2,CircleAlert,GraduationCap,Pencil,Save,Search,Sparkles,X} from "lucide-react";
@@ -139,7 +140,7 @@ export default function AdminProgramRecommendationsApi(){
     <div className="bc4-programCardHead"><h3><GraduationCap size={25} aria-hidden="true"/>{displayTitle(p.name)}</h3>{closedByDate(p.closes)&&<span className="bc4-regChip bc4-regChip-closed">Pendaftaran ditutup</span>}</div>
     <p className="bc4-scholarCardMeta">{displayTitle(p.provider??"-")} · {displayTitle(p.level)}</p>
     <dl className="bc4-metrics bc4-cardFacts"><div><dt>Jenjang</dt><dd>{displayTitle(p.level)}</dd></div><div><dt>Durasi</dt><dd>{durationText(p.duration,p.durationUnit)}</dd></div><div className="bc4-cardPeriod"><dt>Periode Pendaftaran</dt><dd>{recommendationPeriod(p)}</dd></div></dl>
-    <div className="bc4-reason"><h4>Tentang Beasiswa</h4><p>{p.description?p.description.slice(0,220):"Pelajari persyaratan program dan analisis kecocokan siswa."}</p></div>
+    <div className="bc4-reason"><h4>Tentang Beasiswa</h4><ChatMessageText text={p.description?p.description.slice(0,220):"Pelajari persyaratan program dan analisis kecocokan siswa."}/></div>
     <button type="button" className="bc4-button bc4-cardDetail" onClick={()=>chooseProgram(p)}>Lihat Detail Beasiswa</button>
    </article>)}</div>
    {!catalog.data.length&&<div className="bc4-empty"><p>Belum ada beasiswa aktif. Tambahkan informasi melalui Basis Data Beasiswa.</p></div>}
@@ -159,7 +160,7 @@ export default function AdminProgramRecommendationsApi(){
   {closed&&<div className="bc4-programNotice" role="status"><CircleAlert size={20} aria-hidden="true"/><p>Pendaftaran program ini sudah ditutup. Informasi dan kriteria tetap dapat diperbarui, tetapi analisis siswa dinonaktifkan sampai program dibuka kembali.</p></div>}
   {current?.error&&<div className="bc4-programNotice bc4-programNoticeError" role="alert"><CircleAlert size={20} aria-hidden="true"/><p>{current.error}</p><button type="button" className="bc4-button" onClick={retryDetail}>Coba Lagi</button></div>}
   <div className="bc4-detailRecGrid bc4-generalDetail"><div>
-   <section className="bc4-panel"><h2>Tentang Beasiswa</h2><p>{description??"Deskripsi belum diisi. Lengkapi melalui Edit Informasi & Kriteria."}</p></section>
+   <section className="bc4-panel"><h2>Tentang Beasiswa</h2><ChatMessageText text={description??"Deskripsi belum tersedia. Lengkapi melalui Edit Informasi dan Kriteria."}/></section>
    <section className="bc4-panel" aria-labelledby="bc4-program-criteria">
     <h2 id="bc4-program-criteria">Kriteria Kelayakan</h2>
     {criteria.length?<ul className="bc4-criteriaReview">{criteria.map((c,index)=><li key={index}>

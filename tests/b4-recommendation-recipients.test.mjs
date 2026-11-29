@@ -42,7 +42,7 @@ test('a response for another scholarship cannot display its recipient',()=>{
  const result=render({data:value});assert.match(result.text,/belum dapat dimuat/);assert.ok(!result.text.includes(recipient.name));
 });
 test('loading, errors, and invalid IDs do not produce fictitious references',()=>{
- assert.match(render({}).text,/Memuat referensi/);
+ assert.match(render({}).text,/Memuat penerima beasiswa/);
  const error=render({error:'Unavailable'});assert.match(error.text,/belum dapat dimuat/);
  error.nodes.find(n=>n.type==='button').props.onClick();assert.equal(error.retried(),true);
  const invalid=render({},0);assert.equal(invalid.requested,null);assert.match(invalid.text,/belum dapat dimuat/);

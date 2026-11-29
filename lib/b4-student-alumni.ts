@@ -70,7 +70,7 @@ function event(value: unknown, index: number): StudentAlumniEvent {
     scholarships: (programs as unknown[] | undefined ?? []).map((value) => { const program = required(value); return { name: text(program.nama_beasiswa) ?? text(obj(program.beasiswa).nama_beasiswa), status: text(program.status_beasiswa ?? program.status) }; }).filter((item): item is { name: string; status: string | null } => item.name !== null) };
 }
 export interface StudentAlumniDetail { preview?:boolean; scholarshipEvidence: ScholarshipEvidence;
-  alumni: StudentAlumni; faculty: string | null; universityType: string | null; degree: string | null; admissionGrade: number | null; utbk: number | null;
+  alumni: StudentAlumni; faculty: string | null; facultySource?: string; universityType: string | null; degree: string | null; subAdmission: string | null; admissionGrade: number | null; utbk: number | null;
   admissionChoice: string | null; events: StudentAlumniEvent[];
 }
 export function parseStudentAlumniDetail(payload: unknown, requestedId: number): StudentAlumniDetail {
@@ -80,6 +80,37 @@ export function parseStudentAlumniDetail(payload: unknown, requestedId: number):
   const alumni = identity({ ...root, id: requestedId });
   const timeline = root.timeline;
   if (timeline !== undefined && !Array.isArray(timeline)) throw new Error("Data alumni belum dapat dibaca. Silakan coba lagi.");
-  return { preview:required(payload).preview===true, scholarshipEvidence: parseScholarshipEvidence(root.scholarship_summary), alumni, faculty: text(entry.fakultas), universityType: text(entry.jenis_pt) ?? text(obj(entry.perguruan_tinggi).jenis_pt), degree: text(entry.strata_pendidikan),
-    admissionGrade: number(entry.nilai_rapor_pendaftaran), utbk: number(entry.skor_utbk), admissionChoice: text(entry.pilihan_jurusan) ?? (number(entry.pilihan_ke) === null ? null : `Pilihan ${number(entry.pilihan_ke)}`), events: (timeline as unknown[] | undefined ?? []).map(event) };
+  const reference = verifiedFaculty(entry);
+  const events = (timeline as unknown[] | undefined ?? []).map(event);
+  if (Array.isArray(root.education_events)) {
+    const education = root.education_events.map(event);
+    for (const milestone of education) {
+      if (!events.some(existing => existing.label === milestone.label && existing.year === milestone.year && existing.date === milestone.date)) {
+        if (!events.some(existing => existing.kind === milestone.kind && existing.semester === null)) events.push(milestone);
+      }
+    }
+  }
+  return { preview:required(payload).preview===true, scholarshipEvidence: parseScholarshipEvidence(root.scholarship_summary), alumni, subAdmission: text(entry.sub_jalur_mandiri), faculty: text(entry.fakultas) ?? reference?.faculty ?? null, facultySource: text(entry.fakultas) ? undefined : reference?.source, universityType: text(entry.jenis_pt) ?? text(obj(entry.perguruan_tinggi).jenis_pt), degree: text(entry.strata_pendidikan),
+    admissionGrade: number(entry.nilai_rapor_pendaftaran), utbk: number(entry.skor_utbk), admissionChoice: text(entry.pilihan_jurusan) ?? (number(entry.pilihan_ke) === null ? null : `Pilihan ${number(entry.pilihan_ke)}`), events };
+}
+
+function verifiedFaculty(entry: Obj) {
+  const normalize = (value: string | null) => value?.trim().toLowerCase().replace(/\s+/g, " ");
+  const university = normalize(campus(entry.perguruan_tinggi));
+  const program = normalize(text(entry.program_studi))?.replace(/^s1\s+/, "");
+  if (university === "universitas negeri malang") {
+    if (program === "psikologi") return { faculty: "Fakultas Psikologi", source: "https://fpsi.um.ac.id/s1-psikologi/" };
+    if (program === "pendidikan akuntansi") return { faculty: "Fakultas Ekonomi dan Bisnis", source: "https://seleksi.um.ac.id/sarjana-dan-terapan/" };
+    if (program === "bahasa dan sastra inggris") return { faculty: "Fakultas Sastra", source: "https://seleksi.um.ac.id/sarjana-dan-terapan/" };
+  }
+  if (university === "universitas pelita harapan" && ["faculty of nursing, profesi ners", "profesi ners"].includes(program ?? "")) {
+    return { faculty: "Fakultas Keperawatan", source: "https://www.uph.edu/id/faculty/faculty-of-nursing/" };
+  }
+  if (["uin maulana malik ibrahim malang", "universitas islam negeri maulana malik ibrahim malang"].includes(university ?? "") && program === "perbankan syariah") {
+    return { faculty: "Fakultas Ekonomi", source: "https://fe.uin-malang.ac.id/perbankan-syariah/" };
+  }
+  if (university === "universitas brawijaya" && program === "antropologi") {
+    return { faculty: "Fakultas Ilmu Budaya", source: "https://antropologi-fib.ub.ac.id/wp-content/uploads/2025/01/Persebaran-Mata-Kuliah-Kurikulum-2024-Prodi-Antropologi-FIB-UB.pdf" };
+  }
+  return null;
 }

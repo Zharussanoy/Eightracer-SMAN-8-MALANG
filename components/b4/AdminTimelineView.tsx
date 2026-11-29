@@ -1,5 +1,6 @@
 "use client";
 
+import { displayTitle } from "@/lib/display-copy";
 import { useState } from "react";
 import { UserRound } from "lucide-react";
 import type { AlumniProfile, AlumniEvent, AlumniTimeline } from "@/lib/b4-alumni-legacy";
@@ -8,7 +9,7 @@ import FigmaIcon from "./FigmaIcon";
 const known = (value: string | number | null | undefined) => value ?? "Belum tercatat";
 const money = (value: number | null | undefined) => value == null ? "Belum tercatat" : `Rp${value.toLocaleString("id-ID")}`;
 const kipk = (value: boolean | null | undefined) => value == null ? "Belum tercatat" : value ? "Ya" : "Tidak";
-function scholarships(event?: AlumniEvent) { return event?.scholarships.length ? event.scholarships.map((item) => `${item.name}${item.status ? ` (${item.status})` : ""}`).join(", ") : "Belum tercatat"; }
+function scholarships(event?: AlumniEvent) { return event?.scholarships.length ? event.scholarships.map((item) => `${displayTitle(item.name)}${item.status ? ` (${displayTitle(item.status)})` : ""}`).join(", ") : "Belum tercatat"; }
 
 export default function AdminTimelineView({ data, profile, embedded = false }: { data: AlumniTimeline; profile?: AlumniProfile; embedded?: boolean }) {
   const events = profile?.id != null && data.events.some((item) => /^\d+:/.test(item.id)) ? data.events.filter((item) => item.id.startsWith(`${profile.id}:`)) : data.events;
@@ -28,7 +29,7 @@ export default function AdminTimelineView({ data, profile, embedded = false }: {
       <div className="bc4-current"><h3>Progres Terakhir Tercatat</h3><dl className="bc4-metrics">{[["Semester", latest?.semester], ["IPK", latest?.ipk], ["Beasiswa", scholarships(latest)], ["Status KIP-K", kipk(latest?.kipk)], ["UKT/Semester", money(latest?.ukt)]].map(([label, value]) => <div key={String(label)}><dt>{label}</dt><dd>{known(value)}</dd></div>)}</dl></div></div>}
     <section className="bc4-section"><h2 className="bc4-sectionHeading">Perjalanan Pendidikan SMA</h2>{school.length ? <ol className="bc4-schoolTimeline">{school.map((item) => {
       const icon = /masuk.*sma/i.test(item.kind) ? "school" : /perguruan|masuk.*pt/i.test(item.kind) ? "university" : "graduate";
-      return <li key={item.id}><span className="bc4-stageIcon"><FigmaIcon name={icon} size={36} /></span><h3>{item.kind.replaceAll("_", " ")}</h3><strong>{item.date ?? item.year ?? "Waktu belum tercatat"}</strong>{item.university && <p>{item.university}</p>}</li>;
+      return <li key={item.id}><span className="bc4-stageIcon"><FigmaIcon name={icon} size={36} /></span><h3>{item.kind.replaceAll("_", " ").replace(/^./u, (letter) => letter.toLocaleUpperCase("id-ID"))}</h3><strong>{item.date ?? item.year ?? "Waktu belum tercatat"}</strong>{item.university && <p>{item.university}</p>}</li>;
     })}</ol> : <p className="bc4-empty">Belum ada riwayat sekolah yang dikirim BE.</p>}</section>
     <section className="bc4-section"><h2 className="bc4-sectionHeading">Perjalanan Pendidikan Perguruan Tinggi</h2><div className="bc4-semesterScroll"><ol className="bc4-semesterTimeline">{semesters.map((semester) => {
       const records = progress.filter((item) => item.semester === semester);

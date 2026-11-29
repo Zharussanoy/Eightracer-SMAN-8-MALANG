@@ -15,7 +15,7 @@ export function AnalyticsBars({ data, label }: { data: AnalyticsBar[]; label: st
 export function AnalyticsDistribution({ data }: { data: AnalyticsBar[] }) {
   const max = Math.max(0, ...data.map((item) => item.count ?? 0));
   return data.length ? <div className="b4-scholarshipBars">{data.map((item, index) => <div className="b4-scholarshipBarRow" key={`${item.label}:${index}`}>
-    <div><span>{displayTitle(item.label)}</span><strong>{item.count === null ? "Belum tercatat" : `${item.count.toLocaleString("id-ID")} Alumni`}</strong></div>
+    <div><span>{displayTitle(item.label)}</span><strong>{item.count === null ? "Belum tercatat" : `${item.count.toLocaleString("id-ID")} alumni`}</strong></div>
     <span className="b4-scholarshipTrack"><span style={{ width: `${item.count !== null && max > 0 ? item.count / max * 100 : 0}%` }} /></span>
   </div>)}</div> : <p className="bc4-empty">Belum ada distribusi beasiswa yang tercatat.</p>;
 }

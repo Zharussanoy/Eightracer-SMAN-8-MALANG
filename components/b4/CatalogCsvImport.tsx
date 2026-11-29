@@ -114,7 +114,7 @@ export default function CatalogCsvImport({ onSaved }: { onSaved: () => void }) {
         </div>
         <details className="bc4-templateGuide">
           <summary>Panduan Pengisian CSV / Excel</summary>
-          <p>Isi satu beasiswa per baris. Kolom informasi beasiswa dan syarat kriteria kini telah <strong>digabung dalam satu tabel</strong> tanpa perlu berpindah tab atau menulis format JSON.</p>
+          <p>Isi satu program per baris. Masukkan informasi dan persyaratan beasiswa pada kolom yang tersedia.</p>
           <p>Pilihan Jenis Kriteria: Nilai TKA, Rata-rata Rapor, Rapor Kelas 12, Penghasilan Orang Tua, Kehadiran (%), Jumlah Prestasi, Jumlah Organisasi, Poin Karakter, IPK, Semester Kuliah.</p>
           <p>Operator yang didukung: &gt;=, &lt;=, =, !=, &gt;, &lt;. Kolom syarat tambahan (nama_kriteria_2, tipe_kriteria_2, dsb) dapat ditambahkan langsung pada baris yang sama bila beasiswa memiliki lebih dari satu kriteria.</p>
         </details>

@@ -15,12 +15,12 @@ export function useStudentRecommendations(){
    if(running||disposed)return;
    running=true;
    try{
-    const value=await recommendationRequest<{data:StudentRecommendation[];state?:string;generatedAt?:string|null}>("/api/b4/rekomendasi?role=siswa");
+    const value=await recommendationRequest<{data:StudentRecommendation[];state?:string;generatedAt?:string|null}>("/api/b4/rekomendasi?role=siswa",{signal:AbortSignal.timeout(20_000)});
     if(!disposed)setResult({...value,owner:String(currentUser.id)});
    }catch(error){
     if(disposed)return;
     if(error&&typeof error==="object"&&"status" in error&&error.status===401){void refreshSession();router.replace("/login");}
-    setResult({owner:String(currentUser.id),error:error instanceof Error?error.message:"Rekomendasi belum dapat dimuat."});
+    setResult({owner:String(currentUser.id),error:error instanceof Error&&["TimeoutError","AbortError"].includes(error.name)?"Hasil rekomendasi terlalu lama dimuat. Periksa koneksi lalu muat ulang halaman.":error instanceof Error?error.message:"Rekomendasi belum dapat dimuat."});
    }finally{running=false;}
   }
   const visible=()=>{if(document.visibilityState==="visible")void refresh();};

@@ -17,7 +17,7 @@ export default function StudentRecommendationAlumniReferences({ scholarshipId }:
   return <section className="bc4-panel">
     <h2>Referensi dari Jejak Alumni</h2>
     {failed ? <div role="alert"><p>Referensi alumni belum dapat dimuat.</p>{valid && <button type="button" className="bc4-button" onClick={catalog.retry}>Coba Lagi</button>}</div>
-      : !recipients ? <p role="status">Memuat referensi alumni…</p>
+      : !recipients ? <p role="status">Memuat penerima beasiswa yang tercatat. Tunggu sebentar.</p>
       : recipients.data.length ? <>
         <div className="bc4-recipientList">{recipients.data.map(alumni => <article className="bc4-yellowCard bc4-referenceAlumni" key={alumni.admissionId}>
           <div className="bc4-profile" style={{ padding: 0, border: 0 }}>

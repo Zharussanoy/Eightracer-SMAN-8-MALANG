@@ -22,7 +22,7 @@ function harness(file,mocks={}){
  modules['@/lib/b4-recommendation-data']={recommendationRequest:defer};
  modules['@/lib/b4-alumni-api']={getAlumniTimeline:defer,getAlumniDetail:defer};
  vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,
-  {module:compiledModule,exports:compiledModule.exports,require:id=>modules[id]??require(id),fetch:defer,Error,URLSearchParams,document:{...listeners,visibilityState:'visible'},window:{...listeners,setInterval:fn=>{intervals.set(1,fn);return 1;},clearInterval:id=>intervals.delete(id)},setTimeout:fn=>{timers.push(fn);return 1;},clearTimeout:()=>{}});
+  {module:compiledModule,exports:compiledModule.exports,require:id=>modules[id]??require(id),fetch:defer,Error,AbortSignal,URLSearchParams,document:{...listeners,visibilityState:'visible'},window:{...listeners,setInterval:fn=>{intervals.set(1,fn);return 1;},clearInterval:id=>intervals.delete(id)},setTimeout:fn=>{timers.push(fn);return 1;},clearTimeout:()=>{}});
  return {module:compiledModule,updates,effects,pending,events,intervals,timers};
 }
 for(const reject of [false,true])test(`recommendation request ${reject?'failure':'success'} after leaving page cannot update state`,async()=>{
@@ -32,7 +32,7 @@ for(const reject of [false,true])test(`recommendation request ${reject?'failure'
  await tick();assert.equal(h.updates.length,0);assert.equal(h.events.size,0);assert.equal(h.intervals.size,0);
 });
 test('student alumni response after cleanup does not refresh session or update state',async()=>{
- const h=harness('components/b4/StudentAlumniApi.tsx');h.module.exports.default();const cleanup=h.effects[0]();cleanup();
+ const h=harness('components/b4/StudentAlumniApi.tsx');h.module.exports.default();const cleanup=h.effects.at(-1)();cleanup();
  h.pending[0].resolve(Response.json({message:'Expired'},{status:401}));await tick();assert.equal(h.updates.length,0);assert.equal(h.intervals.size,0);
 });
 test('admin detail and timeline ignore late responses after navigating away',async()=>{

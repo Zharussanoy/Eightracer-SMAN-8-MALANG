@@ -37,13 +37,13 @@ export default function ScholarshipChatApi({recommendationId,targetLevel}:{recom
   try{
    const overview=isRecommendationRequest(question);
    const focused=conversation.current.userId===String(currentUser.id)?conversation.current.scholarshipId:selected;
-   if(overview){
+   if(overview && !selected){
     const generated=await recommendationRequest<({data:StudentRecommendation[];state:"ready"}|(ScholarshipChatReply&{state:"general_information"}))>("/api/b4/recommendations/generate",{method:"POST",body:(targetLevel??(context&&["SMA","Kuliah"].includes(context.level??"")?context.level:undefined))?{target_jenjang:targetLevel??context?.level}:{}});
     if(generated.state==="general_information"){
      const reply=focused?await recommendationRequest<ScholarshipChatReply>("/api/b4/recommendations/chat",{method:"POST",body:{message:question.trim(),beasiswa_id:focused,...(targetLevel?{target_jenjang:targetLevel}:{})}}):generated;
      setMessages(v=>[...v,{role:"bot",text:reply.answer}]);
      conversation.current={userId:String(currentUser.id),scholarshipId:reply.scholarshipId??focused};
-     setMode("Informasi umum beasiswa; kecocokan pribadi belum dihitung.");
+     setMode("Informasi umum beasiswa. Kecocokan pribadi belum dihitung.");
      return;
     }
     setCalculated(generated.data);
@@ -56,7 +56,7 @@ export default function ScholarshipChatApi({recommendationId,targetLevel}:{recom
     return;
    }
    const remembered=conversation.current.userId===String(currentUser.id)?conversation.current.scholarshipId:undefined;
-   const programId=overview?undefined:(remembered??selected);
+   const programId=selected ? (remembered??selected) : overview ? undefined : remembered;
    const reply=await recommendationRequest<ScholarshipChatReply>("/api/b4/recommendations/chat",{method:"POST",body:{message:question.trim(),...(targetLevel?{target_jenjang:targetLevel}:{}),...(programId?{beasiswa_id:programId}:{})}});
    conversation.current={userId:String(currentUser.id),scholarshipId:reply.scholarshipId??undefined};
    const choices=reply.suggestions.length?"\n\n**Program yang bisa kamu bahas:**\n"+reply.suggestions.map(v=>"- "+v.name).join("\n")+"\n\nKetik nama program yang ingin kamu pelajari, ya.":"";
@@ -73,18 +73,19 @@ export default function ScholarshipChatApi({recommendationId,targetLevel}:{recom
   finally{lock.current=false;setBusy(false);}
  }
  return <B4Shell student showDemoProfile={false} title="AI Rekomendasi Beasiswa" description="Pelajari informasi dan alasan kecocokan beasiswa yang direkomendasikan untukmu." dataNote="">
-  {selected&&programInfo.error&&<p role="alert">Informasi beasiswa ini belum dapat dimuat. Kembali ke katalog untuk memilih program.</p>}
+  {selected&&programInfo.error&&<p role="alert">Informasi beasiswa ini belum dapat dimuat. <button type="button" className="bc4-button" onClick={programInfo.retry}>Coba Lagi</button></p>}
+  {selected&&!contextReady&&!programInfo.error&&<p role="status" aria-live="polite">Memuat informasi beasiswa yang kamu pilih. Kolom pertanyaan akan aktif setelah informasi tersedia.</p>}
   <section className="bc4-chat"><header className="bc4-chatHeader"><FigmaIcon name="bot" size={36}/><div><h2>Eightracer AI</h2><p>Asisten Informasi Beasiswa</p></div></header>
    <div className="bc4-chatMessages" aria-live="polite"><div className="bc4-chatLine"><span className="bc4-botAvatar"><FigmaIcon name="botAvatar" size={30}/></span><div className="bc4-bubble"><p><strong>Hai {displayTitle(currentUser.name.trim().split(/\s+/)[0]||"teman")}! 👋🏻</strong></p><p>Aku siap membantumu mencari pilihan beasiswa, memahami persyaratannya, dan menyiapkan langkah berikutnya. Yuk, kita pelajari bersama! 🎓</p><p>Data yang belum tercatat akan dijelaskan sebagai belum diketahui. Hasil ini bukan keputusan penerimaan beasiswa.</p>{context&&recommendationId&&<p>Konteks percakapan: <strong>{displayTitle(context.name)}</strong></p>}{!messages.length&&<><h3>Mulai dengan Salah Satu Pertanyaan Berikut:</h3><div className="bc4-chatSuggestions">{questions.map(question=><button key={question} disabled={busy||!contextReady||cooldown>0||currentUser.role!=="siswa"} onClick={()=>void send(question)}>{question}</button>)}</div></>}</div></div>
     {messages.map((message,index)=>{
      const linked=recommendations.find(item=>item.key===message.recommendationId);
      return <div key={index} className={"bc4-chatLine "+(message.role==="user"?"bc4-chatUser":"")}>{message.role==="bot"&&<span className="bc4-botAvatar"><FigmaIcon name="botAvatar" size={30}/></span>}<div className="bc4-bubble">{message.role==="bot"?<ChatMessageText text={message.text}/>:<p>{message.text}</p>}{linked&&<div className="bc4-chatScholar"><h3><FigmaIcon name="graduate" size={25}/>{displayTitle(linked.name)}</h3><p>{displayTitle(linked.provider??"-")}</p><strong>Skor kecocokan: {linked.complete&&linked.score!==null?linked.score+"/100":"-"}</strong><Link className="bc4-button" href={"/siswa/rekomendasi-beasiswa/"+linked.key}>Lihat Detail</Link></div>}</div></div>;
     })}
-    {busy&&<div className="bc4-chatLine"><span className="bc4-botAvatar"><FigmaIcon name="botAvatar" size={30}/></span><div className="bc4-bubble"><p role="status">Memeriksa informasi beasiswa…</p></div></div>}<div ref={end}/>
+    {busy&&<div className="bc4-chatLine"><span className="bc4-botAvatar"><FigmaIcon name="botAvatar" size={30}/></span><div className="bc4-bubble"><p role="status">Sedang menyiapkan jawaban berdasarkan informasi beasiswa yang tersedia. Tunggu sebentar.</p></div></div>}<div ref={end}/>
    </div>
-   {messages.some(message=>message.role==="bot")&&<div className="bc4-chatFollowups"><h3>Pertanyaan yang bisa kamu ajukan ↗</h3><div className="bc4-chatSuggestions">{["Kenapa beasiswa ini sesuai untuk saya?","Apa yang perlu aku persiapkan?","Apa saja persyaratannya?"].map(question=><button type="button" key={question} disabled={busy||!contextReady||cooldown>0||currentUser.role!=="siswa"} onClick={()=>void send(question)}>{question}</button>)}</div></div>}
+   {messages.some(message=>message.role==="bot")&&<div className="bc4-chatFollowups"><h3>Pertanyaan Lanjutan</h3><div className="bc4-chatSuggestions">{["Kenapa beasiswa ini sesuai untuk saya?","Apa yang perlu aku persiapkan?","Apa saja persyaratannya?"].map(question=><button type="button" key={question} disabled={busy||!contextReady||cooldown>0||currentUser.role!=="siswa"} onClick={()=>void send(question)}>{question}</button>)}</div></div>}
    {messages.some(message=>message.role==="bot")&&<div className="bc4-chatFollowups">{recommendations.length?<Link className="bc4-button" href="/siswa/rekomendasi-beasiswa?hasil=1">Lihat Hasil Rekomendasi</Link>:<button type="button" className="bc4-button" disabled={busy||!contextReady||cooldown>0||currentUser.role!=="siswa"} onClick={()=>void send("Beasiswa apa yang cocok buat aku?")}>Hitung Rekomendasi Saya</button>}</div>}
-   <form className="bc4-chatInput" onSubmit={e=>{e.preventDefault();void send(input);}}><label className="b4-srOnly" htmlFor="b4-chat-question">Pertanyaan Tentang Beasiswa</label><input id="b4-chat-question" placeholder="Tulis pertanyaanmu tentang beasiswa…" value={input} maxLength={1000} disabled={busy||!contextReady||currentUser.role!=="siswa"} onChange={e=>setInput(e.target.value)}/><button type="submit" disabled={busy||!contextReady||cooldown>0||input.trim().length<3||currentUser.role!=="siswa"} aria-label={cooldown>0?"Tunggu "+cooldown+" detik":"Kirim pertanyaan"}><FigmaIcon name="send" size={30}/></button><small>{cooldown>0?"Tunggu "+cooldown+" detik. Pertanyaanmu tetap tersimpan.":mode??"Jawaban berdasarkan informasi yang tersedia."}</small></form>
+   <form className="bc4-chatInput" onSubmit={e=>{e.preventDefault();void send(input);}}><label className="b4-srOnly" htmlFor="b4-chat-question">Pertanyaan Tentang Beasiswa</label><input id="b4-chat-question" placeholder="Tulis pertanyaanmu tentang beasiswa…" value={input} maxLength={1000} disabled={busy||!contextReady||currentUser.role!=="siswa"} onChange={e=>setInput(e.target.value)}/><button type="submit" disabled={busy||!contextReady||cooldown>0||input.trim().length<3||currentUser.role!=="siswa"} aria-label={cooldown>0?"Tunggu "+cooldown+" detik":"Kirim pertanyaan"}><FigmaIcon name="send" size={30}/></button><small>{cooldown>0?"Tunggu "+cooldown+" detik. Pertanyaanmu tetap ada di kolom pesan.":mode??"Jawaban berdasarkan informasi yang tersedia."}</small></form>
   </section>
  </B4Shell>;
 }

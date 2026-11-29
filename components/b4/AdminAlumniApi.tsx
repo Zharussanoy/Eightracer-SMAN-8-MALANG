@@ -1,5 +1,6 @@
 "use client";
 
+import { displayTitle } from "@/lib/display-copy";
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -79,13 +80,13 @@ function Directory({ timeline }: { timeline: boolean }) {
     {(search || program || admission || cohort || university) && <button className="b4-resetFilters" onClick={() => { setSearch(""); setProgram(""); setAdmission(""); setCohort(""); setUniversity(""); setPage(1); }}>Reset pencarian dan filter</button>}
     {result.error ? <div className="bc4-empty"><p role="alert">{result.error}</p><button className="bc4-button" onClick={result.retry}>Coba lagi</button></div>
       : !data ? <p role="status">Memuat daftar alumni dari sekolah…</p> : timeline && data.data.length ? <>
-        <label className="bc4-field">Pilih alumni<select value={data.data.find((row) => row.id === selectedId)?.id ?? data.data[0].id} onChange={(e) => setSelectedId(Number(e.target.value))}>{data.data.map((row) => <option key={row.id} value={row.id}>{row.name} · {row.university ?? "PT belum tercatat"} · {row.program ?? "Prodi belum tercatat"}</option>)}</select></label>
+        <label className="bc4-field">Pilih alumni<select value={data.data.find((row) => row.id === selectedId)?.id ?? data.data[0].id} onChange={(e) => setSelectedId(Number(e.target.value))}>{data.data.map((row) => <option key={row.id} value={row.id}>{displayTitle(row.name)} · {row.university ?? "PT belum tercatat"} · {row.program ?? "Prodi belum tercatat"}</option>)}</select></label>
         <Timeline key={(data.data.find((row) => row.id === selectedId) ?? data.data[0]).id} id={String((data.data.find((row) => row.id === selectedId) ?? data.data[0]).studentId)} profile={data.data.find((row) => row.id === selectedId) ?? data.data[0]} />
         <div className="bc4-timelinePagination"><NumberPagination current={data.currentPage} last={data.lastPage} onChange={setPage} /></div>
       </> : <div className="b4-tableFrame">
         <div className="b4-tableScroll" role="region" aria-label="Daftar alumni" tabIndex={0}><table className="b4-table">
           <thead><tr><th>Nama Alumni</th><th>Perguruan Tinggi</th><th>Program Studi</th><th>Jalur Masuk</th><th>Status Penerimaan</th><th><span className="b4-srOnly">Aksi</span></th></tr></thead>
-          <tbody>{data.data.map((row) => <tr key={row.id}><td>{row.name}</td><td>{row.university ?? "Belum tercatat"}</td><td>{row.program ?? "Belum tercatat"}</td><td>{row.admission ?? "Belum tercatat"}</td><td>{row.status ?? "Belum tercatat"}</td><td><Link className="b4-detailButton" aria-label={`Lihat detail ${row.name}`} href={`/admin/alumni-perguruan-tinggi/informasi-detail?id=${row.id}`}>Lihat Detail</Link></td></tr>)}
+          <tbody>{data.data.map((row) => <tr key={row.id}><td>{displayTitle(row.name)}</td><td>{row.university ? displayTitle(row.university) : "Belum tercatat"}</td><td>{row.program ? displayTitle(row.program) : "Belum tercatat"}</td><td>{row.admission ? displayTitle(row.admission) : "Belum tercatat"}</td><td>{row.status ? displayTitle(row.status) : "Belum tercatat"}</td><td><Link className="b4-detailButton" aria-label={`Lihat detail ${displayTitle(row.name)}`} href={`/admin/alumni-perguruan-tinggi/informasi-detail?id=${row.id}`}>Lihat Detail</Link></td></tr>)}
             {!data.data.length && <tr><td colSpan={6}>Tidak ada alumni yang sesuai dengan pencarian dan filter.</td></tr>}</tbody>
         </table></div>
         <div className="b4-tableFooter"><p>Menampilkan {data.data.length ? (data.currentPage - 1) * data.perPage + 1 : 0}–{data.data.length ? (data.currentPage - 1) * data.perPage + data.data.length : 0} dari {data.total} penerimaan PT</p><NumberPagination current={data.currentPage} last={data.lastPage} onChange={setPage} /></div>
