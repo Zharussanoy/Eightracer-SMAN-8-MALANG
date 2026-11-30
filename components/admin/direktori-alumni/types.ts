@@ -41,7 +41,7 @@ export interface AlumniItem {
   statusPdss?: string; // PDSS ("Eligible", "Ya", "Tidak")
   statusPenerimaan: string;
   jenjang: string;
-  nilai: number;
+  nilai: number | null;
   skorUtbk?: number | null;
   sertifikat: string[]; // SERTIF
   jalurLainnya?: string;

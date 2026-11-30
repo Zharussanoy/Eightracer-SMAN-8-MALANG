@@ -21,7 +21,7 @@ import { INITIAL_ALUMNI } from "@/components/admin/direktori-alumni/mockData";
 import { apiFetch } from "@/lib/api";
 import { ApiAlumni, mapApiAlumniToItem } from "@/lib/alumni";
 import { FormDataPendataan } from "@/types/user";
-import { mapPendataanToItem, normalizePendataan, pendataanStorageKey, validatePendataan } from "@/lib/pendataan";
+import { mapPendataanToItem, normalizePendataan, pendataanStorageKey, upsertPendataan, validatePendataan } from "@/lib/pendataan";
 import { useUser } from "@/context/UserContext";
 
 // B3 records remain local until a backend write contract is available.
@@ -32,7 +32,7 @@ function withSavedPendataan(items: AlumniItem[], userId: string): AlumniItem[] {
     const data = normalizePendataan(JSON.parse(saved) as FormDataPendataan);
     if (validatePendataan(data)) return items;
     const item = mapPendataanToItem(data, `pendataan:${userId}`);
-    return [item, ...items.filter((entry) => entry.id !== item.id && entry.nisn !== item.nisn)];
+    return upsertPendataan(items, item);
   } catch {
     return items;
   }
@@ -153,6 +153,10 @@ function AlumniPageContent() {
   };
 
   const handleOpenEditModal = (alumni: AlumniItem) => {
+    if (alumni.id === `pendataan:${currentUser.id}`) {
+      setActiveTab("Formulir Pendataan");
+      return;
+    }
     setEditingAlumni(alumni);
     setShowFormModal(true);
   };
@@ -161,22 +165,6 @@ function AlumniPageContent() {
     alumniData: Omit<AlumniItem, "id">,
     editId?: string | null
   ) => {
-    if (editId === `pendataan:${currentUser.id}`) {
-      const saved = localStorage.getItem(pendataanStorageKey(currentUser.id));
-      if (!saved) throw new Error("Data pendataan lokal tidak ditemukan.");
-      const previous: FormDataPendataan = JSON.parse(saved);
-      const updated = normalizePendataan({
-        ...previous,
-        ...alumniData,
-        kelas: alumniData.kelas || "",
-        nomorWa: alumniData.nomorWa || "",
-        jenisKampus: alumniData.jenisKampus || "",
-        nilaiRapor: alumniData.nilai,
-      });
-      const error = validatePendataan(updated);
-      if (error) throw new Error(error);
-      localStorage.setItem(pendataanStorageKey(currentUser.id), JSON.stringify(updated));
-    }
     if (editId) {
       setAlumniList((prev) =>
         prev.map((item) =>
@@ -193,12 +181,6 @@ function AlumniPageContent() {
     setShowFormModal(false);
   };
   const handleImportComplete = () => {
-    apiFetch<{ data: ApiAlumni[] }>("/alumni?per_page=250")
-      .then((res) => setAlumniList(res.data.map(mapApiAlumniToItem)))
-      .catch((err) => console.error("Gagal refresh alumni:", err));
-  };
-
-  const refreshAlumni = () => {
     apiFetch<{ data: ApiAlumni[] }>("/alumni?per_page=250")
       .then((res) => {
         setAlumniList(withSavedPendataan(res.data.map(mapApiAlumniToItem), currentUser.id));
@@ -254,7 +236,7 @@ function AlumniPageContent() {
             role={currentRole}
             onSaveSuccess={(data) => {
               const item = mapPendataanToItem(data, `pendataan:${currentUser.id}`);
-              setAlumniList((previous) => [item, ...previous.filter((entry) => entry.id !== item.id && entry.nisn !== item.nisn)]);
+              setAlumniList((previous) => upsertPendataan(previous, item));
             }}
           />
         )}

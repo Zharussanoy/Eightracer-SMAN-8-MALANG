@@ -32,7 +32,10 @@ export interface UserProfile {
   linkedinUrl?: string;
 }
 
+export type SubtesUtbk = "kpu" | "kk" | "ppu" | "kbm" | "lbinSaintek" | "lbinSoshum" | "pm";
+
 export interface FormDataPendataan {
+  versiFormulir?: 2;
   nisn: string;
   nama: string;
   kelas: string;
@@ -49,8 +52,11 @@ export interface FormDataPendataan {
   jalur: "SNBP" | "SNBT" | "Mandiri" | string;
   jalurLainnya?: string;
   statusPenerimaan: string;
-  nilaiRapor: number;
+  nilaiRapor: number | null;
   skorUtbk?: number | null;
+  rincianUtbk?: Partial<Record<SubtesUtbk, number>>;
+  peringkatPdss?: number;
+  melampirkanSertifikatSnbp?: boolean;
   pekerjaan?: string;
   isKipk: boolean;
   pelamarKipk?: "YA" | "TIDAK" | "";
