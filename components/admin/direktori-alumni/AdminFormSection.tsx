@@ -1,13 +1,29 @@
 "use client";
+import { apiFetch } from "@/lib/api";
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { ArrowLeft, ArrowRight, ChevronDown } from "lucide-react";
 import { useUser } from "@/context/UserContext";
 import {
-  BEASISWA_OPTIONS, JALUR_OPTIONS, JENIS_KAMPUS_OPTIONS, KELAS_OPTIONS,
-  PILIHAN_OPTIONS, STRATA_OPTIONS, SUBTES_UTBK, WHATSAPP_PATTERN,
-  normalizePendataan, pendataanStorageKey, perluRincianUtbk,
-  validatePendataan, validatePendataanUtama,
+  BEASISWA_OPTIONS,
+  JALUR_OPTIONS,
+  JENIS_KAMPUS_OPTIONS,
+  KELAS_OPTIONS,
+  PILIHAN_OPTIONS,
+  STRATA_OPTIONS,
+  SUBTES_UTBK,
+  WHATSAPP_PATTERN,
+  normalizePendataan,
+  pendataanStorageKey,
+  perluRincianUtbk,
+  validatePendataan,
+  validatePendataanUtama,
 } from "@/lib/pendataan";
 import type { FormDataPendataan } from "@/types/user";
 import type { AdminRole } from "./types";
@@ -21,10 +37,24 @@ interface AdminFormSectionProps {
 }
 
 const JALUR_LAIN = JALUR_OPTIONS.filter(([value]) => value !== "SNBP");
-const YA_TIDAK = [["YA", "Ya"], ["TIDAK", "Tidak"]] as const;
-const PILIHAN_SNBP = [["1", "1"], ["2", "2"]] as const;
+const YA_TIDAK = [
+  ["YA", "Ya"],
+  ["TIDAK", "Tidak"],
+] as const;
+const PILIHAN_SNBP = [
+  ["1", "1"],
+  ["2", "2"],
+] as const;
 
-function Field({ label, help, children }: { label: string; help?: ReactNode; children: ReactNode }) {
+function Field({
+  label,
+  help,
+  children,
+}: {
+  label: string;
+  help?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <label className="pendataan-field">
       <span className="sr-only">{label}</span>
@@ -35,7 +65,11 @@ function Field({ label, help, children }: { label: string; help?: ReactNode; chi
 }
 
 function SelectField({
-  label, value, options, onChange, required = true,
+  label,
+  value,
+  options,
+  onChange,
+  required = true,
 }: {
   label: string;
   value: string;
@@ -46,12 +80,24 @@ function SelectField({
   return (
     <Field label={label}>
       <span className="pendataan-select">
-        <select className="pendataan-control" data-placeholder={!value} value={value} required={required}
-          onChange={(event) => onChange(event.target.value)}>
-          <option value="" disabled={required}>{label}</option>
+        <select
+          className="pendataan-control"
+          data-placeholder={!value}
+          value={value}
+          required={required}
+          onChange={(event) => onChange(event.target.value)}
+        >
+          <option value="" disabled={required}>
+            {label}
+          </option>
           {options.map((option) => {
-            const [key, text] = typeof option === "string" ? [option, option] : option;
-            return <option key={key} value={key}>{text}</option>;
+            const [key, text] =
+              typeof option === "string" ? [option, option] : option;
+            return (
+              <option key={key} value={key}>
+                {text}
+              </option>
+            );
           })}
         </select>
         <ChevronDown aria-hidden="true" size={17} />
@@ -61,7 +107,11 @@ function SelectField({
 }
 
 function RadioField({
-  label, name, value, options, onChange,
+  label,
+  name,
+  value,
+  options,
+  onChange,
 }: {
   label: string;
   name: string;
@@ -71,12 +121,21 @@ function RadioField({
 }) {
   return (
     <fieldset className="pendataan-radio-field">
-      <legend><span className="pendataan-required">*</span>{label}</legend>
+      <legend>
+        <span className="pendataan-required">*</span>
+        {label}
+      </legend>
       <div className="pendataan-radio-options">
         {options.map(([key, text]) => (
           <label key={key}>
-            <input type="radio" name={name} value={key} checked={value === key}
-              onChange={() => onChange(key)} required />
+            <input
+              type="radio"
+              name={name}
+              value={key}
+              checked={value === key}
+              onChange={() => onChange(key)}
+              required
+            />
             {text}
           </label>
         ))}
@@ -89,14 +148,17 @@ function Required() {
   return <span className="pendataan-required">*</span>;
 }
 
-function getBaseDraft(user: ReturnType<typeof useUser>["currentUser"]): FormDataPendataan {
+function getBaseDraft(
+  user: ReturnType<typeof useUser>["currentUser"],
+): FormDataPendataan {
   return {
     versiFormulir: 2,
     nisn: user.nisn ?? "",
     nama: "",
-    kelas: KELAS_OPTIONS.includes(user.kelas ?? "") ? user.kelas ?? "" : "",
+    kelas: KELAS_OPTIONS.includes(user.kelas ?? "") ? (user.kelas ?? "") : "",
     nomorWa: "",
-    angkatan: user.angkatan ?? (user.tahunLulus ? `Alumni ${user.tahunLulus}` : ""),
+    angkatan:
+      user.angkatan ?? (user.tahunLulus ? `Alumni ${user.tahunLulus}` : ""),
     tahunLulus: user.tahunLulus ?? 0,
     kampus: "",
     kampusKode: "",
@@ -112,11 +174,16 @@ function getBaseDraft(user: ReturnType<typeof useUser>["currentUser"]): FormData
   };
 }
 
-export default function AdminFormSection({ role = "alumni", onSaveSuccess }: AdminFormSectionProps) {
+export default function AdminFormSection({
+  role = "alumni",
+  onSaveSuccess,
+}: AdminFormSectionProps) {
   const { currentUser } = useUser();
   const storageKey = pendataanStorageKey(currentUser.id);
   const allowed = role === "alumni" || role === "admin";
-  const [drafts, setDrafts] = useState<Record<Mode, FormDataPendataan> | null>(null);
+  const [drafts, setDrafts] = useState<Record<Mode, FormDataPendataan> | null>(
+    null,
+  );
   const [mode, setMode] = useState<Mode>("lainnya");
   const [showScores, setShowScores] = useState(false);
   const [error, setError] = useState("");
@@ -132,10 +199,18 @@ export default function AdminFormSection({ role = "alumni", onSaveSuccess }: Adm
       try {
         const stored = localStorage.getItem(storageKey);
         if (stored) {
-          const data = normalizePendataan({ ...base, ...JSON.parse(stored) } as FormDataPendataan);
+          const data = normalizePendataan({
+            ...base,
+            ...JSON.parse(stored),
+          } as FormDataPendataan);
           const savedMode = data.jalur === "SNBP" ? "snbp" : "lainnya";
-          if (savedMode === "snbp" && data.melampirkanSertifikatSnbp === undefined) {
-            data.melampirkanSertifikatSnbp = data.sertifikat.some((item) => item.trim() && item.trim() !== "-");
+          if (
+            savedMode === "snbp" &&
+            data.melampirkanSertifikatSnbp === undefined
+          ) {
+            data.melampirkanSertifikatSnbp = data.sertifikat.some(
+              (item) => item.trim() && item.trim() !== "-",
+            );
           }
           next[savedMode] = data;
           setMode(savedMode);
@@ -154,9 +229,11 @@ export default function AdminFormSection({ role = "alumni", onSaveSuccess }: Adm
   }, [allowed, currentUser, storageKey]);
 
   if (!allowed) {
-    return <p className="rounded-3xl border border-slate-200 bg-white p-8 text-center text-sm">
-      Formulir Pendataan hanya dapat diakses oleh Alumni atau Admin.
-    </p>;
+    return (
+      <p className="rounded-3xl border border-slate-200 bg-white p-8 text-center text-sm">
+        Formulir Pendataan hanya dapat diakses oleh Alumni atau Admin.
+      </p>
+    );
   }
   if (!drafts) return <p role="status">Memuat formulir…</p>;
 
@@ -164,11 +241,15 @@ export default function AdminFormSection({ role = "alumni", onSaveSuccess }: Adm
   const snbp = mode === "snbp";
   const needsScores = !snbp && perluRincianUtbk(draft.jalur);
   const nextStep = !snbp && (!draft.jalur || needsScores) && !showScores;
-  const showAchievement = draft.jalur === "Mandiri Prestasi" ||
+  const showAchievement =
+    draft.jalur === "Mandiri Prestasi" ||
     Boolean(draft.beasiswa && draft.beasiswa !== "TIDAK");
 
   function update(fields: Partial<FormDataPendataan>) {
-    setDrafts((previous) => previous && { ...previous, [mode]: { ...previous[mode], ...fields } });
+    setDrafts(
+      (previous) =>
+        previous && { ...previous, [mode]: { ...previous[mode], ...fields } },
+    );
     setError("");
     setSuccess(false);
   }
@@ -190,72 +271,213 @@ export default function AdminFormSection({ role = "alumni", onSaveSuccess }: Adm
       jalur: snbp ? "SNBP" : draft.jalur,
       rincianUtbk: needsScores ? draft.rincianUtbk : undefined,
       peringkatPdss: snbp ? draft.peringkatPdss : undefined,
-      melampirkanSertifikatSnbp: snbp ? draft.melampirkanSertifikatSnbp : undefined,
-      sertifikat: keepCertificates ? draft.sertifikat.map((text) => text.trim()).filter(Boolean) : [],
+      melampirkanSertifikatSnbp: snbp
+        ? draft.melampirkanSertifikatSnbp
+        : undefined,
+      sertifikat: keepCertificates
+        ? draft.sertifikat.map((text) => text.trim()).filter(Boolean)
+        : [],
     });
-    const message = nextStep ? validatePendataanUtama(payload) : validatePendataan(payload);
+    const message = nextStep
+      ? validatePendataanUtama(payload)
+      : validatePendataan(payload);
     setError(message ?? "");
     if (message) return;
     if (nextStep) {
-      changeStep(true);
+      setSaving(true);
+
+      try {
+        await apiFetch("/alumni-form/step-1", {
+          method: "POST",
+          body: JSON.stringify({
+            strata_pendidikan: payload.jenjang,
+            program_studi: payload.jurusan,
+            nama_pt: payload.kampus,
+            jenis_pt: payload.jenisKampus,
+            jalur_masuk:
+              payload.jalur === "Lainnya"
+                ? payload.jalurLainnya
+                : payload.jalur,
+            pilihan_ke: payload.pilihanKe,
+            kontak_wa_terbaru: payload.nomorWa,
+            is_pelamar_kipk: payload.pelamarKipk === "YA",
+            beasiswa: payload.beasiswa || null,
+            lembaga_penyalur: payload.lembagaPenyalur || null,
+          }),
+        });
+
+        changeStep(true);
+      } catch (error) {
+        setError(
+          error instanceof Error ? error.message : "Data Step 1 gagal dikirim.",
+        );
+      } finally {
+        setSaving(false);
+      }
+
       return;
     }
 
     setSaving(true);
+
     try {
+      if (snbp) {
+        // Kirim data form SNBP
+      } else if (needsScores && showScores) {
+        // Kirim data Step 2: Skor UTBK
+        await apiFetch("/alumni-form/step-2", {
+          method: "POST",
+          body: JSON.stringify({
+            kpu: payload.rincianUtbk?.kpu ?? null,
+            kk: payload.rincianUtbk?.kk ?? null,
+            ppu: payload.rincianUtbk?.ppu ?? null,
+            kbm: payload.rincianUtbk?.kbm ?? null,
+            lbin_saintek: payload.rincianUtbk?.lbinSaintek ?? null,
+            lbin_soshum: payload.rincianUtbk?.lbinSoshum ?? null,
+            lbig: null,
+            pm: payload.rincianUtbk?.pm ?? null,
+            lampiran_prestasi:
+              payload.sertifikat
+                .map((item) => item.trim())
+                .filter(Boolean)
+                .join("\n") || null,
+          }),
+        });
+      } else {
+        // Kirim data jalur selain SNBP yang tidak memerlukan skor UTBK
+        await apiFetch("/alumni-form/step-1", {
+          method: "POST",
+          body: JSON.stringify({
+            strata_pendidikan: payload.jenjang,
+            program_studi: payload.jurusan,
+            nama_pt: payload.kampus,
+            jenis_pt: payload.jenisKampus,
+            jalur_masuk:
+              payload.jalur === "Lainnya"
+                ? payload.jalurLainnya
+                : payload.jalur,
+            pilihan_ke: payload.pilihanKe,
+            kontak_wa_terbaru: payload.nomorWa,
+            is_pelamar_kipk: payload.pelamarKipk === "YA",
+            beasiswa: payload.beasiswa,
+            lembaga_penyalur: payload.lembagaPenyalur,
+          }),
+        });
+      }
+
+      // Simpan salinan lokal setelah API berhasil
       localStorage.setItem(storageKey, JSON.stringify(payload));
+
       await onSaveSuccess?.(payload);
+
       setDrafts((previous) => previous && { ...previous, [mode]: payload });
+
       setSuccess(true);
-    } catch {
-      setError("Data gagal disimpan. Periksa penyimpanan browser dan coba lagi.");
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Data gagal dikirim ke server.",
+      );
     } finally {
       setSaving(false);
     }
   }
 
   const certificateField = (
-    <Field label={snbp ? "Sertifikat yang Dilampirkan" : "Lampiran Prestasi"}
-      help={snbp ? <>
-        <Required />Jika melampirkan sertifikat, tulis perolehan juara, nama kompetisi, tingkat, dan penyelenggara.
-        <br />Jika tidak melampirkan sertifikat, kolom ini akan menampilkan tanda “-”.
-      </> : <>
-        Tuliskan sertifikat yang dilampirkan <strong>(untuk UTBK, Mandiri Prestasi, atau Beasiswa Prestasi).</strong>
-        Contoh: Juara 3 Seni Teater Tradisi Pekan Seni Pelajar SMA/SMK Kota Malang 2025.
-      </>}>
-      <textarea className="pendataan-control" rows={1} disabled={snbp && draft.melampirkanSertifikatSnbp === false}
+    <Field
+      label={snbp ? "Sertifikat yang Dilampirkan" : "Lampiran Prestasi"}
+      help={
+        snbp ? (
+          <>
+            <Required />
+            Jika melampirkan sertifikat, tulis perolehan juara, nama kompetisi,
+            tingkat, dan penyelenggara.
+            <br />
+            Jika tidak melampirkan sertifikat, kolom ini akan menampilkan tanda
+            “-”.
+          </>
+        ) : (
+          <>
+            Tuliskan sertifikat yang dilampirkan{" "}
+            <strong>
+              (untuk UTBK, Mandiri Prestasi, atau Beasiswa Prestasi).
+            </strong>
+            Contoh: Juara 3 Seni Teater Tradisi Pekan Seni Pelajar SMA/SMK Kota
+            Malang 2025.
+          </>
+        )
+      }
+    >
+      <textarea
+        className="pendataan-control"
+        rows={1}
+        disabled={snbp && draft.melampirkanSertifikatSnbp === false}
         required={snbp && draft.melampirkanSertifikatSnbp === true}
         placeholder={snbp ? "Sertifikat yang Dilampirkan" : "Lampiran Prestasi"}
-        value={snbp && draft.melampirkanSertifikatSnbp === false ? "-" : draft.sertifikat.join("\n")}
-        onChange={(event) => update({ sertifikat: event.target.value.split("\n") })} />
+        value={
+          snbp && draft.melampirkanSertifikatSnbp === false
+            ? "-"
+            : draft.sertifikat.join("\n")
+        }
+        onChange={(event) =>
+          update({ sertifikat: event.target.value.split("\n") })
+        }
+      />
     </Field>
   );
 
   return (
-    <section className="pendataan-form" data-mode={mode} aria-labelledby="pendataan-heading">
-      <h2 id="pendataan-heading" className="sr-only" ref={heading} tabIndex={-1}>
+    <section
+      className="pendataan-form"
+      data-mode={mode}
+      aria-labelledby="pendataan-heading"
+    >
+      <h2
+        id="pendataan-heading"
+        className="sr-only"
+        ref={heading}
+        tabIndex={-1}
+      >
         {showScores ? "Pendataan Skor UTBK" : "Formulir Pendataan Alumni"}
       </h2>
       <div className="pendataan-switcher-wrap">
-        <div className="pendataan-switcher" role="group" aria-label="Jalur pendaftaran">
-          {([
-            ["lainnya", "SNBT, Mandiri, Kedinasan, Swasta/Negeri, Luar Negeri"],
-            ["snbp", "SNBP"],
-          ] as const).map(([key, label]) => (
-            <button key={key} type="button" disabled={saving} aria-pressed={mode === key}
+        <div
+          className="pendataan-switcher"
+          role="group"
+          aria-label="Jalur pendaftaran"
+        >
+          {(
+            [
+              [
+                "lainnya",
+                "SNBT, Mandiri, Kedinasan, Swasta/Negeri, Luar Negeri",
+              ],
+              ["snbp", "SNBP"],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              disabled={saving}
+              aria-pressed={mode === key}
               onClick={() => {
                 if (mode === key) return;
                 setMode(key);
                 setShowScores(false);
                 setError("");
                 setSuccess(false);
-              }}>
+              }}
+            >
               {label}
             </button>
           ))}
         </div>
         {showScores && (
-          <button className="pendataan-back" type="button" disabled={saving} onClick={() => changeStep(false)}>
+          <button
+            className="pendataan-back"
+            type="button"
+            disabled={saving}
+            onClick={() => changeStep(false)}
+          >
             <ArrowLeft size={19} aria-hidden="true" /> Kembali
           </button>
         )}
@@ -266,16 +488,36 @@ export default function AdminFormSection({ role = "alumni", onSaveSuccess }: Adm
           {showScores ? (
             <div className="pendataan-columns pendataan-score-columns">
               {SUBTES_UTBK.map(([key, label, description]) => (
-                <Field key={key} label={label} help={<><Required />{label}<br />{description}</>}>
-                  <input className="pendataan-control" type="number" inputMode="decimal" min={0} max={1000} step="any" required
-                    placeholder={label} value={draft.rincianUtbk?.[key] ?? ""}
+                <Field
+                  key={key}
+                  label={label}
+                  help={
+                    <>
+                      <Required />
+                      {label}
+                      <br />
+                      {description}
+                    </>
+                  }
+                >
+                  <input
+                    className="pendataan-control"
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    max={1000}
+                    step="any"
+                    required
+                    placeholder={label}
+                    value={draft.rincianUtbk?.[key] ?? ""}
                     onChange={(event) => {
                       const { value, valueAsNumber } = event.target;
                       const rincianUtbk = { ...draft.rincianUtbk };
                       if (value === "") delete rincianUtbk[key];
                       else rincianUtbk[key] = valueAsNumber;
                       update({ rincianUtbk });
-                    }} />
+                    }}
+                  />
                 </Field>
               ))}
               {certificateField}
@@ -283,116 +525,313 @@ export default function AdminFormSection({ role = "alumni", onSaveSuccess }: Adm
           ) : (
             <>
               <div className="pendataan-columns">
-                <Field label="Nama Lengkap" help={<><Required />Gunakan huruf kapital.<br />Contoh: ADITYA PUTRA PRATAMA</>}>
-                  <input className="pendataan-control" placeholder="Nama Lengkap" autoComplete="name" value={draft.nama}
-                    required onChange={(event) => update({ nama: event.target.value.toUpperCase() })} />
+                <Field
+                  label="Nama Lengkap"
+                  help={
+                    <>
+                      <Required />
+                      Gunakan huruf kapital.
+                      <br />
+                      Contoh: ADITYA PUTRA PRATAMA
+                    </>
+                  }
+                >
+                  <input
+                    className="pendataan-control"
+                    placeholder="Nama Lengkap"
+                    autoComplete="name"
+                    value={draft.nama}
+                    required
+                    onChange={(event) =>
+                      update({ nama: event.target.value.toUpperCase() })
+                    }
+                  />
                 </Field>
-                <SelectField label="Kelas 12" options={KELAS_OPTIONS} value={draft.kelas} onChange={(kelas) => update({ kelas })} />
+                <SelectField
+                  label="Kelas 12"
+                  options={KELAS_OPTIONS}
+                  value={draft.kelas}
+                  onChange={(kelas) => update({ kelas })}
+                />
               </div>
               {!snbp && (
                 <div className="pendataan-columns">
-                  <Field label="Jurusan/Program Studi/Departemen" help={<>
-                    <Required />Cukup program studi yang kamu jalani.<br />
-                    <strong>Tulis secara lengkap dan huruf kapital</strong>, seperti TEKNIK LINGKUNGAN.
-                  </>}>
-                    <input className="pendataan-control" placeholder="Jurusan/Program Studi/Departemen" required
-                      value={draft.jurusan} onChange={(event) => update({ jurusan: event.target.value.toUpperCase() })} />
+                  <Field
+                    label="Jurusan/Program Studi/Departemen"
+                    help={
+                      <>
+                        <Required />
+                        Cukup program studi yang kamu jalani.
+                        <br />
+                        <strong>Tulis secara lengkap dan huruf kapital</strong>,
+                        seperti TEKNIK LINGKUNGAN.
+                      </>
+                    }
+                  >
+                    <input
+                      className="pendataan-control"
+                      placeholder="Jurusan/Program Studi/Departemen"
+                      required
+                      value={draft.jurusan}
+                      onChange={(event) =>
+                        update({ jurusan: event.target.value.toUpperCase() })
+                      }
+                    />
                   </Field>
-                  <SelectField label="Strata Pendidikan" options={STRATA_OPTIONS} value={draft.jenjang} onChange={(jenjang) => update({ jenjang })} />
+                  <SelectField
+                    label="Strata Pendidikan"
+                    options={STRATA_OPTIONS}
+                    value={draft.jenjang}
+                    onChange={(jenjang) => update({ jenjang })}
+                  />
                 </div>
               )}
-              <div className={snbp ? undefined : "pendataan-columns pendataan-campus-row"}>
-                <Field label="Nama Perguruan Tinggi" help={snbp ? <>
-                  <Required />Tulis nama perguruan tinggi dengan <strong>ejaan lengkap dan huruf kapital.</strong>
-                  <br />Misalnya IPB, tulis INSTITUT PERTANIAN BOGOR.
-                </> : <>
-                  <Required />Cukup perguruan tinggi yang kamu jalani.<br />
-                  <strong>Tulis nama perguruan tinggi dengan lengkap dan huruf kapital.</strong>
-                </>}>
-                  <input className="pendataan-control" placeholder="Nama Perguruan Tinggi" required
-                    value={draft.kampus} onChange={(event) => update({
-                      kampus: event.target.value.toUpperCase(),
-                      kampusKode: "",
-                    })} />
+              <div
+                className={
+                  snbp ? undefined : "pendataan-columns pendataan-campus-row"
+                }
+              >
+                <Field
+                  label="Nama Perguruan Tinggi"
+                  help={
+                    snbp ? (
+                      <>
+                        <Required />
+                        Tulis nama perguruan tinggi dengan{" "}
+                        <strong>ejaan lengkap dan huruf kapital.</strong>
+                        <br />
+                        Misalnya IPB, tulis INSTITUT PERTANIAN BOGOR.
+                      </>
+                    ) : (
+                      <>
+                        <Required />
+                        Cukup perguruan tinggi yang kamu jalani.
+                        <br />
+                        <strong>
+                          Tulis nama perguruan tinggi dengan lengkap dan huruf
+                          kapital.
+                        </strong>
+                      </>
+                    )
+                  }
+                >
+                  <input
+                    className="pendataan-control"
+                    placeholder="Nama Perguruan Tinggi"
+                    required
+                    value={draft.kampus}
+                    onChange={(event) =>
+                      update({
+                        kampus: event.target.value.toUpperCase(),
+                        kampusKode: "",
+                      })
+                    }
+                  />
                 </Field>
-                {!snbp && <SelectField label="Jenis Perguruan Tinggi" options={JENIS_KAMPUS_OPTIONS}
-                  value={draft.jenisKampus} onChange={(jenisKampus) => update({
-                    jenisKampus,
-                    lembagaPenyalur: jenisKampus === "Luar Negeri" ? draft.lembagaPenyalur : "",
-                  })} />}
+                {!snbp && (
+                  <SelectField
+                    label="Jenis Perguruan Tinggi"
+                    options={JENIS_KAMPUS_OPTIONS}
+                    value={draft.jenisKampus}
+                    onChange={(jenisKampus) =>
+                      update({
+                        jenisKampus,
+                        lembagaPenyalur:
+                          jenisKampus === "Luar Negeri"
+                            ? draft.lembagaPenyalur
+                            : "",
+                      })
+                    }
+                  />
+                )}
               </div>
-              {!snbp && <>
-                <div className="pendataan-columns">
+              {!snbp && (
+                <>
+                  <div className="pendataan-columns">
+                    <div className="pendataan-group">
+                      <p className="pendataan-help">
+                        <Required />
+                        Jika jalur seleksi belum tersedia, pilih “Lainnya” dan
+                        tulis nama jalur yang ditempuh.
+                        <br />
+                        Contoh: SIMAK UI atau UJIAN TULIS UGM.
+                      </p>
+                      <SelectField
+                        label="Jalur Masuk Seleksi"
+                        options={JALUR_LAIN}
+                        value={draft.jalur}
+                        onChange={(jalur) =>
+                          update({
+                            jalur,
+                            jalurLainnya: "",
+                            skorUtbk: null,
+                            rincianUtbk: undefined,
+                          })
+                        }
+                      />
+                    </div>
+                    <SelectField
+                      label="Pilihan Ke"
+                      options={PILIHAN_OPTIONS}
+                      value={draft.pilihanKe}
+                      onChange={(pilihanKe) => update({ pilihanKe })}
+                    />
+                  </div>
+                  {draft.jalur === "Lainnya" && (
+                    <Field label="Nama jalur masuk lainnya">
+                      <input
+                        className="pendataan-control"
+                        required
+                        placeholder="Nama Jalur Masuk Lainnya"
+                        value={draft.jalurLainnya ?? ""}
+                        onChange={(event) =>
+                          update({ jalurLainnya: event.target.value })
+                        }
+                      />
+                    </Field>
+                  )}
+                </>
+              )}
+              <Field label="No WhatsApp Aktif">
+                <input
+                  className="pendataan-control"
+                  type="tel"
+                  autoComplete="tel"
+                  placeholder="No WhatsApp Aktif"
+                  value={draft.nomorWa}
+                  required
+                  pattern={WHATSAPP_PATTERN}
+                  title="Gunakan format 08xxx atau +628xxx"
+                  onChange={(event) => update({ nomorWa: event.target.value })}
+                />
+              </Field>
+              <RadioField
+                label="Pelamar Bantuan KIP-K"
+                name="pelamar-kipk"
+                options={YA_TIDAK}
+                value={draft.pelamarKipk}
+                onChange={(value) =>
+                  update({ pelamarKipk: value === "YA" ? "YA" : "TIDAK" })
+                }
+              />
+              {snbp ? (
+                <>
+                  <RadioField
+                    label="Diterima Pilihan Ke"
+                    name="pilihan-snbp"
+                    options={PILIHAN_SNBP}
+                    value={draft.pilihanKe}
+                    onChange={(pilihanKe) => update({ pilihanKe })}
+                  />
+                  <Field label="Peringkat Eligible PDSS Ke">
+                    <input
+                      className="pendataan-control"
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      step={1}
+                      placeholder="Peringkat Eligible PDSS Ke"
+                      value={draft.peringkatPdss ?? ""}
+                      onChange={(event) =>
+                        update({
+                          peringkatPdss: event.target.value
+                            ? event.target.valueAsNumber
+                            : undefined,
+                        })
+                      }
+                    />
+                  </Field>
+                  <RadioField
+                    label="Melampirkan sertifikat prestasi saat SNBP"
+                    name="sertifikat-snbp"
+                    options={YA_TIDAK}
+                    value={
+                      draft.melampirkanSertifikatSnbp === undefined
+                        ? ""
+                        : draft.melampirkanSertifikatSnbp
+                          ? "YA"
+                          : "TIDAK"
+                    }
+                    onChange={(value) =>
+                      update({ melampirkanSertifikatSnbp: value === "YA" })
+                    }
+                  />
+                  {certificateField}
+                </>
+              ) : (
+                <>
                   <div className="pendataan-group">
                     <p className="pendataan-help">
-                      <Required />Jika jalur seleksi belum tersedia, pilih “Lainnya” dan tulis nama jalur yang ditempuh.
-                      <br />Contoh: SIMAK UI atau UJIAN TULIS UGM.
+                      <Required />
+                      Pilih “TIDAK” jika belum menerima beasiswa. Isi nama
+                      beasiswa hanya jika <strong>sudah diterima.</strong>
+                      <br />
+                      Pilih “Lainnya” jika nama beasiswa belum tersedia.
                     </p>
-                    <SelectField label="Jalur Masuk Seleksi" options={JALUR_LAIN} value={draft.jalur}
-                      onChange={(jalur) => update({ jalur, jalurLainnya: "", skorUtbk: null, rincianUtbk: undefined })} />
+                    <SelectField
+                      label="Beasiswa"
+                      options={BEASISWA_OPTIONS}
+                      value={draft.beasiswa ?? ""}
+                      onChange={(beasiswa) =>
+                        update({ beasiswa, beasiswaLainnya: "" })
+                      }
+                    />
                   </div>
-                  <SelectField label="Pilihan Ke" options={PILIHAN_OPTIONS} value={draft.pilihanKe} onChange={(pilihanKe) => update({ pilihanKe })} />
-                </div>
-                {draft.jalur === "Lainnya" && (
-                  <Field label="Nama jalur masuk lainnya">
-                    <input className="pendataan-control" required placeholder="Nama Jalur Masuk Lainnya" value={draft.jalurLainnya ?? ""}
-                      onChange={(event) => update({ jalurLainnya: event.target.value })} />
+                  {draft.beasiswa === "Lainnya" && (
+                    <Field label="Nama beasiswa lainnya">
+                      <input
+                        className="pendataan-control"
+                        required
+                        placeholder="Nama Beasiswa Lainnya"
+                        value={draft.beasiswaLainnya ?? ""}
+                        onChange={(event) =>
+                          update({ beasiswaLainnya: event.target.value })
+                        }
+                      />
+                    </Field>
+                  )}
+                  <Field
+                    label="Lembaga Penyalur"
+                    help={
+                      <>
+                        Lembaga penyalur hanya diisi jika diterima di perguruan
+                        tinggi luar negeri. Jika tidak,{" "}
+                        <strong>biarkan kosong.</strong>
+                      </>
+                    }
+                  >
+                    <input
+                      className="pendataan-control"
+                      placeholder="Lembaga Penyalur"
+                      value={draft.lembagaPenyalur ?? ""}
+                      disabled={draft.jenisKampus !== "Luar Negeri"}
+                      onChange={(event) =>
+                        update({ lembagaPenyalur: event.target.value })
+                      }
+                    />
                   </Field>
-                )}
-              </>}
-              <Field label="No WhatsApp Aktif">
-                <input className="pendataan-control" type="tel" autoComplete="tel" placeholder="No WhatsApp Aktif"
-                  value={draft.nomorWa} required pattern={WHATSAPP_PATTERN} title="Gunakan format 08xxx atau +628xxx"
-                  onChange={(event) => update({ nomorWa: event.target.value })} />
-              </Field>
-              <RadioField label="Pelamar Bantuan KIP-K" name="pelamar-kipk" options={YA_TIDAK} value={draft.pelamarKipk}
-                onChange={(value) => update({ pelamarKipk: value === "YA" ? "YA" : "TIDAK" })} />
-              {snbp ? <>
-                <RadioField label="Diterima Pilihan Ke" name="pilihan-snbp" options={PILIHAN_SNBP} value={draft.pilihanKe}
-                  onChange={(pilihanKe) => update({ pilihanKe })} />
-                <Field label="Peringkat Eligible PDSS Ke">
-                  <input className="pendataan-control" type="number" inputMode="numeric" min={1} step={1}
-                    placeholder="Peringkat Eligible PDSS Ke" value={draft.peringkatPdss ?? ""}
-                    onChange={(event) => update({
-                      peringkatPdss: event.target.value ? event.target.valueAsNumber : undefined,
-                    })} />
-                </Field>
-                <RadioField label="Melampirkan sertifikat prestasi saat SNBP" name="sertifikat-snbp" options={YA_TIDAK}
-                  value={draft.melampirkanSertifikatSnbp === undefined ? "" : draft.melampirkanSertifikatSnbp ? "YA" : "TIDAK"}
-                  onChange={(value) => update({ melampirkanSertifikatSnbp: value === "YA" })} />
-                {certificateField}
-              </> : <>
-                <div className="pendataan-group">
-                  <p className="pendataan-help">
-                    <Required />Pilih “TIDAK” jika belum menerima beasiswa. Isi nama beasiswa hanya jika <strong>sudah diterima.</strong>
-                    <br />Pilih “Lainnya” jika nama beasiswa belum tersedia.
-                  </p>
-                  <SelectField label="Beasiswa" options={BEASISWA_OPTIONS} value={draft.beasiswa ?? ""}
-                    onChange={(beasiswa) => update({ beasiswa, beasiswaLainnya: "" })} />
-                </div>
-                {draft.beasiswa === "Lainnya" && (
-                  <Field label="Nama beasiswa lainnya">
-                    <input className="pendataan-control" required placeholder="Nama Beasiswa Lainnya" value={draft.beasiswaLainnya ?? ""}
-                      onChange={(event) => update({ beasiswaLainnya: event.target.value })} />
-                  </Field>
-                )}
-                <Field label="Lembaga Penyalur" help={<>
-                  Lembaga penyalur hanya diisi jika diterima di perguruan tinggi luar negeri. Jika tidak, <strong>biarkan kosong.</strong>
-                </>}>
-                  <input className="pendataan-control" placeholder="Lembaga Penyalur" value={draft.lembagaPenyalur ?? ""}
-                    disabled={draft.jenisKampus !== "Luar Negeri"}
-                    onChange={(event) => update({ lembagaPenyalur: event.target.value })} />
-                </Field>
-                {showAchievement && !needsScores && certificateField}
-              </>}
+                  {showAchievement && !needsScores && certificateField}
+                </>
+              )}
             </>
           )}
-          {error && <p className="pendataan-error" role="alert">{error}</p>}
-          {success && <p className="pendataan-success" role="status">Data pendataan berhasil disimpan.</p>}
+          {error && (
+            <p className="pendataan-error" role="alert">
+              {error}
+            </p>
+          )}
+          {success && (
+            <p className="pendataan-success" role="status">
+              Data pendataan berhasil disimpan.
+            </p>
+          )}
         </div>
         <div className="pendataan-footer">
           {!snbp && !showScores && (nextStep || !draft.jalur) && (
-            <p>Lanjut ke bagian <strong>Pendataan Skor UTBK</strong> bagi siswa yang diterima di SNBT dan Mandiri UTBK</p>
+            <p>
+              Lanjut ke bagian <strong>Pendataan Skor UTBK</strong> bagi siswa
+              yang diterima di SNBT dan Mandiri UTBK
+            </p>
           )}
           <button className="pendataan-action" type="submit" disabled={saving}>
             {saving ? "Menyimpan…" : nextStep ? "Lanjut" : "Kirim"}
