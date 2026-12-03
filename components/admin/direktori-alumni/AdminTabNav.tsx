@@ -8,6 +8,7 @@ interface AdminTabNavProps {
   onTabChange: (tab: AdminTab) => void;
   alumniCount: number;
   role?: AdminRole | B3Role;
+  showAnalysisCalculator?: boolean;
 }
 
 export default function AdminTabNav({
@@ -15,6 +16,7 @@ export default function AdminTabNav({
   onTabChange,
   alumniCount,
   role = "admin",
+  showAnalysisCalculator = false,
 }: AdminTabNavProps) {
   // Tab Formulir Pendataan hanya muncul jika role pengguna adalah Alumni atau Admin
   const canViewFormTab = role === "alumni" || role === "admin";
@@ -62,14 +64,16 @@ export default function AdminTabNav({
       <button
         type="button"
         onClick={() => onTabChange("AI Strategi Jurusan")}
-        className={`shrink-0 flex items-center gap-2 pb-3.5 pt-1 text-xs sm:text-sm font-bold border-b-2 transition-all cursor-pointer ${
+        className={`shrink-0 flex items-center gap-2 text-xs sm:text-sm font-bold border-b-2 transition-all cursor-pointer ${
           activeTab === "AI Strategi Jurusan"
-            ? "border-[#5F089E] text-[#5F089E]"
-            : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
+            ? showAnalysisCalculator
+              ? "rounded-xl border-transparent bg-[#5F089E] px-3 pt-2 pb-2 text-white"
+              : "pb-3.5 pt-1 border-[#5F089E] text-[#5F089E]"
+            : "pb-3.5 pt-1 border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
         }`}
       >
-        <Bot className="w-4 h-4 text-amber-500" />
-        <span>AI Strategi Jurusan</span>
+        <Bot className={showAnalysisCalculator && activeTab === "AI Strategi Jurusan" ? "w-4 h-4" : "w-4 h-4 text-amber-500"} />
+        <span>{showAnalysisCalculator ? "Kalkulator Analisis" : "AI Strategi Jurusan"}</span>
       </button>
 
       {/* 4. Formulir Pendataan - Hanya muncul sesuai role (Alumni & Admin) */}

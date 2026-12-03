@@ -407,6 +407,9 @@ export default function ProfilePage() {
                 <p className="text-xs text-slate-500 leading-relaxed pt-1">
                   Sebagai wali kelas, Anda dapat memantau perbandingan nilai rapor siswa binaan terhadap data riwayat alumni SMAN 8 yang telah diterima di PTN tujuan.
                 </p>
+                <Link href="/alumni?tab=ai" className="inline-flex rounded-xl bg-[#5F089E] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#4A047D]">
+                  Buka Kalkulator Analisis
+                </Link>
               </div>
             </div>
           </motion.div>
@@ -458,8 +461,8 @@ export default function ProfilePage() {
                   className="p-4 rounded-2xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-950 font-bold text-xs flex flex-col justify-between transition-all group"
                 >
                   <Sparkles className="w-6 h-6 text-blue-600 mb-3 group-hover:scale-110 transition-transform" />
-                  <span>AI Strategi Jurusan</span>
-                  <span className="text-[10px] text-blue-600 font-normal mt-1">Analisis kelolosan otomatis</span>
+                  <span>Kalkulator Analisis</span>
+                  <span className="text-[10px] text-blue-600 font-normal mt-1">Bandingkan daya tampung dan peminat</span>
                 </Link>
               </div>
             </div>
