@@ -8,6 +8,7 @@ import AdminTabNav from "@/components/admin/direktori-alumni/AdminTabNav";
 import AdminSummarySection from "@/components/admin/direktori-alumni/AdminSummarySection";
 import AdminAlumniTable from "@/components/admin/direktori-alumni/AdminAlumniTable";
 import AdminAiStrategiSection from "@/components/admin/direktori-alumni/AdminAiStrategiSection";
+import StudentAnalysisCalculator from "@/components/admin/kalkulator-analisis/StudentAnalysisCalculator";
 import AdminFormSection from "@/components/admin/direktori-alumni/AdminFormSection";
 import AlumniFormModal from "@/components/admin/direktori-alumni/AlumniFormModal";
 import CsvImportModal from "@/components/admin/direktori-alumni/CsvImportModal";
@@ -21,8 +22,10 @@ import { INITIAL_ALUMNI } from "@/components/admin/direktori-alumni/mockData";
 import { apiFetch } from "@/lib/api";
 import { ApiAlumni, mapApiAlumniToItem } from "@/lib/alumni";
 import { FormDataPendataan } from "@/types/user";
-import { mapPendataanToItem, normalizePendataan, pendataanStorageKey, validatePendataan } from "@/lib/pendataan";
+import { mapPendataanToItem, normalizePendataan, pendataanStorageKey, upsertPendataan, validatePendataan } from "@/lib/pendataan";
 import { useUser } from "@/context/UserContext";
+import { peranOperator } from "@/components/admin/kalkulator-analisis/calculator";
+import { bisaBukaKalkulatorSiswa } from "@/components/admin/kalkulator-analisis/student-model";
 
 // B3 records remain local until a backend write contract is available.
 function withSavedPendataan(items: AlumniItem[], userId: string): AlumniItem[] {
@@ -32,7 +35,7 @@ function withSavedPendataan(items: AlumniItem[], userId: string): AlumniItem[] {
     const data = normalizePendataan(JSON.parse(saved) as FormDataPendataan);
     if (validatePendataan(data)) return items;
     const item = mapPendataanToItem(data, `pendataan:${userId}`);
-    return [item, ...items.filter((entry) => entry.id !== item.id && entry.nisn !== item.nisn)];
+    return upsertPendataan(items, item);
   } catch {
     return items;
   }
@@ -56,6 +59,9 @@ function AlumniPageContent() {
     }
     return displayRole.roleType as AdminRole;
   }, [roleParam, displayRole.roleType]);
+  const operatorRole = peranOperator(currentUser.role, currentRole);
+  const showStudentCalculator = bisaBukaKalkulatorSiswa(currentUser, currentRole);
+  const showAnalysisCalculator = operatorRole !== null || showStudentCalculator;
 
   const [activeTab, setActiveTab] = useState<AdminTab>("Direktori Alumni");
   const [alumniList, setAlumniList] = useState<AlumniItem[]>([]);
@@ -153,6 +159,10 @@ function AlumniPageContent() {
   };
 
   const handleOpenEditModal = (alumni: AlumniItem) => {
+    if (alumni.id === `pendataan:${currentUser.id}`) {
+      setActiveTab("Formulir Pendataan");
+      return;
+    }
     setEditingAlumni(alumni);
     setShowFormModal(true);
   };
@@ -161,22 +171,6 @@ function AlumniPageContent() {
     alumniData: Omit<AlumniItem, "id">,
     editId?: string | null
   ) => {
-    if (editId === `pendataan:${currentUser.id}`) {
-      const saved = localStorage.getItem(pendataanStorageKey(currentUser.id));
-      if (!saved) throw new Error("Data pendataan lokal tidak ditemukan.");
-      const previous: FormDataPendataan = JSON.parse(saved);
-      const updated = normalizePendataan({
-        ...previous,
-        ...alumniData,
-        kelas: alumniData.kelas || "",
-        nomorWa: alumniData.nomorWa || "",
-        jenisKampus: alumniData.jenisKampus || "",
-        nilaiRapor: alumniData.nilai,
-      });
-      const error = validatePendataan(updated);
-      if (error) throw new Error(error);
-      localStorage.setItem(pendataanStorageKey(currentUser.id), JSON.stringify(updated));
-    }
     if (editId) {
       setAlumniList((prev) =>
         prev.map((item) =>
@@ -194,12 +188,6 @@ function AlumniPageContent() {
   };
   const handleImportComplete = () => {
     apiFetch<{ data: ApiAlumni[] }>("/alumni?per_page=250")
-      .then((res) => setAlumniList(res.data.map(mapApiAlumniToItem)))
-      .catch((err) => console.error("Gagal refresh alumni:", err));
-  };
-
-  const refreshAlumni = () => {
-    apiFetch<{ data: ApiAlumni[] }>("/alumni?per_page=250")
       .then((res) => {
         setAlumniList(withSavedPendataan(res.data.map(mapApiAlumniToItem), currentUser.id));
       })
@@ -212,7 +200,7 @@ function AlumniPageContent() {
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col font-sans text-slate-800">
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8">
         {/* Hero Section */}
-        <AdminHero onNavigateTab={setActiveTab} />
+        <AdminHero onNavigateTab={setActiveTab} showAnalysisCalculator={showAnalysisCalculator} />
 
         {/* Tab Navigasi Dinamis Berdasarkan Role */}
         <AdminTabNav
@@ -220,6 +208,7 @@ function AlumniPageContent() {
           onTabChange={setActiveTab}
           alumniCount={alumniList.length}
           role={currentRole}
+          showAnalysisCalculator={showAnalysisCalculator}
         />
 
         {/* Konten Tab 1: Ringkasan */}
@@ -243,9 +232,9 @@ function AlumniPageContent() {
         )}
 
         {/* Konten Tab 3: AI Strategi Jurusan */}
-        {activeTab === "AI Strategi Jurusan" && (
-          <AdminAiStrategiSection onNavigateTab={setActiveTab} />
-        )}
+        {activeTab === "AI Strategi Jurusan" && (showStudentCalculator
+          ? <StudentAnalysisCalculator />
+          : <AdminAiStrategiSection key={currentUser.id} operatorRole={operatorRole} />)}
 
         {/* Konten Tab 4: Formulir Pendataan Mandiri (Khusus Alumni & Admin) */}
         {activeTab === "Formulir Pendataan" && (
@@ -254,7 +243,7 @@ function AlumniPageContent() {
             role={currentRole}
             onSaveSuccess={(data) => {
               const item = mapPendataanToItem(data, `pendataan:${currentUser.id}`);
-              setAlumniList((previous) => [item, ...previous.filter((entry) => entry.id !== item.id && entry.nisn !== item.nisn)]);
+              setAlumniList((previous) => upsertPendataan(previous, item));
             }}
           />
         )}

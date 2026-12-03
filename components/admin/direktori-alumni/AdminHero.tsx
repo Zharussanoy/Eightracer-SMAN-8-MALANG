@@ -6,9 +6,10 @@ import { AdminTab } from "./types";
 
 interface AdminHeroProps {
   onNavigateTab: (tab: AdminTab) => void;
+  showAnalysisCalculator?: boolean;
 }
 
-export default function AdminHero({ onNavigateTab }: AdminHeroProps) {
+export default function AdminHero({ onNavigateTab, showAnalysisCalculator = false }: AdminHeroProps) {
   return (
     <section className="mb-6">
       <div className="relative overflow-hidden rounded-3xl bg-linear-to-r from-[#4A047D] via-[#5F089E] to-[#7B1FA2] text-white p-6 sm:p-8 lg:p-10 shadow-lg shadow-purple-950/15">
@@ -44,7 +45,7 @@ export default function AdminHero({ onNavigateTab }: AdminHeroProps) {
                 className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold border border-white/25 transition-all flex items-center justify-center gap-1.5 cursor-pointer backdrop-blur-xs"
               >
                 <Bot className="w-3.5 h-3.5 text-amber-300" />
-                <span>Konsultasi AI Strategi</span>
+                <span>{showAnalysisCalculator ? "Buka Kalkulator Analisis" : "Konsultasi AI Strategi"}</span>
               </button>
             </div>
           </div>

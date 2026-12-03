@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { normalizePendataan, validatePendataan, WHATSAPP_PATTERN } from "../lib/pendataan.ts";
+import {
+  mapPendataanToItem, normalizePendataan, perluRincianUtbk, SUBTES_UTBK,
+  upsertPendataan, validatePendataan, validatePendataanUtama, WHATSAPP_PATTERN,
+} from "../lib/pendataan.ts";
 
 const valid = {
   nisn: "0012345678", nama: " ALUMNI ", kelas: "XII 1", nomorWa: "081234567890",
@@ -67,4 +70,43 @@ test("KIP-K applicant and recipient remain independent", () => {
       assert.equal(validatePendataan(normalized), null);
     }
   }
+});
+
+test("SNBP only requires data from its own form and validates PDSS and certificates", () => {
+  const snbp = {
+    ...valid, versiFormulir: 2, nisn: "", jenisKampus: "", jurusan: "", jenjang: "",
+    pilihanKe: "2", pelamarKipk: "TIDAK", melampirkanSertifikatSnbp: false,
+  };
+  assert.equal(validatePendataan(snbp), null);
+  assert.match(validatePendataan({ ...snbp, pilihanKe: "3" }), /pilihan penerimaan SNBP/);
+  assert.match(validatePendataan({ ...snbp, peringkatPdss: 0 }), /PDSS/);
+  assert.match(validatePendataan({ ...snbp, melampirkanSertifikatSnbp: true, sertifikat: ["-"] }), /sertifikat/);
+  const withCertificate = {
+    ...snbp, peringkatPdss: 12, melampirkanSertifikatSnbp: true, sertifikat: ["Juara Olimpiade"],
+  };
+  assert.equal(validatePendataan(withCertificate), null);
+  assert.equal(mapPendataanToItem(withCertificate, "pendataan:1").statusPdss, "Eligible");
+});
+
+test("only SNBT and Mandiri Skor UTBK require all seven subtest scores on final submission", () => {
+  const other = { ...valid, versiFormulir: 2, nisn: "", pelamarKipk: "YA", beasiswa: "TIDAK" };
+  for (const jalur of ["Mandiri", "Mandiri Prestasi", "Tes Kedinasan", "Luar Negeri"]) {
+    assert.equal(perluRincianUtbk(jalur), false);
+    assert.equal(validatePendataan({ ...other, jalur }), null);
+  }
+  for (const jalur of ["SNBT", "Mandiri Skor UTBK"]) {
+    const firstStep = { ...other, jalur };
+    assert.equal(validatePendataanUtama(firstStep), null);
+    assert.match(validatePendataan(firstStep), /KPU/);
+    const rincianUtbk = Object.fromEntries(SUBTES_UTBK.map(([key]) => [key, 550.25]));
+    assert.equal(validatePendataan({ ...firstStep, rincianUtbk }), null);
+    assert.match(validatePendataan({ ...firstStep, rincianUtbk: { ...rincianUtbk, pm: 1001 } }), /PM/);
+  }
+});
+
+test("a record without NISN replaces only the user's previous local record", () => {
+  const incoming = mapPendataanToItem({ ...valid, nisn: "", nilaiRapor: null }, "pendataan:1");
+  const unrelated = { ...incoming, id: "api-record" };
+  assert.equal(incoming.nilai, null);
+  assert.deepEqual(upsertPendataan([unrelated, incoming], incoming), [incoming, unrelated]);
 });

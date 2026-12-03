@@ -1,13 +1,16 @@
 "use client";
 
 import AiStrategiJurusan from "../ai-strategi-jurusan/AiStrategiJurusan";
-import type { AdminTab } from "./types";
+import OperatorAnalysisCalculator from "../kalkulator-analisis/AdminAnalysisCalculator";
+import type { OperatorRole } from "../kalkulator-analisis/calculator";
 
 interface AdminAiStrategiSectionProps {
-  onNavigateTab?: (tab: AdminTab) => void;
+  operatorRole: OperatorRole | null;
 }
 
-export default function AdminAiStrategiSection(props: AdminAiStrategiSectionProps) {
-  void props;
+export default function AdminAiStrategiSection({ operatorRole }: AdminAiStrategiSectionProps) {
+  if (operatorRole) {
+    return <OperatorAnalysisCalculator key={operatorRole} role={operatorRole} />;
+  }
   return <AiStrategiJurusan />;
 }
