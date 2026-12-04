@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { apiRequest, getErrorMessage } from "@/lib/api";
+import { getB1Cache, setB1Cache } from "@/lib/b1Cache";
 import { useAuthGuard } from "@/lib/useAuthGuard";
 import AdminB1Breadcrumb from "./AdminB1Breadcrumb";
 import AdminB1Header from "./AdminB1Header";
@@ -37,8 +38,23 @@ export default function AdminB1Page() {
   const [selectedStudent, setSelectedStudent] = useState<StudentB1 | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [hasVisitedWali, setHasVisitedWali] = useState(false);
+  const [hasVisitedSubviews, setHasVisitedSubviews] = useState(false);
+
+  useEffect(() => {
+    if (activeTab === "Mengelola Wali Kelas") {
+      setHasVisitedWali(true);
+    } else if (activeTab !== "Pusat Manajemen Data") {
+      setHasVisitedSubviews(true);
+    }
+  }, [activeTab]);
 
   const fetchStudentsFromBackend = async (): Promise<StudentB1[]> => {
+    const cached = getB1Cache<StudentB1[]>("admin:students");
+    if (cached && cached.length > 0) {
+      setStudents((prev) => (prev.length > 0 ? prev : cached));
+    }
+
     try {
       const res = await apiRequest<{
         data?: Array<{
@@ -97,24 +113,21 @@ export default function AdminB1Page() {
         };
       });
       setStudents(mapped);
+      setB1Cache("admin:students", mapped);
       return mapped;
     } catch {
-      setStudents([]);
-      return [];
+      if (!cached) {
+        setStudents([]);
+      }
+      return cached || [];
     }
   };
 
   useEffect(() => {
     if (!ready) return;
     void fetchStudentsFromBackend();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
-
-  useEffect(() => {
-    if (!ready) return;
-    if (students.length === 0) {
-      void fetchStudentsFromBackend();
-    }
-  }, [activeTab, ready]);
 
   const handleSelectStudentDetail = async (student: StudentB1) => {
     setSelectedStudent(student);
@@ -170,44 +183,44 @@ export default function AdminB1Page() {
           setSelectedStudent((prev) =>
             prev && prev.id === student.id
               ? {
-                  ...prev,
-                  namaPanggilan: bio?.nama_panggilan || prev.namaPanggilan,
-                  hobi: bio?.hobi?.ringkasan || prev.hobi,
-                  citaCita: bio?.cita_cita?.ringkasan || prev.citaCita,
-                  warnaFavorit: bio?.profil_murid?.warna_favorit || prev.warnaFavorit,
-                  makananFavorit: bio?.profil_murid?.makanan_favorit || prev.makananFavorit,
-                  bahasaKeseharian: bio?.profil_murid?.bahasa_keseharian || prev.bahasaKeseharian,
-                  permainanOnline:
-                    bio?.profil_murid?.permainan_online || games[0] || prev.permainanOnline,
-                  permainanOffline:
-                    bio?.profil_murid?.permainan_offline ||
-                    games.slice(1).join(", ") ||
-                    prev.permainanOffline,
-                  kondisiOrtu: eko?.kondisi_orang_tua_wali || prev.kondisiOrtu,
-                  ayahPekerjaan:
-                    ortu?.ayah_dan_pekerjaan || eko?.ayah_dan_pekerjaan || prev.ayahPekerjaan,
-                  ibuPekerjaan:
-                    ortu?.ibu_dan_pekerjaan || eko?.ibu_dan_pekerjaan || prev.ibuPekerjaan,
-                  penghasilanGabungan:
-                    ortu?.penghasilan_gabungan ||
-                    eko?.total_penghasilan_formatted ||
-                    prev.penghasilanGabungan,
-                  kontakOrtu:
-                    ortu?.kontak_wa_orang_tua || eko?.kontak_orang_tua || prev.kontakOrtu,
-                  bansos: {
-                    kip:
-                      bantuan?.kip ||
-                      (eko?.kepemilikan_bantuan?.kip ? "Terdaftar" : "Tidak Terdaftar"),
-                    pip:
-                      bantuan?.pip ||
-                      (eko?.kepemilikan_bantuan?.pip ? "Terdaftar" : "Tidak Terdaftar"),
-                    pkh:
-                      bantuan?.pkh ||
-                      (eko?.kepemilikan_bantuan?.kps_pkh ? "Terdaftar" : "Tidak Terdaftar"),
-                    kisBpjs:
-                      bantuan?.kis_bpjs_kesehatan || prev.bansos?.kisBpjs || "Tidak Terdaftar",
-                  },
-                }
+                ...prev,
+                namaPanggilan: bio?.nama_panggilan || prev.namaPanggilan,
+                hobi: bio?.hobi?.ringkasan || prev.hobi,
+                citaCita: bio?.cita_cita?.ringkasan || prev.citaCita,
+                warnaFavorit: bio?.profil_murid?.warna_favorit || prev.warnaFavorit,
+                makananFavorit: bio?.profil_murid?.makanan_favorit || prev.makananFavorit,
+                bahasaKeseharian: bio?.profil_murid?.bahasa_keseharian || prev.bahasaKeseharian,
+                permainanOnline:
+                  bio?.profil_murid?.permainan_online || games[0] || prev.permainanOnline,
+                permainanOffline:
+                  bio?.profil_murid?.permainan_offline ||
+                  games.slice(1).join(", ") ||
+                  prev.permainanOffline,
+                kondisiOrtu: eko?.kondisi_orang_tua_wali || prev.kondisiOrtu,
+                ayahPekerjaan:
+                  ortu?.ayah_dan_pekerjaan || eko?.ayah_dan_pekerjaan || prev.ayahPekerjaan,
+                ibuPekerjaan:
+                  ortu?.ibu_dan_pekerjaan || eko?.ibu_dan_pekerjaan || prev.ibuPekerjaan,
+                penghasilanGabungan:
+                  ortu?.penghasilan_gabungan ||
+                  eko?.total_penghasilan_formatted ||
+                  prev.penghasilanGabungan,
+                kontakOrtu:
+                  ortu?.kontak_wa_orang_tua || eko?.kontak_orang_tua || prev.kontakOrtu,
+                bansos: {
+                  kip:
+                    bantuan?.kip ||
+                    (eko?.kepemilikan_bantuan?.kip ? "Terdaftar" : "Tidak Terdaftar"),
+                  pip:
+                    bantuan?.pip ||
+                    (eko?.kepemilikan_bantuan?.pip ? "Terdaftar" : "Tidak Terdaftar"),
+                  pkh:
+                    bantuan?.pkh ||
+                    (eko?.kepemilikan_bantuan?.kps_pkh ? "Terdaftar" : "Tidak Terdaftar"),
+                  kisBpjs:
+                    bantuan?.kis_bpjs_kesehatan || prev.bansos?.kisBpjs || "Tidak Terdaftar",
+                },
+              }
               : prev
           );
         }
@@ -246,18 +259,25 @@ export default function AdminB1Page() {
       setUploadedFile((prev) =>
         prev
           ? {
-              ...prev,
-              readCount: importedCount,
-              status: "Tersimpan",
-            }
+            ...prev,
+            readCount: importedCount,
+            status: "Tersimpan",
+          }
           : null
       );
+      if (importRes?.gagal && importRes.gagal > 0 && (importRes?.berhasil ?? 0) === 0) {
+        const firstError = (importRes as any)?.error_detail?.[0];
+        const errorMsg = firstError?.pesan ? ` Baris ${firstError.baris}: ${firstError.pesan}` : "";
+        setToastMessage(`Gagal mengimpor berkas ${uploadedFile.name}.${errorMsg}`);
+        return;
+      }
+
       const jenisLabel =
         importRes?.jenis_import === "nilai_rapor"
           ? "Nilai Rapor"
           : importRes?.jenis_import === "asesmen"
-          ? "Asesmen RIASEC & MI"
-          : "Biodata Siswa";
+            ? "Asesmen RIASEC & MI"
+            : "Biodata Murid";
       setToastMessage(
         `Sukses! Berkas ${jenisLabel} (${uploadedFile.name} — ${importedCount} baris) berhasil diimpor & diproses oleh RecommendationEngine.`
       );
@@ -314,40 +334,53 @@ export default function AdminB1Page() {
         <AdminB1Header activeTab={activeTab} />
         <AdminB1Tabs activeTab={activeTab} onTabChange={setActiveTab} />
 
-        {activeTab === "Pusat Manajemen Data" ? (
-          <>
-            <AdminB1UploadSection
-              uploadedFile={uploadedFile}
-              onFileChange={setUploadedFile}
-              onRawFileSelect={setRawExcelFile}
-              importCategory={importCategory}
-              onImportCategoryChange={setImportCategory}
-              onSaveData={handleSaveData}
-              isSaving={isSaving}
-            />
+        <div className={activeTab === "Pusat Manajemen Data" ? "" : "hidden"}>
+          <AdminB1UploadSection
+            uploadedFile={uploadedFile}
+            onFileChange={setUploadedFile}
+            onRawFileSelect={setRawExcelFile}
+            importCategory={importCategory}
+            onImportCategoryChange={setImportCategory}
+            onSaveData={handleSaveData}
+            isSaving={isSaving}
+          />
 
-            <AdminB1TableSection
-              students={students}
-              onSelectStudent={(s) => void handleSelectStudentDetail(s)}
-            />
-          </>
-        ) : activeTab === "Mengelola Wali Kelas" ? (
-          <AdminB1WaliKelasSection
-            onShowToast={(msg) => {
-              setToastMessage(msg);
-              setTimeout(() => setToastMessage(null), 5000);
-            }}
-          />
-        ) : (
-          <AdminB1Subviews
-            activeTab={activeTab}
+          <AdminB1TableSection
             students={students}
-            onNavigateToData={() => setActiveTab("Pusat Manajemen Data")}
-            onShowToast={(msg) => {
-              setToastMessage(msg);
-              setTimeout(() => setToastMessage(null), 5000);
-            }}
+            onSelectStudent={(s) => void handleSelectStudentDetail(s)}
           />
+        </div>
+
+        {(hasVisitedWali || activeTab === "Mengelola Wali Kelas") && (
+          <div className={activeTab === "Mengelola Wali Kelas" ? "" : "hidden"}>
+            <AdminB1WaliKelasSection
+              onShowToast={(msg) => {
+                setToastMessage(msg);
+                setTimeout(() => setToastMessage(null), 5000);
+              }}
+            />
+          </div>
+        )}
+
+        {(hasVisitedSubviews ||
+          (activeTab !== "Pusat Manajemen Data" && activeTab !== "Mengelola Wali Kelas")) && (
+          <div
+            className={
+              activeTab !== "Pusat Manajemen Data" && activeTab !== "Mengelola Wali Kelas"
+                ? ""
+                : "hidden"
+            }
+          >
+            <AdminB1Subviews
+              activeTab={activeTab}
+              students={students}
+              onNavigateToData={() => setActiveTab("Pusat Manajemen Data")}
+              onShowToast={(msg) => {
+                setToastMessage(msg);
+                setTimeout(() => setToastMessage(null), 5000);
+              }}
+            />
+          </div>
         )}
       </main>
 

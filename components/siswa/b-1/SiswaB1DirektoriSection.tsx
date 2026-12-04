@@ -86,7 +86,7 @@ export const SiswaB1DirektoriSection: React.FC<SiswaB1DirektoriSectionProps> = (
           angkatan: s.angkatan || "-",
           tahunMasuk: s.tahun_masuk || "-",
           rumpunPeminatan: s.rumpun_peminatan || "Menunggu Validasi BK",
-          peranEkskul: "Siswa Aktif SMAN 8 Malang",
+          peranEkskul: "Murid Aktif SMAN 8 Malang",
           targetStudi: s.target_studi || "-",
           fokusPilihan: s.fokus_pilihan || "-",
           email: s.email || "-",
@@ -158,7 +158,7 @@ export const SiswaB1DirektoriSection: React.FC<SiswaB1DirektoriSectionProps> = (
     setSelectedKelas("Semua Rombel & Kelas");
     setSelectedPeminatan("Semua Peminatan");
     setCurrentPage(1);
-    onShowToast("Filter direktori siswa berhasil direset.");
+    onShowToast("Filter direktori murid berhasil direset.");
   };
 
   const handleOpenDetail = (student: DirektoriSiswaItem) => {
@@ -198,7 +198,7 @@ export const SiswaB1DirektoriSection: React.FC<SiswaB1DirektoriSectionProps> = (
             <Users className="w-3.5 h-3.5" />
           </span>
           <h2 className="text-xs sm:text-sm font-bold text-slate-900">
-            Pencarian &amp; Filter Profil Siswa
+            Pencarian &amp; Filter Profil Murid
           </h2>
         </div>
 
@@ -211,7 +211,7 @@ export const SiswaB1DirektoriSection: React.FC<SiswaB1DirektoriSectionProps> = (
               setSearchQuery(e.target.value);
               setCurrentPage(1);
             }}
-            placeholder="Cari berdasarkan Nama Siswa, NISN, atau Kata Kunci..."
+            placeholder="Cari berdasarkan Nama Murid, NISN, atau Kata Kunci..."
             className="w-full pl-12 pr-4 py-3.5 text-xs sm:text-sm font-medium bg-slate-50 border border-slate-200 rounded-2xl outline-none focus:border-[#5F089E] focus:bg-white focus:ring-4 focus:ring-purple-100 transition-all text-slate-900 placeholder:text-slate-400"
           />
           {searchQuery && (
@@ -271,7 +271,7 @@ export const SiswaB1DirektoriSection: React.FC<SiswaB1DirektoriSectionProps> = (
         <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2 text-slate-500">
             <Info className="w-4 h-4 text-purple-600 shrink-0" />
-            <span>Gunakan filter di atas untuk menyaring siswa berdasarkan rombel kelas dan angkatan.</span>
+            <span>Gunakan filter di atas untuk menyaring murid berdasarkan rombel kelas dan angkatan.</span>
           </div>
 
           <div className="flex items-center gap-3 self-end sm:self-auto shrink-0">
@@ -284,11 +284,11 @@ export const SiswaB1DirektoriSection: React.FC<SiswaB1DirektoriSectionProps> = (
             </button>
             <button
               type="button"
-              onClick={() => onShowToast(`Menampilkan ${filteredStudents.length} siswa sesuai filter.`)}
+              onClick={() => onShowToast(`Menampilkan ${filteredStudents.length} murid sesuai filter.`)}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#5F089E] hover:bg-[#4d0680] text-white text-xs font-bold shadow-xs hover:shadow-md hover:shadow-purple-950/15 transition-all cursor-pointer active:scale-95"
             >
               <Search className="w-3.5 h-3.5" />
-              <span>Cari Siswa</span>
+              <span>Cari Murid</span>
             </button>
           </div>
         </div>
@@ -381,10 +381,10 @@ export const SiswaB1DirektoriSection: React.FC<SiswaB1DirektoriSectionProps> = (
             </div>
             <div className="space-y-1.5">
               <h3 className="text-lg font-bold text-slate-800">
-                Belum Ada Data Siswa Terdata
+                Belum Ada Data Murid Terdata
               </h3>
               <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto leading-relaxed">
-                Direktori siswa akan otomatis menampilkan data siswa sesuai hasil impor Excel oleh Admin / Guru BK.
+                Direktori murid akan otomatis menampilkan data murid sesuai hasil impor Excel oleh Admin / Guru BK.
               </p>
             </div>
             {(searchQuery || selectedAngkatan !== "Semua Angkatan" || selectedKelas !== "Semua Rombel & Kelas" || selectedPeminatan !== "Semua Peminatan") && (
@@ -409,7 +409,7 @@ export const SiswaB1DirektoriSection: React.FC<SiswaB1DirektoriSectionProps> = (
           <strong className="text-slate-900">
             {Math.min(5, Math.max(0, filteredStudents.length - (currentPage - 1) * 5))}
           </strong>{" "}
-          dari <strong className="text-slate-900">{filteredStudents.length}</strong> siswa terdaftar
+          dari <strong className="text-slate-900">{filteredStudents.length}</strong> murid terdaftar
         </p>
 
         {(() => {
@@ -451,11 +451,10 @@ export const SiswaB1DirektoriSection: React.FC<SiswaB1DirektoriSectionProps> = (
                     key={item}
                     type="button"
                     onClick={() => setCurrentPage(item)}
-                    className={`w-8 h-8 rounded-lg text-xs font-bold flex items-center justify-center transition-all cursor-pointer ${
-                      isActive
-                        ? "bg-[#5F089E] text-white shadow-xs"
-                        : "border border-slate-200 bg-white hover:bg-slate-50 text-slate-700"
-                    }`}
+                    className={`w-8 h-8 rounded-lg text-xs font-bold flex items-center justify-center transition-all cursor-pointer ${isActive
+                      ? "bg-[#5F089E] text-white shadow-xs"
+                      : "border border-slate-200 bg-white hover:bg-slate-50 text-slate-700"
+                      }`}
                   >
                     {item}
                   </button>

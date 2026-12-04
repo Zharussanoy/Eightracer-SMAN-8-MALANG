@@ -167,7 +167,7 @@ export default function AdminB1AlignmentChart({
                 {activeSegment.percentage}%
               </span>
               <span className="text-[11px] font-bold text-[#1E1E1E] mt-1 leading-tight">
-                {activeSegment.students} Siswa
+                {activeSegment.students} Murid
               </span>
               <span className="text-[9px] text-[#737373] mt-0.5 leading-tight line-clamp-1">
                 {activeSegment.label}
@@ -225,7 +225,7 @@ export default function AdminB1AlignmentChart({
               </span>
               <div className="flex items-center gap-2">
                 <span className="font-bold text-[#1E1E1E]">
-                  {seg.students} Siswa
+                  {seg.students} Murid
                 </span>
                 <span
                   className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${seg.badgeBg} ${seg.badgeText}`}

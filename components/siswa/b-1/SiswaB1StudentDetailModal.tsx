@@ -83,7 +83,7 @@ export const SiswaB1StudentDetailModal: React.FC<SiswaB1StudentDetailModalProps>
           <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
             <span className="text-xs font-bold text-slate-700 uppercase tracking-wide flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-[#5F089E]" />
-              <span>Keahlian &amp; Minat Siswa</span>
+              <span>Keahlian &amp; Minat Murid</span>
             </span>
             <div className="flex flex-wrap gap-1.5 pt-1">
               {student.keahlian && student.keahlian.length > 0 ? (

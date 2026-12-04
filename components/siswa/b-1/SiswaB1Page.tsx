@@ -22,6 +22,7 @@ import {
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { apiRequest } from "@/lib/api";
+import { getB1Cache, setB1Cache } from "@/lib/b1Cache";
 import { useUser } from "@/context/UserContext";
 import { useAuthGuard } from "@/lib/useAuthGuard";
 import Footer from "@/components/shared/Footer";
@@ -76,8 +77,8 @@ export default function SiswaB1Page() {
     const jenjang = parseJenjang(authUser?.profil?.tingkat_kelas, authUser?.profil?.kelas);
     return {
       studentId: authUser?.profil?.id ? String(authUser.profil.id) : "",
-      nama: authUser?.nama_lengkap || "Siswa",
-      namaPanggilan: authUser?.profil?.nama_panggilan || authUser?.nama_lengkap?.split(" ")[0] || "Siswa",
+      nama: authUser?.nama_lengkap || "Murid",
+      namaPanggilan: authUser?.profil?.nama_panggilan || authUser?.nama_lengkap?.split(" ")[0] || "Murid",
       nisn: authUser?.profil?.nisn || "",
       kelas: authUser?.profil?.kelas || "-",
       jenjang,
@@ -98,9 +99,9 @@ export default function SiswaB1Page() {
 
   const [isSuratValidated, setIsSuratValidated] = useState<boolean>(false);
   const [selectedNisn, setSelectedNisn] = useState<string>(authUser?.profil?.nisn || "");
-  const [importedStudentsList, setImportedStudentsList] = useState<
-    Array<{ id: number; nisn: string; nama: string; kelas: string }>
-  >([]);
+  const [hasVisitedEvaluasi, setHasVisitedEvaluasi] = useState(false);
+  const [hasVisitedProfil, setHasVisitedProfil] = useState(false);
+  const [hasVisitedDirektori, setHasVisitedDirektori] = useState(false);
   const [suratInfo, setSuratInfo] = useState<SuratRekomendasiInfo>({
     nomorSk: "-",
     tanggalTerbit: "Dalam Proses Peninjauan",
@@ -129,42 +130,59 @@ export default function SiswaB1Page() {
     }
   }, [authUser?.profil?.nisn]);
 
-  // Muat daftar siswa hasil impor (agar bisa berpindah/mengecek siswa lain yang sudah diimpor)
   useEffect(() => {
-    let active = true;
-    (async () => {
-      try {
-        const res = await apiRequest<{
-          daftar_siswa?: Array<{
-            id: number;
-            nisn: string;
-            nama_lengkap: string;
-            kelas: string;
-          }>;
-        }>("/auth/daftar-siswa");
-        if (!active || !res?.daftar_siswa) return;
-        const list = res.daftar_siswa.map((s) => ({
-          id: s.id,
-          nisn: s.nisn || "",
-          nama: s.nama_lengkap,
-          kelas: s.kelas || "-",
-        }));
-        setImportedStudentsList(list);
-      } catch {
-        // Ignore if empty
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, []);
+    if (activeTab === "Evaluasi Nilai Mapel Pilihan") setHasVisitedEvaluasi(true);
+    else if (activeTab === "Profil & Portofolio Akademik") setHasVisitedProfil(true);
+    else if (activeTab === "Direktori Murid" || activeTab === "Direktori Siswa") setHasVisitedDirektori(true);
+  }, [activeTab]);
 
   // Sinkronisasi data akun & rekomendasi mapel pilihan dari backend Laravel (/api/siswa/rekomendasi-mapel)
   useEffect(() => {
+    if (!ready) return;
+    const targetNisn = selectedNisn || authUser?.profil?.nisn || "";
+    const cacheKey = `siswa:rekomendasi:${targetNisn || "me"}`;
+
+    type RekomendasiCachePayload = {
+      feedbackStrategi?: {
+        tersedia: boolean;
+        item_terbaru?: FeedbackStrategiItem | null;
+        daftar_feedback?: FeedbackStrategiItem[];
+      } | null;
+      isSuratValidated: boolean;
+      headerPatch?: Partial<StudentB1Account>;
+      suratInfoPatch?: Partial<SuratRekomendasiInfo>;
+      recommendedSubjects: MapelPilihanDetail[];
+    };
+
+    const cached = getB1Cache<RekomendasiCachePayload>(cacheKey);
+    if (cached) {
+      if (cached.feedbackStrategi) setFeedbackStrategi(cached.feedbackStrategi);
+      setIsSuratValidated(cached.isSuratValidated);
+      if (cached.headerPatch) {
+        setCurrentStudent((prev) => ({
+          ...prev,
+          ...cached.headerPatch,
+          evaluasiRows: cached.recommendedSubjects.map((m) => ({
+            id: m.id,
+            mataPelajaranId: !isNaN(Number(m.id)) ? Number(m.id) : undefined,
+            mataPelajaran: m.nama,
+            semester: prev.semester >= 3 && prev.semester <= 6 ? prev.semester : 3,
+            nilaiInputSiswa: "",
+            nilaiTerverifikasi: null,
+            nilaiRaporSebenarnya: "0.0",
+            statusValidasi: "Belum Diisi" as const,
+          })),
+        }));
+      }
+      if (cached.suratInfoPatch) {
+        setSuratInfo((prev) => ({ ...prev, ...cached.suratInfoPatch }));
+      }
+      setRecommendedSubjects(cached.recommendedSubjects);
+    }
+
     let active = true;
     (async () => {
       try {
-        const targetNisn = selectedNisn || authUser?.profil?.nisn || "";
         const query = targetNisn
           ? `?nisn=${encodeURIComponent(targetNisn)}`
           : "";
@@ -200,10 +218,14 @@ export default function SiswaB1Page() {
             label_pilihan: string;
             nama_mapel: string;
             kelompok?: string;
+            skor_rekomendasi?: number;
             probabilitas_penguasaan: number;
             label_probabilitas: string;
             detail_drawer?: {
-              estimasi_tingkat_penguasaan_materi?: { catatan_penjelasan?: string };
+              estimasi_tingkat_penguasaan_materi?: {
+                persentase_decimal?: number;
+                catatan_penjelasan?: string;
+              };
               deskripsi_pembelajaran?: string;
               topik_utama?: string[];
               strategi_belajar_mandiri?: {
@@ -229,7 +251,7 @@ export default function SiswaB1Page() {
         if (res.header_portal) {
           const hp = res.header_portal;
           const jenjang = parseJenjang(hp.tingkat_kelas, hp.kelas);
-          const nama = hp.nama_lengkap || authUser?.nama_lengkap || "Siswa";
+          const nama = hp.nama_lengkap || authUser?.nama_lengkap || "Murid";
           const initials = nama
             .split(" ")
             .filter(Boolean)
@@ -263,17 +285,17 @@ export default function SiswaB1Page() {
           const rawKet = res.surat_rekomendasi.pratinjau_pdf?.keterangan_dan_penegasan;
           const ketArr = rawKet
             ? rawKet
-                .split(/\n{2,}/)
-                .map((p) => p.trim())
-                .filter(Boolean)
+              .split(/\n{2,}/)
+              .map((p) => p.trim())
+              .filter(Boolean)
             : undefined;
 
           const skStatus = res.surat_rekomendasi?.status_sk;
           const validated = skStatus === "diterbitkan" || skStatus === "dikunci";
           const senderName = validated
             ? (res.surat_rekomendasi?.dikirim_oleh ||
-               res.surat_rekomendasi?.pratinjau_pdf?.pengesahan?.nama_pejabat ||
-               "Koordinator BK")
+              res.surat_rekomendasi?.pratinjau_pdf?.pengesahan?.nama_pejabat ||
+              "Koordinator BK")
             : undefined;
 
           setSuratInfo((prev) => ({
@@ -294,26 +316,43 @@ export default function SiswaB1Page() {
           iconColor: string;
           labelColor: string;
         }> = [
-          { iconType: "math", iconBg: "#F3E8FF", iconColor: "#5F089E", labelColor: "#6B21A8" },
-          { iconType: "physics", iconBg: "#FEF3C7", iconColor: "#B45309", labelColor: "#92400E" },
-          { iconType: "informatics", iconBg: "#DCFCE7", iconColor: "#15803D", labelColor: "#166534" },
-          { iconType: "chemistry", iconBg: "#F1F5F9", iconColor: "#334155", labelColor: "#334155" },
-        ];
+            { iconType: "math", iconBg: "#F3E8FF", iconColor: "#5F089E", labelColor: "#6B21A8" },
+            { iconType: "physics", iconBg: "#FEF3C7", iconColor: "#B45309", labelColor: "#92400E" },
+            { iconType: "informatics", iconBg: "#DCFCE7", iconColor: "#15803D", labelColor: "#166534" },
+            { iconType: "chemistry", iconBg: "#F1F5F9", iconColor: "#334155", labelColor: "#334155" },
+          ];
 
-        const mapped: MapelPilihanDetail[] = (res.kartu_mapel_pilihan || [])
+        const mapped: MapelPilihanDetail[] = [...(res.kartu_mapel_pilihan || [])]
+          .sort(
+            (a, b) =>
+              (b.skor_rekomendasi ??
+                b.detail_drawer?.estimasi_tingkat_penguasaan_materi?.persentase_decimal ??
+                b.probabilitas_penguasaan ??
+                0) -
+              (a.skor_rekomendasi ??
+                a.detail_drawer?.estimasi_tingkat_penguasaan_materi?.persentase_decimal ??
+                a.probabilitas_penguasaan ??
+                0)
+          )
           .slice(0, 4)
           .map((item, idx) => {
             const style = iconCycle[idx % iconCycle.length];
+            const rawPersen =
+              item.detail_drawer?.estimasi_tingkat_penguasaan_materi?.persentase_decimal ??
+              item.skor_rekomendasi ??
+              item.probabilitas_penguasaan ??
+              0;
+            const persenTepat = Math.round(Number(rawPersen) * 10) / 10;
             const topics = (item.detail_drawer?.topik_utama || []).map((t) => ({
               nama: t,
               deskripsi: `Kompetensi inti pembelajaran ${item.nama_mapel} pada topik ${t}.`,
             }));
             return {
               id: String(item.id),
-              urutan: item.label_pilihan || `MAPEL PILIHAN ${idx + 1}`,
+              urutan: `MAPEL PILIHAN ${idx + 1}`,
               nama: item.nama_mapel,
               kategori: item.kelompok ? `Rumpun ${item.kelompok} • Fase F` : "Mata Pelajaran Pilihan Fase F",
-              tingkatKesesuaian: item.probabilitas_penguasaan,
+              tingkatKesesuaian: persenTepat,
               labelPenguasaan: item.label_probabilitas,
               catatanPenjelasan:
                 item.detail_drawer?.estimasi_tingkat_penguasaan_materi?.catatan_penjelasan ||
@@ -331,7 +370,7 @@ export default function SiswaB1Page() {
               catatanEvaluasiAkademik:
                 item.detail_drawer?.catatan_evaluasi_akademik ||
                 "Direkomendasikan sebagai mata pelajaran pilihan utama sesuai target program studi.",
-              nilaiDasar: item.probabilitas_penguasaan,
+              nilaiDasar: persenTepat,
               ...style,
             };
           });
@@ -350,14 +389,78 @@ export default function SiswaB1Page() {
             statusValidasi: "Belum Diisi" as const,
           })),
         }));
+
+        const hp = res.header_portal;
+        const skStatus = res.surat_rekomendasi?.status_sk;
+        const validated = skStatus === "diterbitkan" || skStatus === "dikunci";
+        const jenjang = hp ? parseJenjang(hp.tingkat_kelas, hp.kelas) : currentStudent.jenjang;
+        const nama = hp?.nama_lengkap || authUser?.nama_lengkap || "Murid";
+        const initials =
+          nama
+            .split(" ")
+            .filter(Boolean)
+            .slice(0, 2)
+            .map((w) => w[0]?.toUpperCase() || "")
+            .join("") || "SW";
+
+        const rawKet = res.surat_rekomendasi?.pratinjau_pdf?.keterangan_dan_penegasan;
+        const ketArr = rawKet
+          ? rawKet
+              .split(/\n{2,}/)
+              .map((p) => p.trim())
+              .filter(Boolean)
+          : undefined;
+        const senderName = validated
+          ? res.surat_rekomendasi?.dikirim_oleh ||
+            res.surat_rekomendasi?.pratinjau_pdf?.pengesahan?.nama_pejabat ||
+            "Koordinator BK"
+          : undefined;
+
+        setB1Cache<RekomendasiCachePayload>(cacheKey, {
+          feedbackStrategi: res.feedback_strategi_belajar || null,
+          isSuratValidated: validated,
+          headerPatch: hp
+            ? {
+                studentId: hp.siswa_id ? String(hp.siswa_id) : undefined,
+                nama,
+                namaPanggilan: hp.nama_panggilan || nama.split(" ")[0] || nama,
+                nisn: hp.nisn || undefined,
+                email: hp.email || "",
+                kelas: hp.kelas || undefined,
+                jenjang,
+                semester: defaultSemesterForJenjang(jenjang),
+                tahunAjaran: hp.tahun_ajaran || undefined,
+                rataRataRapor: hp.rata_rata_rapor ?? undefined,
+                targetProdiUtama: hp.target_prodi_utama || "-",
+                targetKampusUtama: hp.target_kampus_utama || "-",
+                avatarInitials: initials,
+                isSuratValidated: validated,
+              }
+            : undefined,
+          suratInfoPatch: res.surat_rekomendasi
+            ? {
+                nomorSk: res.surat_rekomendasi.nomor_sk || "-",
+                tanggalTerbit: res.surat_rekomendasi.tanggal_diterbitkan || "Dalam Proses Peninjauan",
+                dikirimOleh: senderName,
+                nipGuruBk: validated
+                  ? res.surat_rekomendasi.pratinjau_pdf?.pengesahan?.nip_pejabat
+                  : undefined,
+                keterangan: ketArr && ketArr.length > 0 ? ketArr : undefined,
+              }
+            : undefined,
+          recommendedSubjects: mapped,
+        });
       } catch {
-        setRecommendedSubjects([]);
+        if (!cached) {
+          setRecommendedSubjects([]);
+        }
       }
     })();
     return () => {
       active = false;
     };
-  }, [authUser, selectedNisn]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, authUser?.profil?.nisn, selectedNisn]);
 
   const accessRules = determineStudentAccess(currentStudent, isSuratValidated);
 
@@ -374,14 +477,265 @@ export default function SiswaB1Page() {
     }
   };
 
-  const handleDownloadPdf = () => {
+  const handleDownloadPdf = async () => {
     if (!isSuratValidated) {
       setShowPendingModal(true);
       return;
     }
-    triggerToast(
-      `Surat_Rekomendasi_Peminatan_${currentStudent.nama.replace(/\s+/g, "_")}_${currentStudent.kelas}.pdf berhasil diunduh!`
-    );
+
+    const fileName = `Surat_Rekomendasi_Peminatan_${currentStudent.nama.replace(/\s+/g, "_")}_${currentStudent.kelas}.pdf`;
+
+    try {
+      const { jsPDF } = await import("jspdf");
+      const doc = new jsPDF({
+        orientation: "portrait",
+        unit: "mm",
+        format: "a4",
+      });
+
+      const arrayBufferToBase64 = (buffer: ArrayBuffer): string => {
+        const bytes = new Uint8Array(buffer);
+        const chunkSize = 0x8000;
+        let binary = "";
+        for (let i = 0; i < bytes.length; i += chunkSize) {
+          binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+        }
+        return btoa(binary);
+      };
+
+      let fontFamily = "helvetica";
+      try {
+        const [regRes, boldRes, italicRes] = await Promise.all([
+          fetch("/fonts/PlusJakartaSans-Regular.ttf"),
+          fetch("/fonts/PlusJakartaSans-Bold.ttf"),
+          fetch("/fonts/PlusJakartaSans-Italic.ttf"),
+        ]);
+        if (regRes.ok && boldRes.ok && italicRes.ok) {
+          const [regBuf, boldBuf, italicBuf] = await Promise.all([
+            regRes.arrayBuffer(),
+            boldRes.arrayBuffer(),
+            italicRes.arrayBuffer(),
+          ]);
+          doc.addFileToVFS("PlusJakartaSans-Regular.ttf", arrayBufferToBase64(regBuf));
+          doc.addFont("PlusJakartaSans-Regular.ttf", "PlusJakartaSans", "normal");
+          doc.addFileToVFS("PlusJakartaSans-Bold.ttf", arrayBufferToBase64(boldBuf));
+          doc.addFont("PlusJakartaSans-Bold.ttf", "PlusJakartaSans", "bold");
+          doc.addFileToVFS("PlusJakartaSans-Italic.ttf", arrayBufferToBase64(italicBuf));
+          doc.addFont("PlusJakartaSans-Italic.ttf", "PlusJakartaSans", "italic");
+          fontFamily = "PlusJakartaSans";
+        }
+      } catch {
+        fontFamily = "helvetica";
+      }
+
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const margin = 20;
+      const contentWidth = pageWidth - margin * 2;
+      let y = 18;
+
+      const nomorSurat = suratInfo.nomorSk || "-";
+      const tanggalSurat = suratInfo.tanggalTerbit || "-";
+      const pembuka =
+        suratInfo.pembuka ||
+        "Berdasarkan hasil analisis komprehensif profil bakat, minat, evaluasi capaian rapor semester, dan tes kecerdasan majemuk peserta didik, SMA Negeri 8 Malang menerbitkan Surat Rekomendasi Peminatan Akademik bagi:";
+      const defaultKeterangan = [
+        "Surat rekomendasi ini disusun oleh Guru Bimbingan dan Konseling berdasarkan hasil identifikasi potensi, minat, bakat, hasil belajar, serta informasi pendukung lainnya yang relevan. Rekomendasi ini bertujuan sebagai bahan pertimbangan dan referensi bagi murid dalam menentukan pilihan mata pelajaran sesuai dengan rencana studi lanjut dan pengembangan kariernya.",
+        "Keputusan akhir mengenai pemilihan mata pelajaran tetap berada pada murid, dengan mempertimbangkan hasil refleksi diri, informasi yang tersedia, serta diskusi dan persetujuan orang tua/wali. Orang tua/wali diharapkan mendampingi murid dalam proses pengambilan keputusan tersebut.",
+        "Surat rekomendasi ini tidak bersifat mengikat atau menentukan secara mutlak pilihan murid. Layanan Bimbingan dan Konseling berperan memfasilitasi murid agar mampu mengambil keputusan pendidikan secara mandiri, bertanggung jawab, dan sesuai dengan potensi serta rencana masa depannya.",
+      ];
+      const keteranganList =
+        suratInfo.keterangan && suratInfo.keterangan.length > 0
+          ? suratInfo.keterangan
+          : defaultKeterangan;
+
+      const namaPejabatRaw = suratInfo.dikirimOleh || "Dra. Endang Sulastri";
+      const namaPejabat =
+        namaPejabatRaw.replace(/\s*\([^)]*\)\s*$/, "").trim() || "Dra. Endang Sulastri";
+      const nipPejabat = suratInfo.nipGuruBk || "196805121994032008";
+
+      // Kop Surat
+      doc.setFont(fontFamily, "bold");
+      doc.setFontSize(10);
+      doc.text("PEMERINTAH PROVINSI JAWA TIMUR", pageWidth / 2, y, { align: "center" });
+      y += 4.5;
+      doc.text("DINAS PENDIDIKAN", pageWidth / 2, y, { align: "center" });
+      y += 5;
+      doc.setFontSize(12);
+      doc.text("SEKOLAH MENENGAH ATAS NEGERI 8 MALANG", pageWidth / 2, y, { align: "center" });
+      y += 4.5;
+
+      doc.setFont(fontFamily, "normal");
+      doc.setFontSize(8.2);
+      doc.setTextColor(100, 116, 139);
+      doc.text("Jl. Veteran 37 Telp. (0341) 551096 FAX (0341) 575795 MALANG", pageWidth / 2, y, { align: "center" });
+      y += 3.8;
+      doc.text("website: www.sman8malang.sch.id \u2022 E-mail: sman8malang@gmail.com", pageWidth / 2, y, { align: "center" });
+      y += 3.8;
+      doc.text("NPSN : 20533640 Kode Pos : 65145", pageWidth / 2, y, { align: "center" });
+      y += 4.2;
+
+      doc.setFont(fontFamily, "bold");
+      doc.setFontSize(9.2);
+      doc.setTextColor(30, 41, 59);
+      doc.text("KOTA MALANG", pageWidth / 2, y, { align: "center" });
+      y += 3;
+
+      doc.setDrawColor(226, 232, 240);
+      doc.setLineWidth(0.4);
+      doc.line(margin, y, pageWidth - margin, y);
+      y += 8;
+
+      // Judul & Nomor Surat
+      doc.setFont(fontFamily, "bold");
+      doc.setFontSize(11);
+      doc.setTextColor(15, 23, 42);
+      doc.text("SURAT REKOMENDASI PEMINATAN", pageWidth / 2, y, { align: "center" });
+      const titleWidth = doc.getTextWidth("SURAT REKOMENDASI PEMINATAN");
+      doc.setLineWidth(0.35);
+      doc.setDrawColor(15, 23, 42);
+      doc.line((pageWidth - titleWidth) / 2, y + 1.2, (pageWidth + titleWidth) / 2, y + 1.2);
+      y += 5;
+
+      doc.setFont(fontFamily, "normal");
+      doc.setFontSize(9);
+      doc.setTextColor(71, 85, 105);
+      doc.text(`Nomor: ${nomorSurat}`, pageWidth / 2, y, { align: "center" });
+      y += 8;
+
+      // Pembuka
+      doc.setTextColor(51, 65, 85);
+      doc.setFontSize(9.5);
+      const pembukaLines = doc.splitTextToSize(pembuka, contentWidth);
+      doc.text(pembukaLines, margin, y);
+      y += pembukaLines.length * 4.4 + 4;
+
+      // Identitas Siswa Box
+      doc.setFillColor(248, 250, 252);
+      doc.setDrawColor(241, 245, 249);
+      doc.roundedRect(margin, y, contentWidth, 21, 3, 3, "FD");
+      let boxY = y + 6;
+      const metaRows: Array<[string, string]> = [
+        ["Nama Lengkap", currentStudent.nama || "-"],
+        ["NISN", currentStudent.nisn || "-"],
+        ["Kelas", currentStudent.kelas || "-"],
+      ];
+      for (const [label, val] of metaRows) {
+        doc.setFont(fontFamily, "normal");
+        doc.setTextColor(100, 116, 139);
+        doc.text(label, margin + 5, boxY);
+        doc.setTextColor(51, 65, 85);
+        doc.text(":", margin + 38, boxY);
+        doc.setFont(fontFamily, "bold");
+        doc.setTextColor(15, 23, 42);
+        doc.text(val, margin + 42, boxY);
+        boxY += 5.4;
+      }
+      y += 26;
+
+      // Paket Mata Pelajaran Pilihan (Pill Badges sama dengan Pratinjau)
+      doc.setFont(fontFamily, "bold");
+      doc.setFontSize(9.5);
+      doc.setTextColor(15, 23, 42);
+      doc.text("Paket Mata Pelajaran Pilihan:", margin, y);
+      y += 4.5;
+
+      const paketList = recommendedSubjects.slice(0, 4).map((s) => s.nama);
+      doc.setFont(fontFamily, "bold");
+      doc.setFontSize(8.8);
+      let pillX = margin;
+      let pillY = y;
+      const pillHeight = 7;
+      const pillGapX = 3;
+      const pillGapY = 2.5;
+
+      for (const mapel of paketList) {
+        const textW = doc.getTextWidth(mapel);
+        const pillW = textW + 8;
+        if (pillX + pillW > pageWidth - margin) {
+          pillX = margin;
+          pillY += pillHeight + pillGapY;
+        }
+        doc.setFillColor(246, 238, 254);
+        doc.setDrawColor(243, 232, 255);
+        doc.roundedRect(pillX, pillY, pillW, pillHeight, 2.5, 2.5, "FD");
+        doc.setTextColor(95, 8, 158);
+        doc.text(mapel, pillX + 4, pillY + 4.7);
+        pillX += pillW + pillGapX;
+      }
+      y = pillY + pillHeight + 6;
+
+      // Keterangan dan Penegasan Box (sama dengan Pratinjau)
+      doc.setFont(fontFamily, "normal");
+      doc.setFontSize(8.6);
+      const innerPadX = 7;
+      const innerWidth = contentWidth - innerPadX * 2;
+      const wrappedParagraphs = keteranganList.map((p) =>
+        doc.splitTextToSize(p, innerWidth) as string[]
+      );
+      const totalKetLines = wrappedParagraphs.reduce((sum, lines) => sum + lines.length, 0);
+      const ketBoxHeight =
+        14 + totalKetLines * 4.0 + Math.max(0, wrappedParagraphs.length - 1) * 2.8 + 4;
+
+      doc.setFillColor(248, 250, 252);
+      doc.setDrawColor(226, 232, 240);
+      doc.roundedRect(margin, y, contentWidth, ketBoxHeight, 3, 3, "FD");
+
+      let ketY = y + 7.5;
+      doc.setFont(fontFamily, "bold");
+      doc.setFontSize(9.2);
+      doc.setTextColor(15, 23, 42);
+      doc.text("KETERANGAN DAN PENEGASAN", pageWidth / 2, ketY, { align: "center" });
+      ketY += 6;
+
+      doc.setFont(fontFamily, "normal");
+      doc.setFontSize(8.6);
+      doc.setTextColor(71, 85, 105);
+      for (const lines of wrappedParagraphs) {
+        doc.text(lines, margin + innerPadX, ketY);
+        ketY += lines.length * 4.0 + 2.8;
+      }
+      y += ketBoxHeight + 8;
+
+      // Area Tanda Tangan (tetap muat 1 halaman)
+      const signX = pageWidth - margin - 66;
+      doc.setFont(fontFamily, "normal");
+      doc.setFontSize(9.2);
+      doc.setTextColor(30, 41, 59);
+      doc.text(`Malang, ${tanggalSurat}`, signX, y);
+      y += 4.8;
+      doc.setFont(fontFamily, "bold");
+      doc.setTextColor(15, 23, 42);
+      doc.text("KOORDINATOR BIMBINGAN", signX, y);
+      y += 4.3;
+      doc.text("KONSELING", signX, y);
+      y += 10;
+
+      doc.setFont(fontFamily, "italic");
+      doc.setFontSize(7.8);
+      doc.setTextColor(148, 163, 184);
+      doc.text("(Telah Ditandatangani Secara Elektronik)", signX, y);
+      y += 9.5;
+
+      doc.setFont(fontFamily, "bold");
+      doc.setFontSize(9.2);
+      doc.setTextColor(15, 23, 42);
+      doc.text(namaPejabat, signX, y);
+      const signNameWidth = doc.getTextWidth(namaPejabat);
+      doc.setLineWidth(0.3);
+      doc.setDrawColor(15, 23, 42);
+      doc.line(signX, y + 1, signX + signNameWidth, y + 1);
+      y += 4.5;
+
+      doc.setFont(fontFamily, "normal");
+      doc.setFontSize(8.2);
+      doc.setTextColor(100, 116, 139);
+      doc.text(`NIP: ${nipPejabat}`, signX, y);
+
+      doc.save(fileName);
+      triggerToast(`${fileName} berhasil diunduh!`);
+    } catch {
+      triggerToast("Gagal membuat berkas PDF. Silakan coba lagi.");
+    }
   };
 
   const renderSubjectIcon = (type: MapelPilihanDetail["iconType"]) => {
@@ -412,7 +766,7 @@ export default function SiswaB1Page() {
       label: "Profil & Portofolio Akademik",
     },
     {
-      label: "Direktori Siswa",
+      label: "Direktori Murid",
     },
   ];
 
@@ -421,7 +775,7 @@ export default function SiswaB1Page() {
       <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center font-sans">
         <div className="flex flex-col items-center gap-3">
           <div className="w-9 h-9 border-3 border-purple-200 border-t-[#5F089E] rounded-full animate-spin" />
-          <span className="text-xs font-semibold text-slate-500">Memverifikasi hak akses Siswa...</span>
+          <span className="text-xs font-semibold text-slate-500">Memverifikasi hak akses Murid...</span>
         </div>
       </div>
     );
@@ -465,7 +819,7 @@ export default function SiswaB1Page() {
             <span>Beranda</span>
           </Link>
           <span className="text-slate-300 font-normal">/</span>
-          <span>B1 (Peminatan &amp; Profil Siswa)</span>
+          <span>B1 (Peminatan &amp; Profil Murid)</span>
           <span className="text-slate-300 font-normal">/</span>
           <span className="text-[#5F089E] font-semibold">{activeTab}</span>
         </nav>
@@ -483,16 +837,16 @@ export default function SiswaB1Page() {
         ) : activeTab === "Profil & Portofolio Akademik" ? (
           <section className="mb-8 space-y-1.5 font-sans animate-in fade-in duration-200">
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-tight">
-              Profil &amp; Portofolio Akademik Siswa
+              Profil &amp; Portofolio Akademik Murid
             </h1>
             <p className="text-sm sm:text-base text-slate-600 font-normal leading-relaxed max-w-3xl">
               Kelola data diri dan kembangkan portofolio prestasimu di sini.
             </p>
           </section>
-        ) : activeTab === "Direktori Siswa" ? (
+        ) : activeTab === "Direktori Murid" || activeTab === "Direktori Siswa" ? (
           <section className="mb-8 space-y-1.5 font-sans animate-in fade-in duration-200">
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-tight">
-              Direktori Siswa SMARIHASTA
+              Direktori Murid SMARIHASTA
             </h1>
             <p className="text-sm sm:text-base text-slate-600 font-normal leading-relaxed max-w-3xl">
               Eksplorasi rekam jejak, konsentrasi peminatan mata pelajaran, dan target studi lanjut rekan Bhaskara.
@@ -540,11 +894,10 @@ export default function SiswaB1Page() {
                   key={tab.label}
                   type="button"
                   onClick={() => setActiveTab(tab.label)}
-                  className={`py-3.5 px-2 text-sm transition-all duration-200 relative cursor-pointer flex items-center gap-2 active:scale-95 ${
-                    isActive
-                      ? "text-[#5F089E] font-bold"
-                      : "text-slate-600 font-medium hover:text-[#5F089E] hover:-translate-y-0.5"
-                  }`}
+                  className={`py-3.5 px-2 text-sm transition-all duration-200 relative cursor-pointer flex items-center gap-2 active:scale-95 ${isActive
+                    ? "text-[#5F089E] font-bold"
+                    : "text-slate-600 font-medium hover:text-[#5F089E] hover:-translate-y-0.5"
+                    }`}
                 >
                   <span>{tab.label}</span>
                   {tab.locked && (
@@ -568,8 +921,7 @@ export default function SiswaB1Page() {
         </div>
 
         {/* TAB 1: REKOMENDASI MAPEL PILIHAN */}
-        {activeTab === "Rekomendasi Mapel Pilihan" && (
-          <div className="space-y-12 animate-in fade-in duration-200">
+        <div className={activeTab === "Rekomendasi Mapel Pilihan" ? "space-y-12 animate-in fade-in duration-200" : "hidden"}>
             {/* Official Recommendation Letter Card */}
             <div className="relative pt-2">
               <div
@@ -700,71 +1052,81 @@ export default function SiswaB1Page() {
                       Rekomendasi Mapel Pilihan Belum Tersedia
                     </h3>
                     <p className="text-xs sm:text-sm text-slate-600 max-w-lg mx-auto leading-relaxed">
-                      Paket 4 rekomendasi mata pelajaran pilihan Fase F akan muncul secara otomatis setelah data siswa, nilai rapor Semester 1, dan asesmen diimpor ke dalam sistem.
+                      Paket 4 rekomendasi mata pelajaran pilihan Fase F akan muncul secara otomatis setelah data murid, nilai rapor Semester 1, dan asesmen diimpor ke dalam sistem.
                     </p>
                   </div>
                 </div>
               ) : (
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
-                    {recommendedSubjects.map((subj) => (
-                      <div
-                        key={subj.id}
-                        onClick={() => setSelectedSubject(subj)}
-                        className="group relative rounded-[24px] border-2 border-slate-200/90 bg-white p-6 sm:p-7 flex flex-col justify-between min-h-[300px] transition-all duration-300 hover:border-[#5F089E] hover:shadow-2xl hover:shadow-purple-950/10 hover:-translate-y-2 active:scale-[0.98] cursor-pointer overflow-hidden font-sans"
-                      >
-                        <div className="absolute top-4 right-4 z-10">
-                          <span
-                            className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-bold shadow-2xs transition-all duration-300 group-hover:scale-105 ${
-                              subj.tingkatKesesuaian >= 95
-                                ? "bg-[#5F089E] text-white"
-                                : "bg-purple-50 text-[#5F089E] border border-purple-200/80"
-                            }`}
-                          >
-                            {subj.tingkatKesesuaian}% Cocok
-                          </span>
-                        </div>
+                    {recommendedSubjects.map((subj, idx) => {
+                      const pctLabel = Number.isInteger(subj.tingkatKesesuaian)
+                        ? `${subj.tingkatKesesuaian}%`
+                        : `${subj.tingkatKesesuaian.toFixed(1)}%`;
+                      const badgeClass =
+                        idx === 0
+                          ? "bg-[#5F089E] text-white"
+                          : subj.tingkatKesesuaian >= 80
+                            ? "bg-purple-100 text-[#5F089E] border border-purple-200"
+                            : subj.tingkatKesesuaian >= 65
+                              ? "bg-amber-50 text-amber-800 border border-amber-200"
+                              : "bg-slate-100 text-slate-600 border border-slate-200";
 
-                        <div className="space-y-4 pt-1">
-                          <div className="w-full flex items-center justify-start pt-1">
-                            <div
-                              className="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center transition-all duration-300 group-hover:scale-110 group-hover:rotate-3 shadow-xs"
-                              style={{
-                                backgroundColor: subj.iconBg,
-                                color: subj.iconColor,
-                              }}
+                      return (
+                        <div
+                          key={subj.id}
+                          onClick={() => setSelectedSubject(subj)}
+                          className="group relative rounded-[24px] border-2 border-slate-200/90 bg-white p-6 sm:p-7 flex flex-col justify-between min-h-[300px] transition-all duration-300 hover:border-[#5F089E] hover:shadow-2xl hover:shadow-purple-950/10 hover:-translate-y-2 active:scale-[0.98] cursor-pointer overflow-hidden font-sans"
+                        >
+                          <div className="absolute top-4 right-4 z-10">
+                            <span
+                              className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-bold shadow-2xs transition-all duration-300 group-hover:scale-105 ${badgeClass}`}
                             >
-                              {renderSubjectIcon(subj.iconType)}
+                              {pctLabel} Cocok
+                            </span>
+                          </div>
+
+                          <div className="space-y-4 pt-1">
+                            <div className="w-full flex items-center justify-start pt-1">
+                              <div
+                                className="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center transition-all duration-300 group-hover:scale-110 group-hover:rotate-3 shadow-xs"
+                                style={{
+                                  backgroundColor: subj.iconBg,
+                                  color: subj.iconColor,
+                                }}
+                              >
+                                {renderSubjectIcon(subj.iconType)}
+                              </div>
+                            </div>
+
+                            <div className="space-y-1.5 pt-1">
+                              <span
+                                className="text-[11px] font-bold uppercase tracking-wider block transition-colors group-hover:opacity-90"
+                                style={{ color: subj.labelColor }}
+                              >
+                                {subj.urutan}
+                              </span>
+                              <h3 className="text-lg font-extrabold text-slate-900 group-hover:text-[#5F089E] transition-colors leading-snug">
+                                {subj.nama}
+                              </h3>
+                              <p className="text-xs text-slate-500 font-medium line-clamp-2 leading-relaxed">
+                                {subj.kategori}
+                              </p>
                             </div>
                           </div>
 
-                          <div className="space-y-1.5 pt-1">
-                            <span
-                              className="text-[11px] font-bold uppercase tracking-wider block transition-colors group-hover:opacity-90"
-                              style={{ color: subj.labelColor }}
+                          <div className="pt-4 mt-3 border-t border-slate-100/90 transition-all duration-300 opacity-0 translate-y-3 pointer-events-none group-hover:opacity-100 group-hover:translate-y-0 group-hover:pointer-events-auto">
+                            <button
+                              type="button"
+                              className="w-full h-10 rounded-xl bg-[#5F089E] hover:bg-[#4d0680] text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all duration-200 shadow-md shadow-purple-900/20 active:scale-95 cursor-pointer"
                             >
-                              {subj.urutan}
-                            </span>
-                            <h3 className="text-lg font-extrabold text-slate-900 group-hover:text-[#5F089E] transition-colors leading-snug">
-                              {subj.nama}
-                            </h3>
-                            <p className="text-xs text-slate-500 font-medium line-clamp-2 leading-relaxed">
-                              {subj.kategori}
-                            </p>
+                              <span>Cek Detail Mata Pelajaran</span>
+                              <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1.5" />
+                            </button>
                           </div>
                         </div>
-
-                        <div className="pt-4 mt-3 border-t border-slate-100/90 transition-all duration-300 opacity-0 translate-y-3 pointer-events-none group-hover:opacity-100 group-hover:translate-y-0 group-hover:pointer-events-auto">
-                          <button
-                            type="button"
-                            className="w-full h-10 rounded-xl bg-[#5F089E] hover:bg-[#4d0680] text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all duration-200 shadow-md shadow-purple-900/20 active:scale-95 cursor-pointer"
-                          >
-                            <span>Cek Detail Mata Pelajaran</span>
-                            <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1.5" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
 
                   {/* Feedback & Strategi Belajar dari Guru BK / Admin */}
@@ -857,12 +1219,11 @@ export default function SiswaB1Page() {
                 </>
               )}
             </section>
-          </div>
-        )}
+        </div>
 
         {/* TAB 2: EVALUASI NILAI MAPEL PILIHAN (DENGAN PEMBATASAN KELAS X & VALIDASI SURAT) */}
-        {activeTab === "Evaluasi Nilai Mapel Pilihan" && (
-          <>
+        {(hasVisitedEvaluasi || activeTab === "Evaluasi Nilai Mapel Pilihan") && (
+          <div className={activeTab === "Evaluasi Nilai Mapel Pilihan" ? "" : "hidden"}>
             {!accessRules.canAccessEvaluasi ? (
               <SiswaB1EvaluasiLockedState
                 student={currentStudent}
@@ -876,20 +1237,24 @@ export default function SiswaB1Page() {
                 onShowToast={triggerToast}
               />
             )}
-          </>
+          </div>
         )}
 
         {/* TAB 3: PROFIL & PORTOFOLIO AKADEMIK */}
-        {activeTab === "Profil & Portofolio Akademik" && (
-          <SiswaB1ProfilSection
-            student={currentStudent}
-            onShowToast={triggerToast}
-          />
+        {(hasVisitedProfil || activeTab === "Profil & Portofolio Akademik") && (
+          <div className={activeTab === "Profil & Portofolio Akademik" ? "" : "hidden"}>
+            <SiswaB1ProfilSection
+              student={currentStudent}
+              onShowToast={triggerToast}
+            />
+          </div>
         )}
 
-        {/* TAB 4: DIREKTORI SISWA */}
-        {activeTab === "Direktori Siswa" && (
-          <SiswaB1DirektoriSection onShowToast={triggerToast} />
+        {/* TAB 4: DIREKTORI MURID */}
+        {(hasVisitedDirektori || activeTab === "Direktori Murid" || activeTab === "Direktori Siswa") && (
+          <div className={activeTab === "Direktori Murid" || activeTab === "Direktori Siswa" ? "" : "hidden"}>
+            <SiswaB1DirektoriSection onShowToast={triggerToast} />
+          </div>
         )}
       </main>
 

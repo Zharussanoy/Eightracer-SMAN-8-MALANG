@@ -46,6 +46,7 @@ export type SiswaB1Tab =
   | "Rekomendasi Mapel Pilihan"
   | "Evaluasi Nilai Mapel Pilihan"
   | "Profil & Portofolio Akademik"
+  | "Direktori Murid"
   | "Direktori Siswa";
 
 export interface DirektoriSiswaItem {

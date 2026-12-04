@@ -26,7 +26,7 @@ export default function AdminB1Breadcrumb({
 
       <span className="text-slate-300 font-normal">/</span>
 
-      <span className="text-slate-500">B1 (Peminatan &amp; Profil Siswa)</span>
+      <span className="text-slate-500">B1 (Peminatan &amp; Profil Murid)</span>
 
       <span className="text-slate-300 font-normal">/</span>
 

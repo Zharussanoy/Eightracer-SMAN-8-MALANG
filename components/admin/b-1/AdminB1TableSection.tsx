@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import {
   Search,
   ChevronDown,
@@ -13,7 +13,6 @@ import { StudentB1, B1FilterState } from "./types";
 import {
   MULTIPLE_INTELLIGENCES_OPTIONS,
   RIASEC_OPTIONS,
-  KELAS_OPTIONS,
 } from "./mockData";
 
 interface AdminB1TableSectionProps {
@@ -34,6 +33,62 @@ export default function AdminB1TableSection({
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 5;
+
+  // Dynamic dropdown options derived directly from imported students data
+  const kelasOptions = useMemo(() => {
+    const dynamicKelas = Array.from(
+      new Set(
+        students
+          .map((s) => s.kelas?.trim())
+          .filter((k): k is string => Boolean(k && k !== "-" && k !== ""))
+      )
+    ).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
+
+    return ["Semua Kelas", ...dynamicKelas];
+  }, [students]);
+
+  const riasecOptions = useMemo(() => {
+    const dynamicRiasec = Array.from(
+      new Set(
+        students
+          .map((s) => s.riasec?.trim())
+          .filter((r): r is string => Boolean(r && r !== "-" && r !== "" && r !== "Semua RIASEC"))
+      )
+    ).sort();
+
+    return dynamicRiasec.length > 0 ? ["Semua RIASEC", ...dynamicRiasec] : RIASEC_OPTIONS;
+  }, [students]);
+
+  const kecerdasanOptions = useMemo(() => {
+    const dynamicKecerdasan = Array.from(
+      new Set(
+        students
+          .map((s) => s.kecerdasanMajemuk?.trim())
+          .filter((k): k is string => Boolean(k && k !== "-" && k !== "" && k !== "Semua Kecerdasan"))
+      )
+    ).sort();
+
+    return dynamicKecerdasan.length > 0 ? ["Semua Kecerdasan", ...dynamicKecerdasan] : MULTIPLE_INTELLIGENCES_OPTIONS;
+  }, [students]);
+
+  // Auto-reset filter if selected option is no longer present in imported data
+  useEffect(() => {
+    if (filterState.kelas !== "Semua Kelas" && !kelasOptions.includes(filterState.kelas)) {
+      setFilterState((prev) => ({ ...prev, kelas: "Semua Kelas" }));
+    }
+  }, [kelasOptions, filterState.kelas]);
+
+  useEffect(() => {
+    if (filterState.riasec !== "Semua RIASEC" && !riasecOptions.includes(filterState.riasec)) {
+      setFilterState((prev) => ({ ...prev, riasec: "Semua RIASEC" }));
+    }
+  }, [riasecOptions, filterState.riasec]);
+
+  useEffect(() => {
+    if (filterState.kecerdasan !== "Semua Kecerdasan" && !kecerdasanOptions.includes(filterState.kecerdasan)) {
+      setFilterState((prev) => ({ ...prev, kecerdasan: "Semua Kecerdasan" }));
+    }
+  }, [kecerdasanOptions, filterState.kecerdasan]);
 
   // Filter logic
   const filteredStudents = useMemo(() => {
@@ -141,7 +196,7 @@ export default function AdminB1TableSection({
                 : "text-slate-800 font-medium"
             }`}
           >
-            {MULTIPLE_INTELLIGENCES_OPTIONS.map((opt) => (
+            {kecerdasanOptions.map((opt) => (
               <option key={opt} value={opt} className="text-slate-800">
                 {opt === "Semua Kecerdasan" ? "Jenis Multiple Intelligences" : opt}
               </option>
@@ -164,7 +219,7 @@ export default function AdminB1TableSection({
                 : "text-slate-800 font-medium"
             }`}
           >
-            {RIASEC_OPTIONS.map((opt) => (
+            {riasecOptions.map((opt) => (
               <option key={opt} value={opt} className="text-slate-800">
                 {opt}
               </option>
@@ -187,7 +242,7 @@ export default function AdminB1TableSection({
                 : "text-slate-800 font-medium"
             }`}
           >
-            {KELAS_OPTIONS.map((opt) => (
+            {kelasOptions.map((opt) => (
               <option key={opt} value={opt} className="text-slate-800">
                 {opt}
               </option>
@@ -206,7 +261,7 @@ export default function AdminB1TableSection({
                 NISN
               </th>
               <th className="py-3 px-3 text-slate-500 font-bold text-xs tracking-wider uppercase">
-                NAMA SISWA
+                NAMA MURID
               </th>
               <th className="py-3 px-3 text-slate-500 font-bold text-xs tracking-wider uppercase">
                 KELAS
@@ -297,8 +352,8 @@ export default function AdminB1TableSection({
                     <FilterX className="w-8 h-8 text-slate-300" />
                     <p className="text-sm font-semibold text-slate-800">
                       {students.length === 0
-                        ? "Belum ada data siswa yang diimpor"
-                        : "Tidak ada data siswa yang cocok dengan filter"}
+                        ? "Belum ada data murid yang diimpor"
+                        : "Tidak ada data murid yang cocok dengan filter"}
                     </p>
                     <p className="text-xs text-slate-500">
                       {students.length === 0
@@ -326,7 +381,7 @@ export default function AdminB1TableSection({
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-purple-100">
         {/* Info Text */}
         <div className="text-xs text-slate-500">
-          Menampilkan {paginatedStudents.length} dari {totalItems} data siswa
+          Menampilkan {paginatedStudents.length} dari {totalItems} data murid
         </div>
 
         {/* Page Buttons */}

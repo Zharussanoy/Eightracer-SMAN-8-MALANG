@@ -31,7 +31,7 @@ export default function SiswaB1Navbar({ currentStudent }: SiswaB1NavbarProps) {
     authUser?.profil?.nama_lengkap ||
     authUser?.nama_lengkap ||
     currentUser?.name ||
-    "Siswa";
+    "Murid";
 
   const kelas =
     currentStudent?.kelas ||
@@ -56,7 +56,7 @@ export default function SiswaB1Navbar({ currentStudent }: SiswaB1NavbarProps) {
     (currentUser as any)?.nisn ||
     "-";
 
-  const roleTag = `Siswa ${kelas}`;
+  const roleTag = `Murid ${kelas}`;
 
   const avatarSrc =
     authUser?.profil?.foto_profil_url ||
@@ -225,7 +225,7 @@ export default function SiswaB1Navbar({ currentStudent }: SiswaB1NavbarProps) {
                     {nama}
                   </p>
                   <p className="text-xs text-slate-500 truncate">
-                    Siswa Kelas {kelas} {nisn !== "-" ? `• NISN: ${nisn}` : ""}
+                    Murid Kelas {kelas} {nisn !== "-" ? `• NISN: ${nisn}` : ""}
                   </p>
                 </div>
               </div>

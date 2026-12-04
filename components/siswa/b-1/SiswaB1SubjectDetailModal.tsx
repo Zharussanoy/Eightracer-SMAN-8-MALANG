@@ -50,72 +50,29 @@ export const SiswaB1SubjectDetailModal: React.FC<
     return name.slice(0, 3).toUpperCase();
   };
 
-  // Helper metadata probabilitas, silabus, dan prasyarat
+  // Helper metadata probabilitas, silabus, dan prasyarat (selaras 100% dengan kartu rekomendasi)
   const getSubjectMeta = (subj: MapelPilihanDetail) => {
-    if (subj.nama.includes("Matematika")) {
-      return {
-        initials: "MTL",
-        percentage: "95.3%",
-        statusBadge: "Sangat Tinggi (Optimal)",
-        statusColor: "bg-[#410070]",
-        rationale:
-          "Nilai rapor Semester 1 pada matematika dan penalaran logis-matematis yang kuat membuktikan kapasitas tinggi siswa untuk menembus tantangan Matematika Tingkat Lanjut. Siswa diprediksi mampu menuntaskan seluruh capaian pembelajaran Fase F secara mandiri dan berprestasi optimal.",
-        silabus:
-          "Geometri Analitik Irisan Kerucut (Parabola, Elips, Hiperbola), Polinomial (Suku Banyak), Matriks Lanjutan & Transformasi Geometri, Vektor Ruang Dimensi-3, Limit Fungsi Trigonometri, serta Kalkulus Diferensial & Integral Lanjutan.",
-        prasyarat:
-          "Kemampuan aljabar tingkat lanjut, faktorisasi, relasi fungsi, identitas trigonometri, dan logika pembuktian matematis Semester 1.",
-      };
+    const score = Number(subj.tingkatKesesuaian ?? subj.nilaiDasar ?? 0);
+    const percentage = Number.isInteger(score) ? `${score}%` : `${score.toFixed(1)}%`;
+
+    let statusBadge = "Perlu Penguatan";
+    let statusColor = "bg-slate-600";
+    if (score >= 90) {
+      statusBadge = "Sangat Tinggi (Optimal)";
+      statusColor = "bg-[#410070]";
+    } else if (score >= 80) {
+      statusBadge = "Tinggi (Sangat Baik)";
+      statusColor = "bg-[#5F089E]";
+    } else if (score >= 65) {
+      statusBadge = "Sedang (Cukup Baik)";
+      statusColor = "bg-amber-600";
     }
-    if (subj.nama.includes("Informatika")) {
-      return {
-        initials: "IDS",
-        percentage: "95.0%",
-        statusBadge: "Sangat Tinggi (Optimal)",
-        statusColor: "bg-[#410070]",
-        rationale:
-          "Skor keselarasan RIASEC Investigative-Realistic dan portofolio komputasi digital membuktikan kapasitas unggul siswa untuk menuntaskan kurikulum Informatika & Data Science. Siswa diprediksi mampu mengembangkan sistem perangkat lunak dan analisis data secara mandiri.",
-        silabus:
-          "Struktur Data & Algoritma Lanjut (Searching, Sorting, Rekursi), Rekayasa Perangkat Lunak (SDLC & UI/UX Design), Pemodelan Basis Data Relasional & Kueri SQL, Arsitektur Jaringan Komputer & Protokol Internet, serta Dasar Keamanan Siber & Cloud Computing.",
-        prasyarat:
-          "Fondasi logika computational thinking, matematika diskrit dasar, algoritma sekuensial, dan literasi sistem operasi Semester 1.",
-      };
-    }
-    if (subj.nama.includes("Fisika")) {
-      return {
-        initials: "FIS",
-        percentage: "89.5%",
-        statusBadge: "Tinggi (Sangat Baik)",
-        statusColor: "bg-[#5F089E]",
-        rationale:
-          "Nilai praktikum laboratorium dan pemahaman konsep mekanika dasar Semester 1 membuktikan kapasitas siswa dalam menyelesaikan pemodelan fisis. Siswa diprediksi mampu menguasai topik rekayasa teknologi Fase F dengan baik.",
-        silabus:
-          "Mekanika Lanjut & Dinamika Rotasi Benda Tegar, Gelombang Mekanik & Optik Terapan, Termodinamika & Efisiensi Mesin Kalor, Induksi Elektromagnetik & Rangkaian Arus Bolak-Balik, serta Pengantar Fisika Kuantum & Relativitas Khusus.",
-        prasyarat:
-          "Penguasaan analisis vektor gaya, trigonometri sudut istimewa, hukum gerak Newton, kalkulus diferensial dasar, dan konversi satuan Semester 1.",
-      };
-    }
-    if (subj.nama.includes("Kimia")) {
-      return {
-        initials: "KIM",
-        percentage: "88.0%",
-        statusBadge: "Tinggi (Sangat Baik)",
-        statusColor: "bg-[#5F089E]",
-        rationale:
-          "Capaian akademis pada konsep stoikiometri dan struktur atom Semester 1 menunjukkan fondasi pemahaman reaksi kimia yang solid. Siswa diprediksi mampu mengikuti pembelajaran kimia analitik dan eksperimen laboratorium lanjutan.",
-        silabus:
-          "Stoikiometri Tingkat Lanjut & Sifat Koligatif Larutan, Termokimia & Kinetika Reaksi Kimia, Kesetimbangan Kimia Industri & Asam-Basa, Elektrokimia & Proteksi Korosi Logam, serta Kimia Organik & Makromolekul Polimer.",
-        prasyarat:
-          "Penguasaan tata nama senyawa, persamaan reaksi kimia setara, konsep mol, hukum dasar kimia, dan keselamatan kerja laboratorium Semester 1.",
-      };
-    }
+
     return {
       initials: getSubjectInitials(subj.nama),
-      percentage: `${subj.nilaiDasar ? subj.nilaiDasar.toFixed(1) : subj.tingkatKesesuaian + ".0"}%`,
-      statusBadge:
-        subj.tingkatKesesuaian >= 90
-          ? "Sangat Tinggi (Optimal)"
-          : "Tinggi (Sangat Baik)",
-      statusColor: "bg-[#5F089E]",
+      percentage,
+      statusBadge,
+      statusColor,
       rationale: subj.catatanEvaluasiAkademik || subj.catatanPenjelasan,
       silabus: subj.deskripsiFokus,
       prasyarat: subj.fokusPenguatanMateri,

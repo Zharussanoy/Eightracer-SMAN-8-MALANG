@@ -52,7 +52,7 @@ export default function WaliKelasB1StudentDetailModal({
         <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-slate-100">
           <div>
             <span className="text-[11px] font-bold tracking-wider text-[#5F089E] uppercase">
-              Detail Profil Siswa
+              Detail Profil Murid
             </span>
             <div className="flex items-center gap-3 mt-1.5">
               <div className="w-10 h-10 rounded-full bg-linear-to-tr from-[#5F089E] to-[#8C3BE2] text-white font-extrabold text-sm flex items-center justify-center shadow-xs">

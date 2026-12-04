@@ -77,7 +77,7 @@ export const SiswaB1EvaluasiLockedState: React.FC<SiswaB1EvaluasiLockedStateProp
             onClick={onGoToProfil}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 hover:border-slate-400 text-xs sm:text-sm font-semibold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs active:scale-95 cursor-pointer"
           >
-            <span>Lihat Profil Siswa</span>
+            <span>Lihat Profil Murid</span>
           </button>
         </div>
       </div>

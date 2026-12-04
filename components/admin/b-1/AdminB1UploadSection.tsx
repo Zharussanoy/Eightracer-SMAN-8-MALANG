@@ -109,7 +109,7 @@ export default function AdminB1UploadSection({
               Unggah Berkas
             </h2>
             <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
-              Sistem memproses data siswa SMAN 8 Malang secara otomatis dan terstruktur.
+              Sistem memproses data murid SMAN 8 Malang secara otomatis dan terstruktur.
             </p>
           </div>
         </div>
@@ -125,7 +125,7 @@ export default function AdminB1UploadSection({
               className="px-3 py-1.5 rounded-xl border border-purple-200 bg-purple-50/50 text-xs font-semibold text-[#5F089E] focus:outline-none focus:ring-2 focus:ring-[#5F089E]/20 cursor-pointer"
             >
               <option value="auto">Otomatis Deteksi Format</option>
-              <option value="biodata">Biodata Siswa</option>
+              <option value="biodata">Biodata Murid</option>
               <option value="nilai_rapor">Nilai Rapor Semester 1</option>
               <option value="asesmen">Asesmen RIASEC &amp; MI</option>
             </select>
@@ -156,7 +156,7 @@ export default function AdminB1UploadSection({
           </span>
         </p>
         <p className="text-xs text-slate-500 text-center mt-1">
-          Mendukung berkas Biodata Siswa, Nilai Rapor Semester 1, dan Asesmen RIASEC/MI (.xlsx, .xls, .csv).
+          Mendukung berkas Biodata Murid, Nilai Rapor Semester 1, dan Asesmen RIASEC/MI (.xlsx, .xls, .csv).
         </p>
       </div>
 

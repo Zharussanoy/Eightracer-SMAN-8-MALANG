@@ -83,14 +83,14 @@ export default function WaliKelasB1ApproveModal({
               Apakah Anda yakin ingin memvalidasi dan menyetujui nilai rapor fisik ini?
             </p>
             <p className="mt-1 text-emerald-700 text-[11px]">
-              Nilai digital siswa akan disahkan dan status rapor akan diperbarui menjadi{" "}
+              Nilai digital murid akan disahkan dan status rapor akan diperbarui menjadi{" "}
               <span className="font-bold underline">Tervalidasi Rapor Fisik</span>.
             </p>
           </div>
 
           <div className="bg-slate-50 rounded-xl p-4 border border-slate-200/80 space-y-2.5 text-xs">
             <div className="flex justify-between items-center py-1 border-b border-slate-200">
-              <span className="text-slate-500 font-medium">Nama Siswa</span>
+              <span className="text-slate-500 font-medium">Nama Murid</span>
               <span className="font-bold text-slate-900">{student.nama}</span>
             </div>
             <div className="flex justify-between items-center py-1 border-b border-slate-200">

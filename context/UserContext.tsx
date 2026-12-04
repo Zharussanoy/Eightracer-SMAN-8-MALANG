@@ -60,7 +60,6 @@ export const MOCK_USERS: Record<string, UserProfile> = {
 
 export type PresetKey = "siswa_aktif" | "siswa_alumni" | "guru" | "admin";
 
-/** Bentuk user yang dikembalikan backend Laravel (POST /login & GET /me). */
 export interface AuthUser {
     id: number;
     username: string;
@@ -426,9 +425,9 @@ export function useUser(): UserContextType {
             currentPreset: "siswa_aktif" as PresetKey,
             isLoggedIn: false,
             login: ((async () => ({} as AuthUser)) as any),
-            loginAsPreset: () => {},
-            logout: () => {},
-            switchRole: () => {},
+            loginAsPreset: () => { },
+            logout: () => { },
+            switchRole: () => { },
             getDisplayRole: () => ({
                 label: "Siswa",
                 badgeColor: "bg-purple-500/10 text-purple-700 border-purple-200",
@@ -440,7 +439,7 @@ export function useUser(): UserContextType {
             signIn: async () => {
                 throw new Error("UserProvider belum terpasang.");
             },
-            signOut: async () => {},
+            signOut: async () => { },
         };
     }
     return context;

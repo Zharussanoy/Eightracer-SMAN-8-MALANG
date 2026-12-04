@@ -186,8 +186,8 @@ export default function AdminB1Subviews({
                 color: palette.color,
                 textColor: palette.textColor,
                 detail: item.kelompok
-                  ? `Kelompok ${item.kelompok} — Direkomendasikan bagi ${item.jumlah_siswa ?? 0} siswa.`
-                  : `Direkomendasikan bagi ${item.jumlah_siswa ?? 0} siswa.`,
+                  ? `Kelompok ${item.kelompok} — Direkomendasikan bagi ${item.jumlah_siswa ?? 0} murid.`
+                  : `Direkomendasikan bagi ${item.jumlah_siswa ?? 0} murid.`,
               };
             })
           );
@@ -277,7 +277,7 @@ export default function AdminB1Subviews({
           mataPelajaran: (res.paket_mata_pelajaran_pilihan ?? []).map((m) => m.nama_mapel),
           keterangan:
             res.keterangan_dan_penegasan?.paragraf_list &&
-            res.keterangan_dan_penegasan.paragraf_list.length > 0
+              res.keterangan_dan_penegasan.paragraf_list.length > 0
               ? res.keterangan_dan_penegasan.paragraf_list
               : EMPTY_LETTER_DATA.keterangan,
           namaPenandatangan: res.penandatangan?.nama_lengkap || "-",
@@ -516,11 +516,10 @@ export default function AdminB1Subviews({
           <div
             onClick={() => {
               setSelectedStatCard(selectedStatCard === "total" ? null : "total");
-              onShowToast?.(`Detail: ${statCards.totalSiswa} siswa aktif terdata di basis data.`);
+              onShowToast?.(`Detail: ${statCards.totalSiswa} murid aktif terdata di basis data.`);
             }}
-            className={`relative overflow-hidden transition-all duration-300 cursor-pointer rounded-2xl p-6 sm:p-7 flex flex-col justify-between shadow-xs min-h-[160px] group hover:border-purple-300 hover:shadow-xl hover:shadow-purple-950/10 hover:-translate-y-1 active:scale-[0.98] border ${
-              selectedStatCard === "total" ? "ring-2 ring-[#5F089E] border-[#5F089E]" : "border-slate-200"
-            }`}
+            className={`relative overflow-hidden transition-all duration-300 cursor-pointer rounded-2xl p-6 sm:p-7 flex flex-col justify-between shadow-xs min-h-[160px] group hover:border-purple-300 hover:shadow-xl hover:shadow-purple-950/10 hover:-translate-y-1 active:scale-[0.98] border ${selectedStatCard === "total" ? "ring-2 ring-[#5F089E] border-[#5F089E]" : "border-slate-200"
+              }`}
           >
             {/* Animated Purple Fluid Blob (Z-Index 1) */}
             <div
@@ -535,7 +534,7 @@ export default function AdminB1Subviews({
             {/* Foreground Content (Z-Index 10) */}
             <div className="relative z-10 flex items-center justify-between">
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                TOTAL SISWA TERDATA
+                TOTAL MURID TERDATA
               </span>
               <div className="w-10 h-10 rounded-xl bg-purple-50 flex items-center justify-center text-[#5F089E] shrink-0 transition-transform duration-300 group-hover:scale-115 group-hover:rotate-6 shadow-2xs">
                 <Users className="w-5 h-5" />
@@ -547,11 +546,11 @@ export default function AdminB1Subviews({
               </span>
               <p className="text-xs text-purple-700 font-medium mt-2 flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#5F089E] animate-pulse" />
-                Data siswa hasil impor aktif
+                Data murid hasil impor aktif
               </p>
               {selectedStatCard === "total" && (
                 <p className="text-xs text-[#5F089E] font-semibold mt-1.5 animate-in fade-in">
-                  ✓ Data biodata siswa tersinkron dengan basis data
+                  ✓ Data biodata murid tersinkron dengan basis data
                 </p>
               )}
             </div>
@@ -563,9 +562,8 @@ export default function AdminB1Subviews({
               setSelectedStatCard(selectedStatCard === "draft" ? null : "draft");
               onShowToast?.(`Detail: ${statCards.drafUsulan} usulan rekomendasi peminatan masih dalam status draf.`);
             }}
-            className={`relative overflow-hidden transition-all duration-300 cursor-pointer rounded-2xl p-6 sm:p-7 flex flex-col justify-between shadow-xs min-h-[160px] group hover:border-amber-300 hover:shadow-xl hover:shadow-amber-950/10 hover:-translate-y-1 active:scale-[0.98] border ${
-              selectedStatCard === "draft" ? "ring-2 ring-amber-400 border-amber-400" : "border-slate-200"
-            }`}
+            className={`relative overflow-hidden transition-all duration-300 cursor-pointer rounded-2xl p-6 sm:p-7 flex flex-col justify-between shadow-xs min-h-[160px] group hover:border-amber-300 hover:shadow-xl hover:shadow-amber-950/10 hover:-translate-y-1 active:scale-[0.98] border ${selectedStatCard === "draft" ? "ring-2 ring-amber-400 border-amber-400" : "border-slate-200"
+              }`}
           >
             {/* Animated Amber/Golden Fluid Blob (Z-Index 1) */}
             <div
@@ -608,9 +606,8 @@ export default function AdminB1Subviews({
               setSelectedStatCard(selectedStatCard === "sk" ? null : "sk");
               onShowToast?.(`Detail: ${statCards.skTerbit} Surat Keputusan Rekomendasi telah divalidasi dan dikunci.`);
             }}
-            className={`relative overflow-hidden transition-all duration-300 cursor-pointer rounded-2xl p-6 sm:p-7 flex flex-col justify-between shadow-xs min-h-[160px] group hover:border-emerald-300 hover:shadow-xl hover:shadow-emerald-950/10 hover:-translate-y-1 active:scale-[0.98] border ${
-              selectedStatCard === "sk" ? "ring-2 ring-emerald-500 border-emerald-500" : "border-slate-200"
-            }`}
+            className={`relative overflow-hidden transition-all duration-300 cursor-pointer rounded-2xl p-6 sm:p-7 flex flex-col justify-between shadow-xs min-h-[160px] group hover:border-emerald-300 hover:shadow-xl hover:shadow-emerald-950/10 hover:-translate-y-1 active:scale-[0.98] border ${selectedStatCard === "sk" ? "ring-2 ring-emerald-500 border-emerald-500" : "border-slate-200"
+              }`}
           >
             {/* Animated Emerald Fluid Blob (Z-Index 1) */}
             <div
@@ -657,7 +654,7 @@ export default function AdminB1Subviews({
                 Distribusi Mata Pelajaran Peminatan
               </h3>
               <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                Preferensi pilihan siswa berdasarkan hasil kalkulasi rekomendasi
+                Preferensi pilihan murid berdasarkan hasil kalkulasi rekomendasi
               </p>
             </div>
 
@@ -665,7 +662,7 @@ export default function AdminB1Subviews({
             <div className="space-y-4 pt-2">
               {mapelDistribution.length === 0 ? (
                 <div className="py-10 text-center text-sm text-slate-400">
-                  Belum ada data distribusi mata pelajaran pilihan. Silakan impor data siswa terlebih dahulu.
+                  Belum ada data distribusi mata pelajaran pilihan. Silakan impor data murid terlebih dahulu.
                 </div>
               ) : (
                 mapelDistribution.map((item) => {
@@ -677,7 +674,7 @@ export default function AdminB1Subviews({
                       onMouseEnter={() => setHoveredMapel(item.name)}
                       onMouseLeave={() => setHoveredMapel(null)}
                       onClick={() => {
-                        onShowToast?.(`${item.name}: ${item.percentage} (${item.students} Siswa) - ${item.detail}`);
+                        onShowToast?.(`${item.name}: ${item.percentage} (${item.students} Murid) - ${item.detail}`);
                       }}
                     >
                       <div className="flex items-center justify-between text-xs sm:text-sm">
@@ -685,7 +682,7 @@ export default function AdminB1Subviews({
                           {item.name}
                         </span>
                         <span className={`font-bold ${item.textColor}`}>
-                          {item.percentage} ({item.students} Siswa)
+                          {item.percentage} ({item.students} Murid)
                         </span>
                       </div>
                       <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
@@ -752,11 +749,10 @@ export default function AdminB1Subviews({
               type="button"
               disabled={isLocked || !selectedLetterStudentId}
               onClick={() => setShowLetterEditor(true)}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
-                isLocked || !selectedLetterStudentId
-                  ? "bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed"
-                  : "bg-purple-50 hover:bg-purple-100 text-[#5F089E] border border-purple-200 hover:border-purple-300 shadow-sm"
-              }`}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${isLocked || !selectedLetterStudentId
+                ? "bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed"
+                : "bg-purple-50 hover:bg-purple-100 text-[#5F089E] border border-purple-200 hover:border-purple-300 shadow-sm"
+                }`}
             >
               <Edit className="w-4 h-4" />
               <span>Edit Isi Surat</span>
@@ -765,7 +761,7 @@ export default function AdminB1Subviews({
 
           {effectiveStudents.length === 0 && !selectedLetterStudentId ? (
             <div className="py-12 text-center text-sm text-slate-500">
-              Belum ada data siswa yang diimpor. Silakan unggah berkas Excel siswa pada tab Pusat Manajemen Data terlebih dahulu.
+              Belum ada data murid yang diimpor. Silakan unggah berkas Excel murid pada tab Pusat Manajemen Data terlebih dahulu.
             </div>
           ) : (
             <>
@@ -895,11 +891,10 @@ export default function AdminB1Subviews({
                     type="button"
                     disabled={isLocked}
                     onClick={handleValidateLock}
-                    className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-white text-xs sm:text-sm font-semibold transition-all cursor-pointer shadow-md ${
-                      isLocked
-                        ? "bg-emerald-600 shadow-emerald-900/20 cursor-default"
-                        : "bg-[#5F089E] hover:bg-[#4d0680] active:bg-[#3d0566] shadow-purple-900/25"
-                    }`}
+                    className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-white text-xs sm:text-sm font-semibold transition-all cursor-pointer shadow-md ${isLocked
+                      ? "bg-emerald-600 shadow-emerald-900/20 cursor-default"
+                      : "bg-[#5F089E] hover:bg-[#4d0680] active:bg-[#3d0566] shadow-purple-900/25"
+                      }`}
                   >
                     {isLocked ? (
                       <>
@@ -952,7 +947,7 @@ export default function AdminB1Subviews({
           <h2 className="text-2xl font-bold text-[#1E1E1E]">Feedback Strategi Belajar</h2>
           <p className="text-sm text-[#737373] mt-1.5 max-w-2xl">
             Menyediakan catatan evaluasi atau saran strategi belajar tambahan secara khusus apabila diperlukan
-            berdasarkan perkembangan nilai belajar dan profil peminatan siswa.
+            berdasarkan perkembangan nilai belajar dan profil peminatan murid.
           </p>
         </div>
 
@@ -1018,13 +1013,12 @@ export default function AdminB1Subviews({
                 <span className="font-semibold text-slate-700">Status:</span>{" "}
                 <span className="font-semibold">{selectedStudentForFeedback.statusKesesuaian ?? "Perlu Peninjauan"}</span>
                 {(selectedStudentForFeedback.semesterAktif ?? 3) >= 4 && selectedStudentForFeedback.trenNilaiMapel && (
-                  <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                    selectedStudentForFeedback.trenNilaiMapel === "naik"
-                      ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                      : selectedStudentForFeedback.trenNilaiMapel === "menurun"
+                  <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full ${selectedStudentForFeedback.trenNilaiMapel === "naik"
+                    ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                    : selectedStudentForFeedback.trenNilaiMapel === "menurun"
                       ? "bg-rose-50 text-rose-700 border border-rose-200"
                       : "bg-slate-100 text-slate-600 border border-slate-200"
-                  }`}>
+                    }`}>
                     Tren: {selectedStudentForFeedback.trenNilaiMapel === "naik" ? "Naik" : selectedStudentForFeedback.trenNilaiMapel === "menurun" ? "Menurun" : "Stabil"}
                   </span>
                 )}
@@ -1052,7 +1046,7 @@ export default function AdminB1Subviews({
                   [selectedStudentForFeedback.id]: e.target.value,
                 }))
               }
-              placeholder="Tuliskan catatan evaluasi belajar, penguatan materi peminatan, saran pemilihan bimbel/olimpiade, atau strategi belajar terarah bagi siswa..."
+              placeholder="Tuliskan catatan evaluasi belajar, penguatan materi peminatan, saran pemilihan bimbel/olimpiade, atau strategi belajar terarah bagi murid..."
               className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm text-[#1E1E1E] outline-none focus:border-[#5F089E] focus:bg-white transition-colors resize-none leading-relaxed"
             />
           </div>
@@ -1085,7 +1079,7 @@ export default function AdminB1Subviews({
             <h2 className="text-2xl font-bold text-[#1E1E1E]">Direktori Guru BK</h2>
             <p className="text-sm text-[#737373] mt-1.5 max-w-lg">
               Menyediakan catatan evaluasi atau saran strategi belajar tambahan secara khusus apabila diperlukan
-              berdasarkan perkembangan nilai belajar siswa
+              berdasarkan perkembangan nilai belajar murid
             </p>
           </div>
           <button
@@ -1160,8 +1154,8 @@ export default function AdminB1Subviews({
                       {profileForm.nama
                         ? profileForm.nama.split(" ").slice(0, 2).map((w) => w[0]?.toUpperCase()).join("")
                         : editingTeacher
-                        ? editingTeacher.initials
-                        : "MT"}
+                          ? editingTeacher.initials
+                          : "MT"}
                     </span>
                   )}
                 </div>

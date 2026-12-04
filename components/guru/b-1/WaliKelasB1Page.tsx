@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { apiRequest } from "@/lib/api";
+import { getB1Cache, setB1Cache } from "@/lib/b1Cache";
 import {
   ChevronRight,
   ChevronDown,
@@ -213,30 +214,30 @@ export default function WaliKelasB1Page() {
 
         const daftarNilaiPilihan: MapelNilaiValidationItem[] = rawDaftarNilai.length > 0
           ? rawDaftarNilai.map((dp) => ({
-              id: dp.id,
-              mataPelajaranId: dp.mata_pelajaran_id,
-              namaMapel: dp.nama_mapel,
-              inputMandiri: dp.input_mandiri,
-              bukuRapor: dp.buku_rapor,
-              selisih: dp.selisih,
-              adaSelisih: dp.ada_selisih,
-              statusValidasi: dp.status_validasi,
-              tanggalInput: dp.tanggal_input || "-",
-              catatanWaliKelas: dp.catatan_wali_kelas || null,
-            }))
+            id: dp.id,
+            mataPelajaranId: dp.mata_pelajaran_id,
+            namaMapel: dp.nama_mapel,
+            inputMandiri: dp.input_mandiri,
+            bukuRapor: dp.buku_rapor,
+            selisih: dp.selisih,
+            adaSelisih: dp.ada_selisih,
+            statusValidasi: dp.status_validasi,
+            tanggalInput: dp.tanggal_input || "-",
+            catatanWaliKelas: dp.catatan_wali_kelas || null,
+          }))
           : default4MapelNames.map((mName, mIdx) => {
-              const baseScore = item.rata_rata && Number(item.rata_rata) > 0 ? Number(item.rata_rata) : 0;
-              return {
-                id: mIdx + 1,
-                namaMapel: mName,
-                inputMandiri: baseScore,
-                bukuRapor: baseScore,
-                selisih: 0,
-                adaSelisih: false,
-                statusValidasi: "belum_diinput",
-                tanggalInput: "-",
-              };
-            });
+            const baseScore = item.rata_rata && Number(item.rata_rata) > 0 ? Number(item.rata_rata) : 0;
+            return {
+              id: mIdx + 1,
+              namaMapel: mName,
+              inputMandiri: baseScore,
+              bukuRapor: baseScore,
+              selisih: 0,
+              adaSelisih: false,
+              statusValidasi: "belum_diinput",
+              tanggalInput: "-",
+            };
+          });
 
         const hasInput =
           (item.rata_rata !== null && item.rata_rata !== undefined && Number(item.rata_rata) > 0) ||
@@ -253,14 +254,14 @@ export default function WaliKelasB1Page() {
         );
         const activeDiscrepancy = antrean
           ? {
-              id: antrean.nilai_rapor_id,
-              namaMapel: antrean.nama_mapel || (mapelNames[0] ?? "Mata Pelajaran"),
-              inputMandiri: antrean.komparasi_nilai?.input_mandiri?.nilai ?? 0,
-              tanggalInput: antrean.komparasi_nilai?.input_mandiri?.tanggal_input || "-",
-              bukuRapor: antrean.komparasi_nilai?.buku_rapor?.nilai ?? 0,
-              selisih: antrean.komparasi_nilai?.selisih_poin ?? 0,
-              adaSelisih: Math.abs(antrean.komparasi_nilai?.selisih_poin ?? 0) >= 0.1,
-            }
+            id: antrean.nilai_rapor_id,
+            namaMapel: antrean.nama_mapel || (mapelNames[0] ?? "Mata Pelajaran"),
+            inputMandiri: antrean.komparasi_nilai?.input_mandiri?.nilai ?? 0,
+            tanggalInput: antrean.komparasi_nilai?.input_mandiri?.tanggal_input || "-",
+            bukuRapor: antrean.komparasi_nilai?.buku_rapor?.nilai ?? 0,
+            selisih: antrean.komparasi_nilai?.selisih_poin ?? 0,
+            adaSelisih: Math.abs(antrean.komparasi_nilai?.selisih_poin ?? 0) >= 0.1,
+          }
           : (daftarNilaiPilihan.find((d) => d.adaSelisih) || daftarNilaiPilihan[0]);
 
         let statusRapor: StatusRapor = "Belum Diisi";
@@ -356,7 +357,12 @@ export default function WaliKelasB1Page() {
     students.find((s) => s.id === selectedStudentId) || students[0] || null;
 
   const handleOpenDetailModal = async (student: StudentB1WaliKelas) => {
-    setDetailModalStudent(student);
+    const detailCacheKey = `wali:profil:${student.id}`;
+    const cachedDetail = getB1Cache<StudentB1WaliKelas["profilDetail"]>(detailCacheKey);
+
+    setDetailModalStudent(
+      cachedDetail ? { ...student, profilDetail: cachedDetail } : student
+    );
     setIsDetailModalOpen(true);
 
     if (!isNaN(Number(student.id))) {
@@ -375,45 +381,47 @@ export default function WaliKelasB1Page() {
         }>(`/wali-kelas/siswa/${student.id}/profil-detail`);
 
         if (res) {
+          const nextProfilDetail: StudentB1WaliKelas["profilDetail"] = {
+            mapelPilihan:
+              res.mapel_pilihan?.map((m) => m.nama_mapel) ||
+              student.profilDetail?.mapelPilihan ||
+              [],
+            riasec: {
+              kode: res.minat_dan_bakat?.riasec?.label?.split(" ")[0] || "-",
+              label:
+                res.minat_dan_bakat?.riasec?.label ||
+                student.profilDetail?.riasec.label ||
+                "-",
+              deskripsi:
+                student.profilDetail?.riasec.deskripsi ||
+                "Profil minat karier berdasarkan asesmen RIASEC.",
+            },
+            kecerdasanMajemuk: {
+              tipe:
+                res.minat_dan_bakat?.kecerdasan_majemuk?.daftar_label?.join(", ") ||
+                student.profilDetail?.kecerdasanMajemuk.tipe ||
+                "-",
+              deskripsi:
+                student.profilDetail?.kecerdasanMajemuk.deskripsi ||
+                "Profil kecerdasan dominan siswa.",
+            },
+            prestasi:
+              res.prestasi_siswa?.map((p, idx) => ({
+                id: String(idx + 1),
+                judul: p.judul,
+                penyelenggara: p.label_penyelenggara || p.penyelenggara || "-",
+                tahun: "-",
+                tingkat: "-",
+              })) ||
+              student.profilDetail?.prestasi ||
+              [],
+          };
+          setB1Cache(detailCacheKey, nextProfilDetail);
           setDetailModalStudent((prev) =>
             prev && prev.id === student.id
               ? {
                   ...prev,
-                  profilDetail: {
-                    mapelPilihan:
-                      res.mapel_pilihan?.map((m) => m.nama_mapel) ||
-                      prev.profilDetail?.mapelPilihan ||
-                      [],
-                    riasec: {
-                      kode: res.minat_dan_bakat?.riasec?.label?.split(" ")[0] || "-",
-                      label:
-                        res.minat_dan_bakat?.riasec?.label ||
-                        prev.profilDetail?.riasec.label ||
-                        "-",
-                      deskripsi:
-                        prev.profilDetail?.riasec.deskripsi ||
-                        "Profil minat karier berdasarkan asesmen RIASEC.",
-                    },
-                    kecerdasanMajemuk: {
-                      tipe:
-                        res.minat_dan_bakat?.kecerdasan_majemuk?.daftar_label?.join(", ") ||
-                        prev.profilDetail?.kecerdasanMajemuk.tipe ||
-                        "-",
-                      deskripsi:
-                        prev.profilDetail?.kecerdasanMajemuk.deskripsi ||
-                        "Profil kecerdasan dominan siswa.",
-                    },
-                    prestasi:
-                      res.prestasi_siswa?.map((p, idx) => ({
-                        id: String(idx + 1),
-                        judul: p.judul,
-                        penyelenggara: p.label_penyelenggara || p.penyelenggara || "-",
-                        tahun: "-",
-                        tingkat: "-",
-                      })) ||
-                      prev.profilDetail?.prestasi ||
-                      [],
-                  },
+                  profilDetail: nextProfilDetail,
                 }
               : prev
           );
@@ -528,7 +536,7 @@ export default function WaliKelasB1Page() {
       })
     );
     showToast(
-      `Seluruh 4 nilai rapor fisik siswa ${selectedStudent.nama} berhasil disahkan dan divalidasi!`
+      `Seluruh 4 nilai rapor fisik murid ${selectedStudent.nama} berhasil disahkan dan divalidasi!`
     );
   };
 
@@ -590,7 +598,7 @@ export default function WaliKelasB1Page() {
       })
     );
     showToast(
-      `Permintaan perbaikan nilai telah dikirimkan ke siswa ${selectedStudent.nama}. Catatan: "${note}"`
+      `Permintaan perbaikan nilai telah dikirimkan ke murid ${selectedStudent.nama}. Catatan: "${note}"`
     );
   };
 
@@ -668,7 +676,7 @@ export default function WaliKelasB1Page() {
             <span>Beranda</span>
           </Link>
           <span className="text-slate-300 font-normal">/</span>
-          <span>B1 (Peminatan &amp; Profil Siswa)</span>
+          <span>B1 (Peminatan &amp; Profil Murid)</span>
           <span className="text-slate-300 font-normal">/</span>
           <span className="text-[#5F089E] font-semibold">
             Pemantauan Kelas Binaan
@@ -681,7 +689,7 @@ export default function WaliKelasB1Page() {
             Pemantauan Kelas Binaan
           </h1>
           <p className="text-sm sm:text-base text-slate-600 font-normal leading-relaxed max-w-3xl mt-1.5">
-            Pantau perkembangan data akademik, profil, dan capaian belajar siswa di kelasmu.
+            Pantau perkembangan data akademik, profil, dan capaian belajar murid di kelasmu.
           </p>
           {/* Info Kelas yang Diampu & Info Wali Kelas (Langsung Kelas Binaan) */}
           <div className="pt-2 flex flex-wrap items-center gap-3">
@@ -709,17 +717,17 @@ export default function WaliKelasB1Page() {
 
         {/* Two-Column Grid: Left Student Table, Right Validation Card */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Kolom Kiri: Tabel Daftar Siswa */}
+          {/* Kolom Kiri: Tabel Daftar Murid */}
           <div className="lg:col-span-8 bg-white border border-purple-100 rounded-2xl shadow-sm overflow-hidden font-sans">
             {/* Table Header & Search Bar */}
             <div className="p-5 sm:p-6 pb-4 border-b border-purple-100 flex flex-col gap-4">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
                   <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
-                    Daftar Siswa
+                    Daftar Murid
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Pantau kelengkapan profil, pemilihan mata pelajaran, dan validasi nilai rapor siswa.
+                    Pantau kelengkapan profil, pemilihan mata pelajaran, dan validasi nilai rapor murid.
                   </p>
                 </div>
 
@@ -736,11 +744,10 @@ export default function WaliKelasB1Page() {
                         setSelectedSemester(sem);
                         loadDataForKelas(kelasBinaanLabel, sem);
                       }}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                        selectedSemester === sem
-                          ? "bg-[#5F089E] text-white shadow-xs scale-102"
-                          : "text-slate-600 hover:text-[#5F089E] hover:bg-purple-100/60"
-                      }`}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${selectedSemester === sem
+                        ? "bg-[#5F089E] text-white shadow-xs scale-102"
+                        : "text-slate-600 hover:text-[#5F089E] hover:bg-purple-100/60"
+                        }`}
                     >
                       Semester {sem}
                     </button>
@@ -774,7 +781,7 @@ export default function WaliKelasB1Page() {
                     Menampilkan data: <strong className="text-[#5F089E]">Semester {selectedSemester}</strong>
                   </span>
                   <span className="text-xs font-bold text-[#5F089E] bg-purple-50 px-3 py-1.5 rounded-xl border border-purple-100 shrink-0">
-                    Total: {students.length} Siswa
+                    Total: {students.length} Murid
                   </span>
                 </div>
               </div>
@@ -786,7 +793,7 @@ export default function WaliKelasB1Page() {
                 <thead>
                   <tr className="bg-purple-50/30 border-b border-purple-100 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                     <th className="py-3 px-4 text-center w-12">No</th>
-                    <th className="py-3 px-4">NISN &amp; Nama Siswa</th>
+                    <th className="py-3 px-4">NISN &amp; Nama Murid</th>
                     <th className="py-3 px-4 text-center">Kelengkapan Profil</th>
                     <th className="py-3 px-4 text-center">Mapel Pilihan</th>
                     <th className="py-3 px-4 text-center">Rata-Rata</th>
@@ -802,11 +809,10 @@ export default function WaliKelasB1Page() {
                         <tr
                           key={student.id}
                           onClick={() => setSelectedStudentId(student.id)}
-                          className={`cursor-pointer transition-colors ${
-                            isSelected
-                              ? "bg-purple-50/60 border-l-4 border-l-[#5F089E]"
-                              : "hover:bg-purple-50/20"
-                          }`}
+                          className={`cursor-pointer transition-colors ${isSelected
+                            ? "bg-purple-50/60 border-l-4 border-l-[#5F089E]"
+                            : "hover:bg-purple-50/20"
+                            }`}
                         >
                           <td className="py-3.5 px-4 text-center font-bold text-slate-400">
                             {student.no}
@@ -876,8 +882,8 @@ export default function WaliKelasB1Page() {
                     <tr>
                       <td colSpan={7} className="py-12 text-center text-slate-400">
                         {students.length === 0
-                          ? "Belum ada data siswa di rombel binaan ini. Data akan muncul setelah diimpor oleh Admin / Guru BK."
-                          : `Tidak ada siswa yang sesuai dengan kata kunci "${searchQuery}"`}
+                          ? "Belum ada data murid di rombel binaan ini. Data akan muncul setelah diimpor oleh Admin / Guru BK."
+                          : `Tidak ada murid yang sesuai dengan kata kunci "${searchQuery}"`}
                       </td>
                     </tr>
                   )}
@@ -888,7 +894,7 @@ export default function WaliKelasB1Page() {
             {/* Pagination Bar */}
             <div className="p-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
               <span>
-                Menampilkan {paginatedStudents.length} dari {filteredStudents.length} siswa rombel binaan {kelasBinaanLabel}
+                Menampilkan {paginatedStudents.length} dari {filteredStudents.length} murid rombel binaan {kelasBinaanLabel}
               </span>
               {totalPages > 1 && (
                 <div className="flex items-center gap-1 font-semibold">
@@ -927,11 +933,10 @@ export default function WaliKelasB1Page() {
                           key={item}
                           type="button"
                           onClick={() => setCurrentPage(item)}
-                          className={`w-7 h-7 rounded-md flex items-center justify-center text-xs font-bold transition-all cursor-pointer ${
-                            isActive
-                              ? "bg-[#5F089E] text-white shadow-2xs"
-                              : "bg-slate-100 hover:bg-slate-200 text-slate-700"
-                          }`}
+                          className={`w-7 h-7 rounded-md flex items-center justify-center text-xs font-bold transition-all cursor-pointer ${isActive
+                            ? "bg-[#5F089E] text-white shadow-2xs"
+                            : "bg-slate-100 hover:bg-slate-200 text-slate-700"
+                            }`}
                         >
                           {item}
                         </button>
@@ -960,7 +965,7 @@ export default function WaliKelasB1Page() {
                   Validasi Nilai Rapor Fisik
                 </h3>
                 <p className="text-[11px] text-slate-500 mt-0.5">
-                  Verifikasi side-by-side legger fisik sekolah vs inputan siswa
+                  Verifikasi side-by-side legger fisik sekolah vs inputan murid
                 </p>
               </div>
               <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 shrink-0">
@@ -975,7 +980,7 @@ export default function WaliKelasB1Page() {
                   Belum Ada Antrean Validasi
                 </h4>
                 <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
-                  Pilih siswa pada tabel di sebelah kiri setelah data siswa diimpor ke dalam sistem.
+                  Pilih murid pada tabel di sebelah kiri setelah data murid diimpor ke dalam sistem.
                 </p>
               </div>
             ) : (
@@ -1034,15 +1039,14 @@ export default function WaliKelasB1Page() {
                     return (
                       <div
                         key={mapel.id ?? mIdx}
-                        className={`p-3 rounded-xl border transition-all ${
-                          selectedStudent.statusRapor === "Belum Diisi" || mapel.statusValidasi === "belum_diinput"
-                            ? "border-slate-200 bg-slate-50/50"
-                            : hasDiff
+                        className={`p-3 rounded-xl border transition-all ${selectedStudent.statusRapor === "Belum Diisi" || mapel.statusValidasi === "belum_diinput"
+                          ? "border-slate-200 bg-slate-50/50"
+                          : hasDiff
                             ? "border-rose-200 bg-rose-50/20"
                             : mapel.statusValidasi === "tervalidasi"
-                            ? "border-emerald-200/70 bg-emerald-50/15"
-                            : "border-slate-200 bg-slate-50/40"
-                        }`}
+                              ? "border-emerald-200/70 bg-emerald-50/15"
+                              : "border-slate-200 bg-slate-50/40"
+                          }`}
                       >
                         {/* Mapel Title & Badge */}
                         <div className="flex items-center justify-between mb-2">
@@ -1066,10 +1070,10 @@ export default function WaliKelasB1Page() {
 
                         {/* 2-Column Grid: Input Mandiri vs Buku Rapor */}
                         <div className="grid grid-cols-2 gap-2">
-                          {/* Input Siswa */}
+                          {/* Input Murid */}
                           <div className="p-2 rounded-lg bg-white border border-slate-200/80 text-center">
                             <span className="text-[9px] font-semibold text-slate-400 uppercase tracking-wider block">
-                              Input Siswa
+                              Input Murid
                             </span>
                             <span className={`text-xl font-extrabold my-0.5 block ${mapel.inputMandiri > 0 ? "text-[#5F089E]" : "text-slate-400"}`}>
                               {mapel.inputMandiri > 0 ? mapel.inputMandiri.toFixed(1) : "-"}
@@ -1080,13 +1084,11 @@ export default function WaliKelasB1Page() {
                           </div>
 
                           {/* Buku Rapor Fisik */}
-                          <div className={`p-2 rounded-lg bg-white text-center border relative ${
-                            hasDiff ? "border-rose-300" : "border-slate-200/80"
-                          }`}>
+                          <div className={`p-2 rounded-lg bg-white text-center border relative ${hasDiff ? "border-rose-300" : "border-slate-200/80"
+                            }`}>
                             <div className="flex items-center justify-between mb-0.5">
-                              <span className={`text-[9px] font-semibold uppercase tracking-wider block ${
-                                hasDiff ? "text-rose-600" : "text-slate-400"
-                              }`}>
+                              <span className={`text-[9px] font-semibold uppercase tracking-wider block ${hasDiff ? "text-rose-600" : "text-slate-400"
+                                }`}>
                                 Buku Rapor
                               </span>
                               {!isEditing && selectedStudent.statusRapor !== "Belum Diisi" && (
@@ -1136,15 +1138,13 @@ export default function WaliKelasB1Page() {
                               </div>
                             ) : (
                               <>
-                                <span className={`text-xl font-extrabold my-0.5 block ${
-                                  hasDiff ? "text-[#BA1A1A]" : mapel.bukuRapor > 0 ? "text-slate-800" : "text-slate-400"
-                                }`}>
+                                <span className={`text-xl font-extrabold my-0.5 block ${hasDiff ? "text-[#BA1A1A]" : mapel.bukuRapor > 0 ? "text-slate-800" : "text-slate-400"
+                                  }`}>
                                   {mapel.bukuRapor > 0 ? mapel.bukuRapor.toFixed(1) : "-"}
                                 </span>
-                                <span className={`text-[9px] font-medium block truncate ${
-                                  hasDiff ? "text-rose-600" : mapel.bukuRapor > 0 ? "text-emerald-600" : "text-slate-400"
-                                }`}>
-                                  {hasDiff ? "Perlu Dicek" : mapel.bukuRapor > 0 ? "Fisik Sekolah" : "Menunggu Siswa"}
+                                <span className={`text-[9px] font-medium block truncate ${hasDiff ? "text-rose-600" : mapel.bukuRapor > 0 ? "text-emerald-600" : "text-slate-400"
+                                  }`}>
+                                  {hasDiff ? "Perlu Dicek" : mapel.bukuRapor > 0 ? "Fisik Sekolah" : "Menunggu Murid"}
                                 </span>
                               </>
                             )}
@@ -1161,16 +1161,15 @@ export default function WaliKelasB1Page() {
                     type="button"
                     disabled={selectedStudent.statusRapor === "Belum Diisi"}
                     onClick={() => setIsApproveModalOpen(true)}
-                    className={`w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold text-white flex items-center justify-center gap-2 transition-all duration-200 ${
-                      selectedStudent.statusRapor === "Belum Diisi"
-                        ? "bg-slate-300 text-slate-500 cursor-not-allowed shadow-none"
-                        : "bg-[#5F089E] hover:bg-[#4d0680] shadow-xs hover:shadow-md hover:-translate-y-0.5 active:scale-95 cursor-pointer"
-                    }`}
+                    className={`w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold text-white flex items-center justify-center gap-2 transition-all duration-200 ${selectedStudent.statusRapor === "Belum Diisi"
+                      ? "bg-slate-300 text-slate-500 cursor-not-allowed shadow-none"
+                      : "bg-[#5F089E] hover:bg-[#4d0680] shadow-xs hover:shadow-md hover:-translate-y-0.5 active:scale-95 cursor-pointer"
+                      }`}
                   >
                     <CheckCircle2 className="w-4 h-4" />
                     <span>
                       {selectedStudent.statusRapor === "Belum Diisi"
-                        ? "Menunggu Input Siswa"
+                        ? "Menunggu Input Murid"
                         : "Validasi & Setujui (4 Mapel)"}
                     </span>
                   </button>
@@ -1180,11 +1179,10 @@ export default function WaliKelasB1Page() {
                       type="button"
                       disabled={selectedStudent.statusRapor === "Belum Diisi"}
                       onClick={() => setIsRevisiModalOpen(true)}
-                      className={`py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all duration-200 ${
-                        selectedStudent.statusRapor === "Belum Diisi"
-                          ? "bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed shadow-none"
-                          : "text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 shadow-2xs hover:shadow-xs active:scale-95 cursor-pointer"
-                      }`}
+                      className={`py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all duration-200 ${selectedStudent.statusRapor === "Belum Diisi"
+                        ? "bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed shadow-none"
+                        : "text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 shadow-2xs hover:shadow-xs active:scale-95 cursor-pointer"
+                        }`}
                     >
                       <FileText className="w-3.5 h-3.5 text-slate-500" />
                       <span>Minta Revisi</span>

@@ -11,16 +11,16 @@ export default function AdminB1Header({
 }: AdminB1HeaderProps) {
   let title = "Pusat Manajemen Data";
   let description =
-    "Pantau kelengkapan data siswa SMAN 8 Malang secara berkala. Unggah data akademik dan tes RIASEC dengan mudah secara otomatis.";
+    "Pantau kelengkapan data murid SMAN 8 Malang secara berkala. Unggah data akademik dan tes RIASEC dengan mudah secara otomatis.";
 
   if (activeTab === "Dashboard Konseling") {
     title = "Dashboard Konseling";
     description =
-      "Analisis keselarasan nilai akademik dengan rekomendasi mapel pilihan dan hasil asesmen minat bakat siswa.";
+      "Analisis keselarasan nilai akademik dengan rekomendasi mapel pilihan dan hasil asesmen minat bakat murid.";
   } else if (activeTab === "Validasi & Surat Rekomendasi") {
     title = "Validasi dan Penerbitan Surat Rekomendasi";
     description =
-      "Validasi dan terbitkan surat rekomendasi resmi peminatan mata pelajaran pilihan bagi siswa.";
+      "Validasi dan terbitkan surat rekomendasi resmi peminatan mata pelajaran pilihan bagi murid.";
   } else if (activeTab === "Feedback Strategi & Direktori BK") {
     title = "Feedback Strategi & Direktori BK";
     description =
@@ -28,7 +28,7 @@ export default function AdminB1Header({
   } else if (activeTab === "Mengelola Wali Kelas") {
     title = "Mengelola Wali Kelas";
     description =
-      "Kelola identitas, penugasan kelas yang diampu, serta akun login wali kelas untuk memvalidasi nilai rapor dan profil siswa.";
+      "Kelola identitas, penugasan kelas yang diampu, serta akun login wali kelas untuk memvalidasi nilai rapor dan profil murid.";
   }
 
   return (

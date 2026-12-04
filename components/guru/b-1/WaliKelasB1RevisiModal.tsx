@@ -112,11 +112,11 @@ export default function WaliKelasB1RevisiModal({
             </div>
           )}
 
-          {/* Identitas Siswa Box */}
+          {/* Identitas Murid Box */}
           <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 flex items-center justify-between">
             <div>
               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                Identitas Siswa
+                Identitas Murid
               </p>
               <p className="text-sm font-bold text-slate-900 mt-0.5">
                 {student.nama}
@@ -140,7 +140,7 @@ export default function WaliKelasB1RevisiModal({
             <div className="grid grid-cols-2 gap-2.5">
               <div className="border-2 border-slate-200 rounded-xl p-2.5 text-center bg-white shadow-xs">
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                  Input Siswa
+                  Input Murid
                 </span>
                 <span className="text-2xl font-extrabold text-[#5F089E] mt-0.5 block">
                   {currentMapel.inputMandiri.toFixed(1)}
@@ -173,7 +173,7 @@ export default function WaliKelasB1RevisiModal({
               <span className="font-bold">
                 Terdapat Selisih {selisihTerkini > 0 ? `+${selisihTerkini.toFixed(1)}` : selisihTerkini.toFixed(1)} Poin.
               </span>{" "}
-              Nilai yang diinputkan siswa ({currentMapel.inputMandiri.toFixed(1)}) berbeda dari catatan buku rapor fisik ({bukuRaporValue.toFixed(1)}).
+              Nilai yang diinputkan murid ({currentMapel.inputMandiri.toFixed(1)}) berbeda dari catatan buku rapor fisik ({bukuRaporValue.toFixed(1)}).
             </div>
           </div>
 
@@ -186,7 +186,7 @@ export default function WaliKelasB1RevisiModal({
               rows={2}
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Tuliskan instruksi atau konfirmasi perbedaan nilai untuk siswa..."
+              placeholder="Tuliskan instruksi atau konfirmasi perbedaan nilai untuk murid..."
               className="w-full text-xs text-slate-800 p-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#5F089E] focus:border-transparent resize-none leading-relaxed"
             />
           </div>

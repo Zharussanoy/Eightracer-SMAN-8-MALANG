@@ -202,14 +202,14 @@ export const AdminB1LetterEditorModal: React.FC<AdminB1LetterEditorModalProps> =
                 <div className="border-b border-slate-100 pb-2 pt-2">
                   <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-[#5F089E]" />
-                    Identitas Siswa
+                    Identitas Murid
                   </h3>
                 </div>
 
                 <div className="space-y-3">
                   <div>
                     <label className="text-xs font-semibold text-slate-700 mb-1 block">
-                      Nama Lengkap Siswa
+                      Nama Lengkap Murid
                     </label>
                     <input
                       type="text"

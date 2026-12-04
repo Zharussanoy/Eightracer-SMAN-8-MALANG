@@ -290,12 +290,12 @@ export default function AdminB1WaliKelasSection({
           <div className="flex items-center justify-between">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Siswa Terbina
+                Murid Terbina
               </p>
               <h3 className="text-2xl font-bold text-blue-600 mt-1">
                 {totalSiswaSemua}
               </h3>
-              <p className="text-xs text-slate-500 mt-1">Total siswa terdistribusi</p>
+              <p className="text-xs text-slate-500 mt-1">Total murid terdistribusi</p>
             </div>
             <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
               <GraduationCap className="w-6 h-6" />
@@ -345,7 +345,7 @@ export default function AdminB1WaliKelasSection({
                 <th className="py-3.5 px-4 text-center w-14">No</th>
                 <th className="py-3.5 px-4">Nama Lengkap &amp; Identitas</th>
                 <th className="py-3.5 px-4">Kelas Binaan</th>
-                <th className="py-3.5 px-4 text-center">Jumlah Siswa</th>
+                <th className="py-3.5 px-4 text-center">Jumlah Murid</th>
                 <th className="py-3.5 px-4">Akun Login (Username)</th>
                 <th className="py-3.5 px-4 text-center w-36">Aksi</th>
               </tr>
@@ -434,7 +434,7 @@ export default function AdminB1WaliKelasSection({
                       <td className="py-3.5 px-4 text-center">
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 font-bold text-xs border border-blue-100">
                           <Users className="w-3 h-3" />
-                          <span>{item.total_siswa} Siswa</span>
+                          <span>{item.total_siswa} Murid</span>
                         </span>
                       </td>
 
@@ -544,11 +544,11 @@ export default function AdminB1WaliKelasSection({
                     <span>
                       {formData.nama_lengkap
                         ? formData.nama_lengkap
-                            .split(" ")
-                            .filter(Boolean)
-                            .slice(0, 2)
-                            .map((w) => w[0]?.toUpperCase() || "")
-                            .join("") || "MT"
+                          .split(" ")
+                          .filter(Boolean)
+                          .slice(0, 2)
+                          .map((w) => w[0]?.toUpperCase() || "")
+                          .join("") || "MT"
                         : "MT"}
                     </span>
                   )}
@@ -643,7 +643,7 @@ export default function AdminB1WaliKelasSection({
                   ))}
                 </select>
                 <p className="text-[11px] text-slate-500">
-                  Setelah login, wali kelas langsung masuk ke kelas ini untuk memvalidasi siswa.
+                  Setelah login, wali kelas langsung masuk ke kelas ini untuk memvalidasi murid.
                 </p>
               </div>
 

@@ -73,7 +73,7 @@ export default function AdminB1StudentDetailModal({
               Detail Informasi
             </h2>
             <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
-              Verifikasi kelengkapan biodata, metrik objektif nilai rapor semester 1, asesmen RIASEC, dan kecerdasan majemuk siswa.
+              Verifikasi kelengkapan biodata, metrik objektif nilai rapor semester 1, asesmen RIASEC, dan kecerdasan majemuk murid.
             </p>
           </div>
 

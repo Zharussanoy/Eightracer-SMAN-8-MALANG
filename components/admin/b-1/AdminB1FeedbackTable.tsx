@@ -36,7 +36,7 @@ const DEFAULT_MAPEL_OPTIONS = [
   "Bahasa Indonesia Tingkat Lanjut",
 ];
 
-const DEFAULT_KELAS_OPTIONS = ["Semua Kelas", "X-1", "X-2", "X-3", "X-4", "X-5"];
+const DEFAULT_KELAS_OPTIONS = ["Semua Kelas"];
 
 const STATUS_KESESUAIAN_OPTIONS = [
   "Semua Status Keberhasilan",
@@ -131,21 +131,21 @@ export const AdminB1FeedbackTable: React.FC<AdminB1FeedbackTableProps> = ({
             !sudahInput
               ? null
               : trenRaw === "naik"
-              ? "naik"
-              : trenRaw === "menurun" || trenRaw === "turun"
-              ? "menurun"
-              : trenRaw === "stabil"
-              ? "stabil"
-              : null;
+                ? "naik"
+                : trenRaw === "menurun" || trenRaw === "turun"
+                  ? "menurun"
+                  : trenRaw === "stabil"
+                    ? "stabil"
+                    : null;
 
           const status: "Sesuai" | "Perlu Penyesuaian" | "Perlu Peninjauan" | "Menunggu Input Nilai" =
             !sudahInput
               ? "Menunggu Input Nilai"
               : pct && pct >= 80
-              ? "Sesuai"
-              : pct && pct >= 65
-              ? "Perlu Penyesuaian"
-              : "Perlu Peninjauan";
+                ? "Sesuai"
+                : pct && pct >= 65
+                  ? "Perlu Penyesuaian"
+                  : "Perlu Peninjauan";
 
           const paket4 = item.paket_4_mapel || [];
           const mapelStr = paket4.length > 0 ? paket4.join(", ") : "Belum Ada Rekomendasi";
@@ -192,7 +192,7 @@ export const AdminB1FeedbackTable: React.FC<AdminB1FeedbackTableProps> = ({
         !sudahInput
           ? "Menunggu Input Nilai"
           : enrich?.statusKesesuaian ??
-            (pct && pct >= 80 ? "Sesuai" : pct && pct >= 65 ? "Perlu Penyesuaian" : "Perlu Peninjauan");
+          (pct && pct >= 80 ? "Sesuai" : pct && pct >= 65 ? "Perlu Penyesuaian" : "Perlu Peninjauan");
       const tren: "naik" | "stabil" | "menurun" | null =
         sudahInput
           ? enrich !== undefined
@@ -232,9 +232,13 @@ export const AdminB1FeedbackTable: React.FC<AdminB1FeedbackTableProps> = ({
 
   const kelasOptions = useMemo(() => {
     const dynamicKelas = Array.from(
-      new Set(baseStudents.map((s) => s.kelas).filter((k) => k && k !== "-"))
-    ).sort();
-    return dynamicKelas.length > 0 ? ["Semua Kelas", ...dynamicKelas] : DEFAULT_KELAS_OPTIONS;
+      new Set(
+        baseStudents
+          .map((s) => s.kelas?.trim())
+          .filter((k): k is string => Boolean(k && k !== "-" && k !== ""))
+      )
+    ).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
+    return ["Semua Kelas", ...dynamicKelas];
   }, [baseStudents]);
 
   const mapelOptions = useMemo(() => {
@@ -319,7 +323,7 @@ export const AdminB1FeedbackTable: React.FC<AdminB1FeedbackTableProps> = ({
             Monitoring Nilai Mapel Peminatan &amp; Evaluasi Keberhasilan
           </h3>
           <p className="text-xs text-slate-500 mt-1 max-w-2xl leading-relaxed">
-            Pantau perkembangan nilai mata pelajaran pilihan siswa terhadap persentase keberhasilan peminatan.
+            Pantau perkembangan nilai mata pelajaran pilihan murid terhadap persentase keberhasilan peminatan.
             Admin dan Guru BK dapat memberikan catatan feedback serta strategi belajar perbaikan secara terarah (opsional).
           </p>
         </div>
@@ -329,7 +333,7 @@ export const AdminB1FeedbackTable: React.FC<AdminB1FeedbackTableProps> = ({
           <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 font-medium">
             <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
             <span>
-              <strong className="font-bold">{statSummary.perluAtensi}</strong> Siswa Perlu Penyesuaian/Review
+              <strong className="font-bold">{statSummary.perluAtensi}</strong> Murid Perlu Penyesuaian/Review
             </span>
           </div>
           <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-50 text-[#5F089E] border border-purple-200 font-medium">
@@ -341,7 +345,7 @@ export const AdminB1FeedbackTable: React.FC<AdminB1FeedbackTableProps> = ({
         </div>
       </div>
 
-      {/* Pemilih Semester (Sama persis dengan tampilan Siswa) */}
+      {/* Pemilih Semester (Sama persis dengan tampilan Murid) */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center gap-1.5 bg-white p-1.5 rounded-xl border border-purple-200/90 shadow-2xs self-start md:self-auto">
           <span className="text-[11px] font-bold text-slate-500 px-2 hidden sm:inline">Pilih Semester:</span>
@@ -353,11 +357,10 @@ export const AdminB1FeedbackTable: React.FC<AdminB1FeedbackTableProps> = ({
                 setSelectedSemesterFilter(sem);
                 setCurrentPage(1);
               }}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                selectedSemesterFilter === sem
-                  ? "bg-[#5F089E] text-white shadow-xs scale-102"
-                  : "text-slate-600 hover:text-[#5F089E] hover:bg-purple-50"
-              }`}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${selectedSemesterFilter === sem
+                ? "bg-[#5F089E] text-white shadow-xs scale-102"
+                : "text-slate-600 hover:text-[#5F089E] hover:bg-purple-50"
+                }`}
             >
               Semester {sem}
             </button>
@@ -407,11 +410,10 @@ export const AdminB1FeedbackTable: React.FC<AdminB1FeedbackTableProps> = ({
               setFilterState((prev) => ({ ...prev, mapel: e.target.value }));
               setCurrentPage(1);
             }}
-            className={`w-full h-11 appearance-none bg-white border border-slate-200 rounded-xl px-3.5 pr-9 text-xs sm:text-sm font-normal outline-none cursor-pointer transition-colors hover:border-purple-300 focus:border-[#5F089E] ${
-              filterState.mapel === "Semua Mapel Peminatan"
-                ? "text-slate-500"
-                : "text-slate-800 font-medium"
-            }`}
+            className={`w-full h-11 appearance-none bg-white border border-slate-200 rounded-xl px-3.5 pr-9 text-xs sm:text-sm font-normal outline-none cursor-pointer transition-colors hover:border-purple-300 focus:border-[#5F089E] ${filterState.mapel === "Semua Mapel Peminatan"
+              ? "text-slate-500"
+              : "text-slate-800 font-medium"
+              }`}
           >
             {mapelOptions.map((opt) => (
               <option key={opt} value={opt} className="text-slate-800">
@@ -430,11 +432,10 @@ export const AdminB1FeedbackTable: React.FC<AdminB1FeedbackTableProps> = ({
               setFilterState((prev) => ({ ...prev, statusKeberhasilan: e.target.value }));
               setCurrentPage(1);
             }}
-            className={`w-full h-11 appearance-none bg-white border border-slate-200 rounded-xl px-3.5 pr-8 text-xs sm:text-sm font-normal outline-none cursor-pointer transition-colors hover:border-purple-300 focus:border-[#5F089E] ${
-              filterState.statusKeberhasilan === "Semua Status Keberhasilan"
-                ? "text-slate-500"
-                : "text-slate-800 font-medium"
-            }`}
+            className={`w-full h-11 appearance-none bg-white border border-slate-200 rounded-xl px-3.5 pr-8 text-xs sm:text-sm font-normal outline-none cursor-pointer transition-colors hover:border-purple-300 focus:border-[#5F089E] ${filterState.statusKeberhasilan === "Semua Status Keberhasilan"
+              ? "text-slate-500"
+              : "text-slate-800 font-medium"
+              }`}
           >
             {STATUS_KESESUAIAN_OPTIONS.map((opt) => (
               <option key={opt} value={opt} className="text-slate-800">
@@ -453,11 +454,10 @@ export const AdminB1FeedbackTable: React.FC<AdminB1FeedbackTableProps> = ({
               setFilterState((prev) => ({ ...prev, kelas: e.target.value }));
               setCurrentPage(1);
             }}
-            className={`w-full h-11 appearance-none bg-white border border-slate-200 rounded-xl px-3.5 pr-8 text-xs sm:text-sm font-normal outline-none cursor-pointer transition-colors hover:border-purple-300 focus:border-[#5F089E] ${
-              filterState.kelas === "Semua Kelas"
-                ? "text-slate-500"
-                : "text-slate-800 font-medium"
-            }`}
+            className={`w-full h-11 appearance-none bg-white border border-slate-200 rounded-xl px-3.5 pr-8 text-xs sm:text-sm font-normal outline-none cursor-pointer transition-colors hover:border-purple-300 focus:border-[#5F089E] ${filterState.kelas === "Semua Kelas"
+              ? "text-slate-500"
+              : "text-slate-800 font-medium"
+              }`}
           >
             {kelasOptions.map((opt) => (
               <option key={opt} value={opt} className="text-slate-800">
@@ -478,7 +478,7 @@ export const AdminB1FeedbackTable: React.FC<AdminB1FeedbackTableProps> = ({
                 NISN
               </th>
               <th className="py-3 px-3 text-slate-500 font-bold text-xs tracking-wider uppercase">
-                NAMA SISWA
+                NAMA MURID
               </th>
               <th className="py-3 px-3 text-slate-500 font-bold text-xs tracking-wider uppercase">
                 KELAS
@@ -505,11 +505,10 @@ export const AdminB1FeedbackTable: React.FC<AdminB1FeedbackTableProps> = ({
                 return (
                   <tr
                     key={student.id}
-                    className={`transition-colors group cursor-pointer ${
-                      isWarning
-                        ? "bg-rose-50/20 hover:bg-rose-50/40"
-                        : "hover:bg-purple-50/30"
-                    }`}
+                    className={`transition-colors group cursor-pointer ${isWarning
+                      ? "bg-rose-50/20 hover:bg-rose-50/40"
+                      : "hover:bg-purple-50/30"
+                      }`}
                     onClick={() => onSelectStudentFeedback?.(student)}
                   >
                     {/* NISN */}
@@ -517,7 +516,7 @@ export const AdminB1FeedbackTable: React.FC<AdminB1FeedbackTableProps> = ({
                       {student.nisn}
                     </td>
 
-                    {/* NAMA SISWA */}
+                    {/* NAMA MURID */}
                     <td className="py-3.5 px-3 text-sm font-semibold text-slate-900 whitespace-nowrap">
                       <div className="flex items-center gap-2">
                         <span>{student.nama}</span>
@@ -555,7 +554,7 @@ export const AdminB1FeedbackTable: React.FC<AdminB1FeedbackTableProps> = ({
                               e.stopPropagation();
                               setSelectedStudentForScoreModal(student);
                             }}
-                            title={`Klik untuk melihat rincian 4 nilai mata pelajaran pilihan siswa`}
+                            title={`Klik untuk melihat rincian 4 nilai mata pelajaran pilihan murid`}
                             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-[#5F089E] border border-purple-200 hover:border-purple-300 transition-all hover:scale-105 cursor-pointer group/score shadow-2xs"
                           >
                             <span className="text-sm font-bold">
@@ -612,11 +611,10 @@ export const AdminB1FeedbackTable: React.FC<AdminB1FeedbackTableProps> = ({
                       <button
                         type="button"
                         onClick={() => onSelectStudentFeedback?.(student)}
-                        className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all group-hover:scale-105 cursor-pointer shadow-xs ${
-                          isDecreasing || isWarning
-                            ? "bg-rose-600 hover:bg-rose-700 text-white shadow-rose-900/20"
-                            : "bg-[#5F089E] hover:bg-[#4d0680] text-white shadow-purple-900/20"
-                        }`}
+                        className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all group-hover:scale-105 cursor-pointer shadow-xs ${isDecreasing || isWarning
+                          ? "bg-rose-600 hover:bg-rose-700 text-white shadow-rose-900/20"
+                          : "bg-[#5F089E] hover:bg-[#4d0680] text-white shadow-purple-900/20"
+                          }`}
                       >
                         <MessageSquare className="w-3.5 h-3.5" />
                         <span>Beri Feedback</span>
@@ -631,7 +629,7 @@ export const AdminB1FeedbackTable: React.FC<AdminB1FeedbackTableProps> = ({
                   <div className="flex flex-col items-center justify-center space-y-2">
                     <FilterX className="w-8 h-8 text-slate-300" />
                     <p className="text-sm font-semibold text-slate-800">
-                      Tidak ada data siswa yang cocok dengan filter
+                      Tidak ada data murid yang cocok dengan filter
                     </p>
                     <p className="text-xs text-slate-500">
                       Coba ubah kata kunci pencarian atau sesuaikan opsi filter
@@ -666,7 +664,7 @@ export const AdminB1FeedbackTable: React.FC<AdminB1FeedbackTableProps> = ({
           <span className="font-semibold text-slate-800">
             {filteredStudents.length}
           </span>{" "}
-          siswa
+          murid
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -704,11 +702,10 @@ export const AdminB1FeedbackTable: React.FC<AdminB1FeedbackTableProps> = ({
                   key={page}
                   type="button"
                   onClick={() => setCurrentPage(page)}
-                  className={`w-8 h-8 flex items-center justify-center rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                    currentPage === page
-                      ? "bg-[#5F089E] text-white"
-                      : "border border-slate-200 text-slate-600 hover:bg-slate-50"
-                  }`}
+                  className={`w-8 h-8 flex items-center justify-center rounded-lg text-xs font-bold transition-colors cursor-pointer ${currentPage === page
+                    ? "bg-[#5F089E] text-white"
+                    : "border border-slate-200 text-slate-600 hover:bg-slate-50"
+                    }`}
                 >
                   {page}
                 </button>
@@ -764,8 +761,8 @@ export const AdminB1FeedbackTable: React.FC<AdminB1FeedbackTableProps> = ({
                 </span>
                 <div className="flex items-baseline gap-1">
                   {selectedStudentForScoreModal.sudahInputNilai &&
-                  typeof selectedStudentForScoreModal.nilaiMapelPilihan === "number" &&
-                  selectedStudentForScoreModal.nilaiMapelPilihan > 0 ? (
+                    typeof selectedStudentForScoreModal.nilaiMapelPilihan === "number" &&
+                    selectedStudentForScoreModal.nilaiMapelPilihan > 0 ? (
                     <>
                       <span className="text-2xl font-black text-[#5F089E]">
                         {selectedStudentForScoreModal.nilaiMapelPilihan}
@@ -774,7 +771,7 @@ export const AdminB1FeedbackTable: React.FC<AdminB1FeedbackTableProps> = ({
                     </>
                   ) : (
                     <span className="text-xs font-semibold text-slate-400 italic">
-                      Kosong (Menunggu Input Siswa)
+                      Kosong (Menunggu Input Murid)
                     </span>
                   )}
                 </div>
@@ -801,19 +798,19 @@ export const AdminB1FeedbackTable: React.FC<AdminB1FeedbackTableProps> = ({
                         : selectedStudentForScoreModal.mapelPilihanUtama &&
                           selectedStudentForScoreModal.mapelPilihanUtama !== "Belum Ada Rekomendasi" &&
                           selectedStudentForScoreModal.mapelPilihanUtama !== "Mata Pelajaran Pilihan Terpilih"
-                        ? selectedStudentForScoreModal.mapelPilihanUtama.split(", ").filter(Boolean)
-                        : [];
+                          ? selectedStudentForScoreModal.mapelPilihanUtama.split(", ").filter(Boolean)
+                          : [];
 
                     const list =
                       rawList && rawList.length > 0
                         ? rawList
                         : fallbackNames.map((name, idx) => ({
-                            urutan: idx + 1,
-                            namaMapel: name,
-                            nilai: null,
-                            labelValidasi: "Menunggu Input Siswa",
-                            sudahDiinput: false,
-                          }));
+                          urutan: idx + 1,
+                          namaMapel: name,
+                          nilai: null,
+                          labelValidasi: "Menunggu Input Murid",
+                          sudahDiinput: false,
+                        }));
 
                     return list.map((item, idx) => {
                       const adaNilai = item.nilai !== null && item.nilai !== undefined && item.sudahDiinput;

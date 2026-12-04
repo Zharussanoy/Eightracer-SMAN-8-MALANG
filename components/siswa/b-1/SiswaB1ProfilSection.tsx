@@ -283,14 +283,14 @@ export const SiswaB1ProfilSection: React.FC<SiswaB1ProfilSectionProps> = ({
           prev.map((a) =>
             a.id === editingAward.id
               ? {
-                  ...a,
-                  judul: awardData.judul,
-                  penyelenggara: awardData.penyelenggara,
-                  waktuBulan: awardData.waktuBulan,
-                  tahun: awardData.tahun,
-                  tingkat: awardData.tingkat,
-                  deskripsi: awardData.deskripsi,
-                }
+                ...a,
+                judul: awardData.judul,
+                penyelenggara: awardData.penyelenggara,
+                waktuBulan: awardData.waktuBulan,
+                tahun: awardData.tahun,
+                tingkat: awardData.tingkat,
+                deskripsi: awardData.deskripsi,
+              }
               : a
           )
         );
@@ -505,7 +505,7 @@ export const SiswaB1ProfilSection: React.FC<SiswaB1ProfilSectionProps> = ({
               {fotoProfilUrl ? (
                 <img
                   src={fotoProfilUrl}
-                  alt="Foto Profil Siswa"
+                  alt="Foto Profil Murid"
                   className="w-full h-full object-cover"
                 />
               ) : (
@@ -556,7 +556,7 @@ export const SiswaB1ProfilSection: React.FC<SiswaB1ProfilSectionProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1">
               <label className="text-xs font-bold text-[#000000] block">
-                Nama Lengkap Siswa
+                Nama Lengkap Murid
               </label>
               <input
                 type="text"
@@ -650,7 +650,7 @@ export const SiswaB1ProfilSection: React.FC<SiswaB1ProfilSectionProps> = ({
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-[#5F089E]" />
                 <h3 className="text-xs font-bold text-[#111827]">
-                  Data Pokok Siswa Terproteksi
+                  Data Pokok Murid Terproteksi
                 </h3>
               </div>
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">
@@ -667,27 +667,27 @@ export const SiswaB1ProfilSection: React.FC<SiswaB1ProfilSectionProps> = ({
               {(protectedDataList.length > 0
                 ? protectedDataList
                 : [
-                    {
-                      label: "NIS / NISN",
-                      value: student?.nisn || "-",
-                      badge: "Terkunci",
-                    },
-                    {
-                      label: "Alamat Rumah",
-                      value: "Terenkripsi AES-256 (UU PDP)",
-                      badge: "Terkunci",
-                    },
-                    {
-                      label: "Nama Orang Tua",
-                      value: "Data Orang Tua Terkunci",
-                      badge: "Terkunci",
-                    },
-                    {
-                      label: "Data Bantuan Sosial",
-                      value: "Tidak Menerima Bantuan",
-                      badge: "Terkunci",
-                    },
-                  ]
+                  {
+                    label: "NIS / NISN",
+                    value: student?.nisn || "-",
+                    badge: "Terkunci",
+                  },
+                  {
+                    label: "Alamat Rumah",
+                    value: "Terenkripsi AES-256 (UU PDP)",
+                    badge: "Terkunci",
+                  },
+                  {
+                    label: "Nama Orang Tua",
+                    value: "Data Orang Tua Terkunci",
+                    badge: "Terkunci",
+                  },
+                  {
+                    label: "Data Bantuan Sosial",
+                    value: "Tidak Menerima Bantuan",
+                    badge: "Terkunci",
+                  },
+                ]
               ).map((item, idx) => (
                 <div
                   key={idx}
@@ -722,7 +722,7 @@ export const SiswaB1ProfilSection: React.FC<SiswaB1ProfilSectionProps> = ({
                 {fotoProfilUrl ? (
                   <img
                     src={fotoProfilUrl}
-                    alt="Foto Profil Siswa"
+                    alt="Foto Profil Murid"
                     className="w-full h-full object-cover"
                   />
                 ) : (
@@ -891,19 +891,17 @@ export const SiswaB1ProfilSection: React.FC<SiswaB1ProfilSectionProps> = ({
               educationList.map((edu) => (
                 <div
                   key={edu.id}
-                  className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border transition-colors ${
-                    edu.isCurrent
-                      ? "bg-[#FAF5FF]/40 border-[#F3E8FF]"
-                      : "bg-[#F9FAFB] border-[#F3F4F6]"
-                  }`}
+                  className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border transition-colors ${edu.isCurrent
+                    ? "bg-[#FAF5FF]/40 border-[#F3E8FF]"
+                    : "bg-[#F9FAFB] border-[#F3F4F6]"
+                    }`}
                 >
                   <div className="flex items-center gap-3">
                     <div
-                      className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                        edu.isCurrent
-                          ? "bg-[#5F089E] text-white"
-                          : "bg-white border border-[#E5E7EB] text-[#4B5563]"
-                      }`}
+                      className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${edu.isCurrent
+                        ? "bg-[#5F089E] text-white"
+                        : "bg-white border border-[#E5E7EB] text-[#4B5563]"
+                        }`}
                     >
                       <GraduationCap className="w-4 h-4" />
                     </div>
@@ -912,9 +910,8 @@ export const SiswaB1ProfilSection: React.FC<SiswaB1ProfilSectionProps> = ({
                         {edu.namaSekolah}
                       </h4>
                       <p
-                        className={`text-[11px] ${
-                          edu.isCurrent ? "text-[#7E22CE]" : "text-[#6B7280]"
-                        }`}
+                        className={`text-[11px] ${edu.isCurrent ? "text-[#7E22CE]" : "text-[#6B7280]"
+                          }`}
                       >
                         {edu.keterangan}
                       </p>
@@ -966,19 +963,17 @@ export const SiswaB1ProfilSection: React.FC<SiswaB1ProfilSectionProps> = ({
             {awards.map((award) => (
               <div
                 key={award.id}
-                className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border transition-colors ${
-                  award.isUtama
-                    ? "bg-[#FFFBEB]/50 border-[#FDE68A]/80"
-                    : "bg-white border-[#E5E7EB]"
-                }`}
+                className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border transition-colors ${award.isUtama
+                  ? "bg-[#FFFBEB]/50 border-[#FDE68A]/80"
+                  : "bg-white border-[#E5E7EB]"
+                  }`}
               >
                 <div className="flex items-center gap-3">
                   <div
-                    className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                      award.isUtama
-                        ? "bg-[#FEF3C7] text-[#B45309]"
-                        : "bg-[#F3F4F6] text-[#374151]"
-                    }`}
+                    className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${award.isUtama
+                      ? "bg-[#FEF3C7] text-[#B45309]"
+                      : "bg-[#F3F4F6] text-[#374151]"
+                      }`}
                   >
                     {award.isUtama ? (
                       <Trophy className="w-4 h-4" />
@@ -1040,7 +1035,7 @@ export const SiswaB1ProfilSection: React.FC<SiswaB1ProfilSectionProps> = ({
               Simpan Pembaruan Profil &amp; Portofolio
             </h4>
             <p className="text-xs text-[#737373] mt-0.5">
-              Simpan seluruh perubahan informasi profil, biografi, keahlian, dan prestasi akademik siswa.
+              Simpan seluruh perubahan informasi profil, biografi, keahlian, dan prestasi akademik murid.
             </p>
           </div>
         </div>
@@ -1104,7 +1099,7 @@ export const SiswaB1ProfilSection: React.FC<SiswaB1ProfilSectionProps> = ({
               <span className="font-semibold text-slate-900">
                 &ldquo;{deletingAward.judul}&rdquo;
               </span>
-              ? Data ini akan dihapus dari portofolio profil siswa.
+              ? Data ini akan dihapus dari portofolio profil murid.
             </p>
 
             <div className="flex items-center justify-end gap-2.5 pt-2">

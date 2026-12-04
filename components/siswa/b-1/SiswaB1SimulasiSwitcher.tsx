@@ -59,7 +59,7 @@ export const SiswaB1SimulasiSwitcher: React.FC<SiswaB1SimulasiSwitcherProps> = (
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-xs font-bold text-[#5F089E] uppercase tracking-wider">
-                Simulasi Akses Siswa &amp; Validasi Surat Rekomendasi
+                Simulasi Akses Murid &amp; Validasi Surat Rekomendasi
               </span>
               <span className="px-2 py-0.5 rounded-md bg-purple-200/60 text-[#3C0565] text-[10px] font-extrabold uppercase">
                 Jenjang: Kelas {currentAccess.jenjang}
@@ -76,7 +76,7 @@ export const SiswaB1SimulasiSwitcher: React.FC<SiswaB1SimulasiSwitcherProps> = (
           {/* 1. Dropdown Akun Siswa (Kelas 10 vs Kelas 11) */}
           <div className="relative">
             <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
-              Akun Siswa:
+              Akun Murid:
             </label>
             <div className="relative">
               <button
@@ -104,7 +104,7 @@ export const SiswaB1SimulasiSwitcher: React.FC<SiswaB1SimulasiSwitcherProps> = (
               {isOpen && (
                 <div className="absolute right-0 top-full mt-1.5 w-full sm:w-84 bg-white border border-[#E9D5FF] rounded-2xl shadow-xl z-50 p-1.5 space-y-1 animate-in fade-in duration-150">
                   <div className="px-3 py-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">
-                    Pilih Akun Jenjang Siswa:
+                    Pilih Akun Jenjang Murid:
                   </div>
                   {accounts.map((acc) => {
                     const isSelected = acc.studentId === currentAccount.studentId;
