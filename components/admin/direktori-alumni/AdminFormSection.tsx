@@ -382,6 +382,40 @@ export default function AdminFormSection({
     }
   }
 
+  const studyLabel = snbp ? "Jurusan/Program Studi" : "Jurusan/Program Studi/Departemen";
+  const studyFields = (
+    <div className="pendataan-columns">
+      <Field
+        label={studyLabel}
+        help={
+          <>
+            <Required />
+            Cukup program studi yang kamu jalani.
+            <br />
+            <strong>Tulis secara lengkap dan huruf kapital</strong>, seperti
+            TEKNIK LINGKUNGAN.
+          </>
+        }
+      >
+        <input
+          className="pendataan-control"
+          placeholder={studyLabel}
+          required
+          value={draft.jurusan}
+          onChange={(event) =>
+            update({ jurusan: event.target.value.toUpperCase() })
+          }
+        />
+      </Field>
+      <SelectField
+        label="Strata Pendidikan"
+        options={STRATA_OPTIONS}
+        value={draft.jenjang}
+        onChange={(jenjang) => update({ jenjang })}
+      />
+    </div>
+  );
+
   const certificateField = (
     <Field
       label={snbp ? "Sertifikat yang Dilampirkan" : "Lampiran Prestasi"}
@@ -554,38 +588,7 @@ export default function AdminFormSection({
                   onChange={(kelas) => update({ kelas })}
                 />
               </div>
-              {!snbp && (
-                <div className="pendataan-columns">
-                  <Field
-                    label="Jurusan/Program Studi/Departemen"
-                    help={
-                      <>
-                        <Required />
-                        Cukup program studi yang kamu jalani.
-                        <br />
-                        <strong>Tulis secara lengkap dan huruf kapital</strong>,
-                        seperti TEKNIK LINGKUNGAN.
-                      </>
-                    }
-                  >
-                    <input
-                      className="pendataan-control"
-                      placeholder="Jurusan/Program Studi/Departemen"
-                      required
-                      value={draft.jurusan}
-                      onChange={(event) =>
-                        update({ jurusan: event.target.value.toUpperCase() })
-                      }
-                    />
-                  </Field>
-                  <SelectField
-                    label="Strata Pendidikan"
-                    options={STRATA_OPTIONS}
-                    value={draft.jenjang}
-                    onChange={(jenjang) => update({ jenjang })}
-                  />
-                </div>
-              )}
+              {!snbp && studyFields}
               <div
                 className={
                   snbp ? undefined : "pendataan-columns pendataan-campus-row"
@@ -645,6 +648,7 @@ export default function AdminFormSection({
                   />
                 )}
               </div>
+              {snbp && studyFields}
               {!snbp && (
                 <>
                   <div className="pendataan-columns">

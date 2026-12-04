@@ -80,10 +80,19 @@ export function normalizePendataan<T extends {
   };
 }
 
-export function validatePendataan(data: FormDataPendataan): string | null {
+export function validatePendataan(
+  data: FormDataPendataan,
+  { allowIncompleteSnbpStudy = false }: { allowIncompleteSnbpStudy?: boolean } = {},
+): string | null {
   if (data.versiFormulir === 2) {
     const error = validatePendataanUtama(data);
-    if (error || !perluRincianUtbk(data.jalur)) return error;
+    if (error) return error;
+    if (data.jalur === "SNBP" && !allowIncompleteSnbpStudy) {
+      if (!data.jurusan.trim() || !STRATA_OPTIONS.includes(data.jenjang)) {
+        return "Isi program studi dan pilih strata pendidikan.";
+      }
+    }
+    if (!perluRincianUtbk(data.jalur)) return null;
     for (const [key, label] of SUBTES_UTBK) {
       const score = data.rincianUtbk?.[key];
       if (score === undefined || !Number.isFinite(score) || score < 0 || score > 1000) {
