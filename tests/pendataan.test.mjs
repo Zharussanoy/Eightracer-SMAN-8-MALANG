@@ -74,10 +74,16 @@ test("KIP-K applicant and recipient remain independent", () => {
 
 test("SNBP only requires data from its own form and validates PDSS and certificates", () => {
   const snbp = {
-    ...valid, versiFormulir: 2, nisn: "", jenisKampus: "", jurusan: "", jenjang: "",
+    ...valid, versiFormulir: 2, nisn: "", jenisKampus: "",
     pilihanKe: "2", pelamarKipk: "TIDAK", melampirkanSertifikatSnbp: false,
   };
   assert.equal(validatePendataan(snbp), null);
+  assert.match(validatePendataan({ ...snbp, jurusan: " " }), /program studi/);
+  assert.match(validatePendataan({ ...snbp, jenjang: "" }), /strata pendidikan/);
+  assert.match(validatePendataan({ ...snbp, jenjang: "Invalid" }), /strata pendidikan/);
+  const savedSnbp = normalizePendataan({ ...snbp, jurusan: "", jenjang: "" });
+  assert.equal(validatePendataan(savedSnbp, { allowIncompleteSnbpStudy: true }), null);
+  assert.match(validatePendataan(savedSnbp), /program studi/);
   assert.match(validatePendataan({ ...snbp, pilihanKe: "3" }), /pilihan penerimaan SNBP/);
   assert.match(validatePendataan({ ...snbp, peringkatPdss: 0 }), /PDSS/);
   assert.match(validatePendataan({ ...snbp, melampirkanSertifikatSnbp: true, sertifikat: ["-"] }), /sertifikat/);

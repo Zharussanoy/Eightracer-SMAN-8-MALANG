@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
+import { useState, type ComponentPropsWithoutRef, type FormEvent, type ReactNode } from "react";
 import { useUser } from "@/context/UserContext";
 import type { HasilPilihan } from "./calculator";
 import { labelKepercayaan } from "./calculator";
@@ -70,6 +71,15 @@ function ProfilCard({ profil }: { profil: ProfilSendiri }) {
   );
 }
 
+function ChoiceSelect(props: ComponentPropsWithoutRef<"select">) {
+  return (
+    <span className="relative block">
+      <select {...props} className={`${CONTROL} appearance-none pr-12`} />
+      <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2 text-slate-700" />
+    </span>
+  );
+}
+
 function Choice({ nomor, choice, onChange, busy }: {
   nomor: 1 | 2; choice: PilihanSiswa; onChange: (value: PilihanSiswa) => void; busy: boolean;
 }) {
@@ -79,18 +89,18 @@ function Choice({ nomor, choice, onChange, busy }: {
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="grid gap-2 font-semibold">
           Perguruan Tinggi
-          <select className={CONTROL} required value={choice.ptnId || ""} onChange={(event) => onChange({ ...EMPTY, ptnId: Number(event.target.value) })}>
+          <ChoiceSelect required value={choice.ptnId || ""} onChange={(event) => onChange({ ...EMPTY, ptnId: Number(event.target.value) })}>
             <option value="">Pilih perguruan tinggi</option>
             {DAFTAR_PTN.map((item) => <option key={item.id} value={item.id}>{item.nama_pt}</option>)}
-          </select>
+          </ChoiceSelect>
         </label>
         <label className="grid gap-2 font-semibold">
           Program Studi
-          <select className={CONTROL} required disabled={!choice.ptnId} value={choice.prodiId || ""}
+          <ChoiceSelect required disabled={!choice.ptnId} value={choice.prodiId || ""}
             onChange={(event) => onChange({ ...choice, prodiId: Number(event.target.value), dayaTampung: "", peminat: "" })}>
             <option value="">Pilih program studi</option>
             {listProdi(choice.ptnId).map((item) => <option key={item.id} value={item.id}>{item.nama_prodi} · {item.jenjang}</option>)}
-          </select>
+          </ChoiceSelect>
         </label>
         {([["dayaTampung", "Daya tampung SNBP", 1], ["peminat", "Peminat", 0]] as const).map(([key, label, min]) => (
           <label key={key} className="grid gap-2 font-semibold">

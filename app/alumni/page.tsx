@@ -33,7 +33,7 @@ function withSavedPendataan(items: AlumniItem[], userId: string): AlumniItem[] {
     const saved = localStorage.getItem(pendataanStorageKey(userId));
     if (!saved) return items;
     const data = normalizePendataan(JSON.parse(saved) as FormDataPendataan);
-    if (validatePendataan(data)) return items;
+    if (validatePendataan(data, { allowIncompleteSnbpStudy: true })) return items;
     const item = mapPendataanToItem(data, `pendataan:${userId}`);
     return upsertPendataan(items, item);
   } catch {
@@ -62,8 +62,15 @@ function AlumniPageContent() {
   const operatorRole = peranOperator(currentUser.role, currentRole);
   const showStudentCalculator = bisaBukaKalkulatorSiswa(currentUser, currentRole);
   const showAnalysisCalculator = operatorRole !== null || showStudentCalculator;
+  const canViewStrategyTab =
+    currentRole !== "alumni" &&
+    currentUser.role !== "alumni" &&
+    currentUser.statusSiswa !== "lulus";
 
-  const [activeTab, setActiveTab] = useState<AdminTab>("Direktori Alumni");
+  const [requestedTab, setActiveTab] = useState<AdminTab>("Direktori Alumni");
+  const activeTab = requestedTab === "AI Strategi Jurusan" && !canViewStrategyTab
+    ? "Direktori Alumni"
+    : requestedTab;
   const [alumniList, setAlumniList] = useState<AlumniItem[]>([]);
   const [isLoadingAlumni, setIsLoadingAlumni] = useState(true);
 
@@ -200,7 +207,11 @@ function AlumniPageContent() {
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col font-sans text-slate-800">
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8">
         {/* Hero Section */}
-        <AdminHero onNavigateTab={setActiveTab} showAnalysisCalculator={showAnalysisCalculator} />
+        <AdminHero
+          onNavigateTab={setActiveTab}
+          canViewStrategyTab={canViewStrategyTab}
+          showAnalysisCalculator={showAnalysisCalculator}
+        />
 
         {/* Tab Navigasi Dinamis Berdasarkan Role */}
         <AdminTabNav
@@ -208,6 +219,7 @@ function AlumniPageContent() {
           onTabChange={setActiveTab}
           alumniCount={alumniList.length}
           role={currentRole}
+          canViewStrategyTab={canViewStrategyTab}
           showAnalysisCalculator={showAnalysisCalculator}
         />
 
