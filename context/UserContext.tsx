@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
 import { UserProfile } from "@/types/user";
+import { authService } from "@/services/b2";
 
 export const MOCK_USERS: Record<string, UserProfile> = {
     siswa_aktif: {
@@ -66,12 +67,23 @@ interface DisplayRoleInfo {
     roleType: "siswa" | "alumni" | "guru" | "admin";
 }
 
+type LoginFn = ((username: string, password: string) => Promise<void>) &
+    ((preset?: PresetKey, authToken?: string, userData?: unknown) => void);
+
+function mapRoleToPreset(role?: string): PresetKey {
+    const normalized = String(role || "").toLowerCase();
+    if (normalized === "administrator" || normalized === "admin") return "admin";
+    if (normalized === "guru") return "guru";
+    if (normalized === "alumni") return "siswa_alumni";
+    return "siswa_aktif";
+}
+
 interface UserContextType {
     currentUser: UserProfile;
     currentPreset: PresetKey;
     isLoggedIn: boolean;
     token: string | null;
-    login: (preset?: PresetKey, authToken?: string, userData?: any) => void;
+    login: LoginFn;
     logout: () => void;
     switchRole: (preset: PresetKey) => void;
     getDisplayRole: () => DisplayRoleInfo;
@@ -112,7 +124,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
         return () => clearTimeout(timer);
     }, []);
 
-    const login = (preset?: PresetKey, authToken?: string, userData?: any) => {
+    const applyPresetLogin = (preset?: PresetKey, authToken?: string) => {
         setIsLoggedIn(true);
         if (authToken) {
             setToken(authToken);
@@ -134,9 +146,32 @@ export function UserProvider({ children }: { children: ReactNode }) {
         }
     };
 
+    const login = ((
+        usernameOrPreset?: string | PresetKey,
+        passwordOrToken?: string,
+        userData?: unknown
+    ) => {
+        if (
+            typeof usernameOrPreset === "string" &&
+            typeof passwordOrToken === "string" &&
+            userData === undefined
+        ) {
+            return (async () => {
+                const res = await authService.login({
+                    username: usernameOrPreset.trim(),
+                    password: passwordOrToken.trim(),
+                });
+                const preset = mapRoleToPreset(res.user?.role);
+                applyPresetLogin(preset, res.token);
+            })();
+        }
+        applyPresetLogin(usernameOrPreset as PresetKey | undefined, passwordOrToken);
+    }) as LoginFn;
+
     const logout = () => {
         setIsLoggedIn(false);
         setToken(null);
+        void authService.logout().catch(() => undefined);
         try {
             localStorage.removeItem("eightracer_token");
             localStorage.removeItem("eightracer_user");
@@ -215,7 +250,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
     );
 }
 
-export function useUser() {
+export function useUser(): UserContextType {
     const context = useContext(UserContext);
     if (!context) {
         return {
@@ -223,7 +258,7 @@ export function useUser() {
             currentPreset: "siswa_aktif" as PresetKey,
             isLoggedIn: false,
             token: null,
-            login: () => {},
+            login: (() => {}) as LoginFn,
             logout: () => {},
             switchRole: () => {},
             getDisplayRole: () => ({
