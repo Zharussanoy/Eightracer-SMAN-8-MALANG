@@ -51,8 +51,13 @@ export default function AdminB1TableSection({
     const dynamicRiasec = Array.from(
       new Set(
         students
-          .map((s) => s.riasec?.trim())
-          .filter((r): r is string => Boolean(r && r !== "-" && r !== "" && r !== "Semua RIASEC"))
+
+          .flatMap((s) =>
+            (s.riasec || "")
+              .split(",")
+              .map((r) => r.trim())
+              .filter((r) => Boolean(r && r !== "-" && r !== "" && r !== "Semua RIASEC"))
+          )
       )
     ).sort();
 
@@ -116,7 +121,10 @@ export default function AdminB1TableSection({
       // RIASEC filter
       if (
         filterState.riasec !== "Semua RIASEC" &&
-        item.riasec !== filterState.riasec
+        !item.riasec
+          .split(",")
+          .map((r) => r.trim())
+          .includes(filterState.riasec)
       ) {
         return false;
       }
@@ -312,11 +320,22 @@ export default function AdminB1TableSection({
                   </td>
 
                   {/* RIASEC BADGE */}
-                  <td className="py-3.5 px-3 whitespace-nowrap">
+                  <td className="py-3.5 px-3">
                     {student.riasec && student.riasec !== "-" ? (
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-purple-100 text-[#5F089E] text-xs font-bold tracking-wide">
-                        {student.riasec}
-                      </span>
+                      <div className="flex flex-wrap gap-1 max-w-[220px]">
+                        {student.riasec
+                          .split(",")
+                          .map((r) => r.trim())
+                          .filter(Boolean)
+                          .map((r) => (
+                            <span
+                              key={r}
+                              className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-purple-100 text-[#5F089E] text-xs font-bold tracking-wide whitespace-nowrap"
+                            >
+                              {r}
+                            </span>
+                          ))}
+                      </div>
                     ) : (
                       <span className="text-sm text-slate-500">-</span>
                     )}

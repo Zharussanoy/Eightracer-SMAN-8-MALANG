@@ -31,8 +31,16 @@ export const SiswaB1StudentDetailModal: React.FC<SiswaB1StudentDetailModalProps>
         {/* Modal Header: Konsisten dengan pop-up rincian nilai */}
         <div className="bg-[#5F089E] p-4 text-white flex items-start justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-white/20 border border-white/30 text-white font-bold text-sm flex items-center justify-center shrink-0">
-              {student.avatarInitials}
+            <div className="w-10 h-10 rounded-xl bg-white/20 border border-white/30 text-white font-bold text-sm flex items-center justify-center shrink-0 overflow-hidden">
+              {student.avatarUrl ? (
+                <img
+                  src={student.avatarUrl}
+                  alt={student.nama}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                student.avatarInitials
+              )}
             </div>
             <div>
               <h4 className="text-base font-bold leading-snug text-white">

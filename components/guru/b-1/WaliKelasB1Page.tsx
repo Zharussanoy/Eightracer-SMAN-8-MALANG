@@ -370,7 +370,7 @@ export default function WaliKelasB1Page() {
         const res = await apiRequest<{
           mapel_pilihan?: Array<{ urutan: number; nama_mapel: string }>;
           minat_dan_bakat?: {
-            riasec?: { label?: string };
+            riasec?: { kode_riasec?: string; label?: string };
             kecerdasan_majemuk?: { daftar_label?: string[] };
           };
           prestasi_siswa?: Array<{
@@ -387,7 +387,12 @@ export default function WaliKelasB1Page() {
               student.profilDetail?.mapelPilihan ||
               [],
             riasec: {
-              kode: res.minat_dan_bakat?.riasec?.label?.split(" ")[0] || "-",
+
+              kode:
+                res.minat_dan_bakat?.riasec?.kode_riasec ||
+                res.minat_dan_bakat?.riasec?.label?.split(" ")[0] ||
+                "-",
+
               label:
                 res.minat_dan_bakat?.riasec?.label ||
                 student.profilDetail?.riasec.label ||

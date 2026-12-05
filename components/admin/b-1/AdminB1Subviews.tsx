@@ -704,7 +704,7 @@ export default function AdminB1Subviews({
           </div>
 
           {/* Right Column: Analisis Keselarasan Peminatan (5 cols) */}
-          <div className="lg:col-span-5">
+          <div className="lg:col-span-5 lg:sticky lg:top-24">
             <AdminB1AlignmentChart data={alignmentData} />
           </div>
         </div>

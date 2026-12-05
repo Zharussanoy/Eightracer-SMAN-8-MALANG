@@ -63,6 +63,7 @@ export const SiswaB1DirektoriSection: React.FC<SiswaB1DirektoriSectionProps> = (
             email?: string;
             rekomendasi_ptn?: string;
             inisial?: string;
+            foto_profil_url?: string | null;
             biografi?: string;
             prestasi?: string[];
             keahlian?: string[];
@@ -91,6 +92,7 @@ export const SiswaB1DirektoriSection: React.FC<SiswaB1DirektoriSectionProps> = (
           fokusPilihan: s.fokus_pilihan || "-",
           email: s.email || "-",
           rekomendasiPtn: s.rekomendasi_ptn || "-",
+          avatarUrl: s.foto_profil_url || undefined,
           avatarInitials: s.inisial || "SW",
           biografi: s.biografi || "",
           prestasi: s.prestasi || [],
@@ -304,8 +306,16 @@ export const SiswaB1DirektoriSection: React.FC<SiswaB1DirektoriSectionProps> = (
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5 sm:gap-4">
-                  <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-[#FAF5FF] to-[#E9D5FF]/60 border border-purple-200 text-[#5F089E] text-base sm:text-lg font-extrabold flex items-center justify-center shadow-xs shrink-0 group-hover:scale-105 transition-transform">
-                    {student.avatarInitials}
+                  <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-[#FAF5FF] to-[#E9D5FF]/60 border border-purple-200 text-[#5F089E] text-base sm:text-lg font-extrabold flex items-center justify-center shadow-xs shrink-0 group-hover:scale-105 transition-transform overflow-hidden">
+                    {student.avatarUrl ? (
+                      <img
+                        src={student.avatarUrl}
+                        alt={student.nama}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      student.avatarInitials
+                    )}
                   </div>
 
                   <div className="space-y-1">

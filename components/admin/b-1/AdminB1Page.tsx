@@ -16,16 +16,46 @@ import { B1Tab, RiasecType, StudentB1, UploadedFileState } from "./types";
 import { CheckCircle2, X } from "lucide-react";
 import Footer from "@/components/shared/Footer";
 
-function mapRiasecType(raw?: string | null): RiasecType {
-  const val = (raw || "").trim().toLowerCase();
+function mapRiasecType(raw?: string | null): string {
+  const val = (raw || "").trim();
   if (!val || val === "-") return "-";
-  if (val.startsWith("real")) return "Realistik";
-  if (val.startsWith("inv")) return "Investigative";
-  if (val.startsWith("art")) return "Artistic";
-  if (val.startsWith("soc") || val.startsWith("sos")) return "Social";
-  if (val.startsWith("ent")) return "Enterprising";
-  if (val.startsWith("con") || val.startsWith("kon")) return "Conventional";
-  return "-";
+  const kodeMap: Record<string, string> = {
+    r: "Realistik",
+    realistic: "Realistik",
+    realistik: "Realistik",
+    i: "Investigative",
+    investigative: "Investigative",
+    investigatif: "Investigative",
+    a: "Artistic",
+    artistic: "Artistic",
+    artistik: "Artistic",
+    s: "Social",
+    social: "Social",
+    sosial: "Social",
+    e: "Enterprising",
+    enterprising: "Enterprising",
+    c: "Conventional",
+    conventional: "Conventional",
+    konvensional: "Conventional",
+  };
+  const tokens = val
+    .split(/[,;/|&\-\s]+/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+  const mapped: string[] = [];
+  for (const tok of tokens) {
+    const lower = tok.toLowerCase();
+    if (kodeMap[lower]) {
+      if (!mapped.includes(kodeMap[lower])) mapped.push(kodeMap[lower]);
+    } else if (/^[riasec]+$/i.test(tok)) {
+      for (const ch of lower) {
+        if (kodeMap[ch] && !mapped.includes(kodeMap[ch])) {
+          mapped.push(kodeMap[ch]);
+        }
+      }
+    }
+  }
+  return mapped.length > 0 ? mapped.join(", ") : val;
 }
 
 export default function AdminB1Page() {
