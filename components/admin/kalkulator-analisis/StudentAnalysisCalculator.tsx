@@ -2,12 +2,15 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronDown } from "lucide-react";
-import { useState, type ComponentPropsWithoutRef, type FormEvent, type ReactNode } from "react";
+import { Info } from "lucide-react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { useUser } from "@/context/UserContext";
 import type { HasilPilihan } from "./calculator";
 import { labelKepercayaan } from "./calculator";
-import { CONTOH_HASIL, DAFTAR_PTN, infoProdi, listProdi } from "./mock-catalog";
+import { CONTOH_HASIL, infoProdi } from "./mock-catalog";
+import { SearchableSelect, type SearchableOption } from "./SearchableSelect";
+import majorsData from "./majors.json";
+import universitiesData from "./universities.json";
 import {
   bisaBukaKalkulatorSiswa, cocokDenganContoh, kunciRiwayatContoh, permintaanHitung, profilDariAkun,
   type PilihanSiswa, type ProfilSendiri,
@@ -17,7 +20,39 @@ const PANEL = "rounded-3xl border border-slate-200 bg-white p-5 sm:p-8 lg:p-12";
 const CONTROL = "min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-sm text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5F089E] disabled:bg-slate-100";
 const BUTTON = "rounded-xl bg-[#5F089E] px-4 py-3 text-sm font-bold text-white hover:bg-[#4A047D] disabled:opacity-60";
 const SNPMB = "https://www.snpmb.id/snbp/daya-tampung-snbp";
-const EMPTY: PilihanSiswa = { ptnId: 0, prodiId: 0, dayaTampung: "", peminat: "" };
+const EMPTY: PilihanSiswa = {
+  ptnId: 0,
+  prodiId: 0,
+  universityId: "",
+  universityName: "",
+  majorId: "",
+  majorName: "",
+  dayaTampung: "",
+  peminat: "",
+};
+
+interface DatasetUniversity {
+  id: string;
+  name: string;
+  code?: string | null;
+}
+
+interface DatasetMajor {
+  id: string;
+  university_id: string;
+  name: string;
+  degree?: string | null;
+  quota?: number | null;
+  applicants?: number | null;
+}
+
+function formatUniversityLabel(item: DatasetUniversity): string {
+  return item.code ? `${item.name} (${item.code})` : item.name;
+}
+
+function formatMajorLabel(item: DatasetMajor): string {
+  return item.degree ? `${item.name} · ${item.degree}` : item.name;
+}
 const ANGKA = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 });
 const TANGGAL = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short" });
 const WARNA_KATEGORI = { Aman: "bg-emerald-100 text-emerald-900", Kompetitif: "bg-amber-100 text-amber-900", Berisiko: "bg-red-100 text-red-900" };
@@ -71,37 +106,104 @@ function ProfilCard({ profil }: { profil: ProfilSendiri }) {
   );
 }
 
-function ChoiceSelect(props: ComponentPropsWithoutRef<"select">) {
-  return (
-    <span className="relative block">
-      <select {...props} className={`${CONTROL} appearance-none pr-12`} />
-      <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2 text-slate-700" />
-    </span>
-  );
-}
-
 function Choice({ nomor, choice, onChange, busy }: {
   nomor: 1 | 2; choice: PilihanSiswa; onChange: (value: PilihanSiswa) => void; busy: boolean;
 }) {
+  const ptnInputId = useId();
+  const prodiInputId = useId();
+
+  const [univQuery, setUnivQuery] = useState("");
+  const [majorQuery, setMajorQuery] = useState("");
+
+  const selectedUniversityId = choice.universityId ?? "";
+  const selectedMajorId = choice.majorId ?? "";
+
+  const normalizedUnivQuery = univQuery.trim().toLowerCase();
+  const univOptions: SearchableOption[] = (universitiesData as readonly DatasetUniversity[])
+    .filter((item) => {
+      if (!normalizedUnivQuery) return true;
+      return (
+        item.name.toLowerCase().includes(normalizedUnivQuery) ||
+        (item.code ?? "").toLowerCase().includes(normalizedUnivQuery)
+      );
+    })
+    .slice(0, 50)
+    .map((item) => ({
+      value: item.id,
+      label: formatUniversityLabel(item),
+    }));
+
+  const normalizedMajorQuery = majorQuery.trim().toLowerCase();
+  const universityMajors = selectedUniversityId
+    ? (majorsData as readonly DatasetMajor[]).filter((item) => item.university_id === selectedUniversityId)
+    : [];
+
+  const majorOptions: SearchableOption[] = universityMajors
+    .filter((item) => {
+      if (!normalizedMajorQuery) return true;
+      return (
+        item.name.toLowerCase().includes(normalizedMajorQuery) ||
+        (item.degree ?? "").toLowerCase().includes(normalizedMajorQuery)
+      );
+    })
+    .slice(0, 60)
+    .map((item) => ({
+      value: item.id,
+      label: formatMajorLabel(item),
+    }));
+
   return (
     <fieldset disabled={busy} className="min-w-0">
       <legend className="mb-4 text-2xl font-extrabold text-[#5F089E] lg:text-3xl">Pilihan {nomor}</legend>
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="grid gap-2 font-semibold">
-          Perguruan Tinggi
-          <ChoiceSelect required value={choice.ptnId || ""} onChange={(event) => onChange({ ...EMPTY, ptnId: Number(event.target.value) })}>
-            <option value="">Pilih perguruan tinggi</option>
-            {DAFTAR_PTN.map((item) => <option key={item.id} value={item.id}>{item.nama_pt}</option>)}
-          </ChoiceSelect>
-        </label>
-        <label className="grid gap-2 font-semibold">
-          Program Studi
-          <ChoiceSelect required disabled={!choice.ptnId} value={choice.prodiId || ""}
-            onChange={(event) => onChange({ ...choice, prodiId: Number(event.target.value), dayaTampung: "", peminat: "" })}>
-            <option value="">Pilih program studi</option>
-            {listProdi(choice.ptnId).map((item) => <option key={item.id} value={item.id}>{item.nama_prodi} · {item.jenjang}</option>)}
-          </ChoiceSelect>
-        </label>
+        <div className="grid gap-2 font-semibold">
+          <label htmlFor={ptnInputId}>Perguruan Tinggi</label>
+          <SearchableSelect
+            id={ptnInputId}
+            value={selectedUniversityId}
+            selectedLabel={choice.universityName}
+            options={univOptions}
+            placeholder="Pilih perguruan tinggi"
+            searchPlaceholder="Cari nama / kode kampus..."
+            disabled={busy}
+            emptyMessage="Perguruan tinggi tidak ditemukan."
+            onSearchChange={setUnivQuery}
+            onSelect={(option) => {
+              const selected = (universitiesData as readonly DatasetUniversity[]).find((item) => item.id === option.value);
+              setMajorQuery("");
+              onChange({
+                ...EMPTY,
+                universityId: option.value,
+                universityName: selected ? formatUniversityLabel(selected) : option.label,
+              });
+            }}
+          />
+        </div>
+        <div className="grid gap-2 font-semibold">
+          <label htmlFor={prodiInputId}>Program Studi</label>
+          <SearchableSelect
+            id={prodiInputId}
+            value={selectedMajorId}
+            selectedLabel={choice.majorName}
+            options={majorOptions}
+            placeholder="Pilih program studi"
+            searchPlaceholder="Cari program studi..."
+            disabled={busy || !selectedUniversityId}
+            emptyMessage="Program studi tidak ditemukan."
+            onSearchChange={setMajorQuery}
+            onSelect={(option) => {
+              const selected = universityMajors.find((item) => item.id === option.value);
+              onChange({
+                ...choice,
+                prodiId: 0,
+                majorId: option.value,
+                majorName: selected ? formatMajorLabel(selected) : option.label,
+                dayaTampung: selected?.quota != null ? String(selected.quota) : "",
+                peminat: selected?.applicants != null ? String(selected.applicants) : "",
+              });
+            }}
+          />
+        </div>
         {([["dayaTampung", "Daya tampung SNBP", 1], ["peminat", "Peminat", 0]] as const).map(([key, label, min]) => (
           <label key={key} className="grid gap-2 font-semibold">
             {label}
@@ -111,17 +213,46 @@ function Choice({ nomor, choice, onChange, busy }: {
           </label>
         ))}
       </div>
-      <p className="mt-3 text-sm text-slate-600">
-        Cek daya tampung dan peminat prodimu di SNPMB, lalu ketik angkanya di sini.
-        {" "}<a href={SNPMB} target="_blank" rel="noreferrer" className="text-blue-700 underline underline-offset-4">Lihat daya tampung di SNPMB</a>
-      </p>
+      {(selectedMajorId || choice.prodiId > 0) ? (
+        <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-amber-700" />
+          <p>
+            Angka daya tampung dan peminat yang terisi otomatis hanya data contoh. Data tiap tahun bisa berbeda, jadi sebaiknya cek dan sesuaikan angkanya di{" "}
+            <a href={SNPMB} target="_blank" rel="noreferrer" className="font-semibold text-blue-700 underline underline-offset-4">
+              halaman resmi SNPMB
+            </a>.
+          </p>
+        </div>
+      ) : (
+        <p className="mt-3 text-sm text-slate-600">
+          Cek daya tampung dan peminat prodimu di SNPMB, lalu ketik angkanya di sini.
+          {" "}<a href={SNPMB} target="_blank" rel="noreferrer" className="text-blue-700 underline underline-offset-4">Lihat daya tampung di SNPMB</a>
+        </p>
+      )}
     </fieldset>
   );
 }
 
 function Overview({ choice, nomor, hasil }: { choice: PilihanSiswa; nomor: number; hasil?: HasilPilihan }) {
   const info = infoProdi(choice.prodiId);
-  if (!info) return <p className="rounded-2xl border border-slate-200 p-4 text-sm text-slate-600">Pilih prodi untuk Pilihan {nomor}.</p>;
+  if (!info && !choice.majorId) return <p className="rounded-2xl border border-slate-200 p-4 text-sm text-slate-600">Pilih prodi untuk Pilihan {nomor}.</p>;
+  if (!info) {
+    const daya = Number(choice.dayaTampung);
+    const peminat = Number(choice.peminat);
+    const keketatan = hasil?.keketatan ?? (daya > 0 && peminat > 0 ? (daya / peminat) * 100 : null);
+    return (
+      <article className="grid gap-3 rounded-2xl border border-slate-200 p-4 text-sm text-slate-700">
+        <h4 className="font-bold text-[#5F089E]">Pilihan {nomor}</h4>
+        <p><strong>Universitas:</strong> {choice.universityName || "—"}</p>
+        <p><strong>Program studi:</strong> {choice.majorName || "—"}</p>
+        <dl className="grid grid-cols-2 gap-3">
+          <div><dt>Daya tampung SNBP</dt><dd className="font-semibold">{choice.dayaTampung || "—"}</dd></div>
+          <div><dt>Peminat</dt><dd className="font-semibold">{choice.peminat || "—"}</dd></div>
+          <div><dt>Keketatan</dt><dd className="font-semibold">{keketatan == null ? "—" : `${format(keketatan)}%`}</dd></div>
+        </dl>
+      </article>
+    );
+  }
   const { perguruan_tinggi: ptn, program_studi: prodi } = info;
   return (
     <article className="grid gap-3 rounded-2xl border border-slate-200 p-4 text-sm text-slate-700">
@@ -171,9 +302,16 @@ function bacaRiwayat(key: string): string[] | null {
 }
 
 function PilihanContoh(item: HasilPilihan): PilihanSiswa {
+  const info = infoProdi(item.program_studi_id);
   return {
-    ptnId: infoProdi(item.program_studi_id)?.perguruan_tinggi.id ?? 0, prodiId: item.program_studi_id,
-    dayaTampung: String(item.daya_tampung_snbp), peminat: String(item.peminat_snbp),
+    ptnId: info?.perguruan_tinggi.id ?? 0,
+    prodiId: item.program_studi_id,
+    universityId: info ? String(info.perguruan_tinggi.id) : "",
+    universityName: info ? `${info.perguruan_tinggi.nama_pt} (${info.perguruan_tinggi.nama_singkat})` : "",
+    majorId: String(item.program_studi_id),
+    majorName: info ? `${info.program_studi.nama_prodi} · ${info.program_studi.jenjang}` : "",
+    dayaTampung: String(item.daya_tampung_snbp),
+    peminat: String(item.peminat_snbp),
   };
 }
 
@@ -245,7 +383,7 @@ function StudentView({ profil, demo, historyKey }: { profil: ProfilSendiri; demo
             }}>Isi data contoh</button>}
           <Choice nomor={1} choice={pilihan1} busy={busy} onChange={(choice) => { setPilihan1(choice); resetResult(); }} />
           <Choice nomor={2} choice={pilihan2} busy={busy} onChange={(choice) => { setPilihan2(choice); resetResult(); }} />
-          {(pilihan1.prodiId > 0 || pilihan2.prodiId > 0) && <section className="grid gap-4" aria-labelledby="kalkulator-siswa-overview">
+          {(pilihan1.prodiId > 0 || Boolean(pilihan1.majorId) || pilihan2.prodiId > 0 || Boolean(pilihan2.majorId)) && <section className="grid gap-4" aria-labelledby="kalkulator-siswa-overview">
             <h3 id="kalkulator-siswa-overview" className="justify-self-start rounded-lg bg-purple-100 px-3 py-2 font-semibold text-[#5F089E]">Overview</h3>
             <div className="grid gap-4 sm:grid-cols-2">
               <Overview choice={pilihan1} nomor={1} hasil={result?.[0]} />

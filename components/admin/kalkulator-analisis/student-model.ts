@@ -3,7 +3,16 @@ import type { HasilPilihan, HitungRequest, ProfilSiswa } from "./calculator";
 
 export type ProfilSendiri = Omit<ProfilSiswa, "id" | "status_eligible"> & { status_eligible: boolean | null };
 export type HitungSendiriRequest = Omit<HitungRequest, "siswa_id">;
-export interface PilihanSiswa { ptnId: number; prodiId: number; dayaTampung: string; peminat: string }
+export interface PilihanSiswa {
+  ptnId: number;
+  prodiId: number;
+  universityId?: string;
+  universityName?: string;
+  majorId?: string;
+  majorName?: string;
+  dayaTampung: string;
+  peminat: string;
+}
 
 export function bisaBukaKalkulatorSiswa(user: UserProfile, roleTampilan: string) {
   return user.role === "siswa" && roleTampilan === "siswa" && user.statusSiswa !== "lulus";
@@ -38,7 +47,11 @@ export function permintaanHitung(pertama: PilihanSiswa, kedua: PilihanSiswa): Hi
   const n1 = angka(pertama.peminat, 0);
   const d2 = angka(kedua.dayaTampung, 1);
   const n2 = angka(kedua.peminat, 0);
-  if (!pertama.ptnId || !kedua.ptnId || !pertama.prodiId || !kedua.prodiId || pertama.prodiId === kedua.prodiId ||
+  const hasPtn1 = Boolean(pertama.ptnId || pertama.universityId);
+  const hasPtn2 = Boolean(kedua.ptnId || kedua.universityId);
+  const prodiKey1 = pertama.majorId || (pertama.prodiId ? String(pertama.prodiId) : "");
+  const prodiKey2 = kedua.majorId || (kedua.prodiId ? String(kedua.prodiId) : "");
+  if (!hasPtn1 || !hasPtn2 || !prodiKey1 || !prodiKey2 || prodiKey1 === prodiKey2 ||
     d1 === null || d2 === null || n1 === null || n2 === null) return null;
   return {
     pilihan_1_program_studi_id: pertama.prodiId,
