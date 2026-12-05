@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { cloneElement, isValidElement, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CircleAlert, Plus, Settings2, Trash2 } from "lucide-react";
@@ -17,7 +17,11 @@ const empty = (): ScholarshipInput => ({ nama_beasiswa: "", jenjang: "Keduanya",
 const criterion = (): ScholarshipCriterion => ({ nama_kriteria: "", tipe_kriteria: "", operator: "", nilai_kriteria: "" });
 
 function Field({ name, label, errors, children }: { name: string; label: string; errors: ApiValidationErrors; children: ReactNode }) {
-  return <label className="bc4-field">{displayTitle(label)}{children}{errors[name]?.map((message, index) => <span className="bc4-fieldError" key={index}>{message}</span>)}</label>;
+  const errorId = useId();
+  const invalid = Boolean(errors[name]?.length);
+  const control = isValidElement<{ "aria-invalid"?: boolean; "aria-describedby"?: string }>(children)
+    ? cloneElement(children, { "aria-invalid": invalid, "aria-describedby": invalid ? errorId : undefined }) : children;
+  return <label className="bc4-field">{displayTitle(label)}{control}{invalid && <span id={errorId} className="bc4-fieldError">{errors[name].join(" ")}</span>}</label>;
 }
 
 export default function ScholarshipEditorApi({ id }: { id?: string }) {

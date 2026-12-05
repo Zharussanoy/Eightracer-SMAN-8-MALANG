@@ -42,7 +42,7 @@ function studentAlumniView(data,path){
 }
 test('published student alumni use table columns and the selected alumnus detail link',()=>{
  const data={data:[{id:31,name:'Alumni Sintetis',university:'Kampus Sintetis',program:'Fisika',admission:'SNBT',status:null}],currentPage:1,lastPage:1,total:1};
- const View=studentAlumniView(data,'/api/b4/student-alumni?page=1').default;
+ const View=studentAlumniView(data,'/api/b4/student-alumni?page=1&include_filters=1').default;
  const html=renderToStaticMarkup(React.createElement(View));
  assert.match(html,/<table/);assert.match(html,/<th[^>]*>Nama Alumni<\/th>/);
  assert.match(html,/href="\/siswa\/jejak-alumni\/31"/);assert.doesNotMatch(html,/bc4-alumniCard/);

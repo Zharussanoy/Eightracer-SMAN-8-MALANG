@@ -12,6 +12,7 @@ import "./repo-b4-additions.css";
 import { displayTitle } from "@/lib/display-copy";
 import "./capstone.css";
 import "./admin-ui.css";
+import "./feedback.css";
 
 export function Avatar({ name, small = false, example = true }: { name: string; small?: boolean; example?: boolean }) {
   return <span className={`bc4-avatar ${small ? "bc4-avatarSmall" : ""}`} aria-label={`${example ? "Profil contoh" : "Profil"} ${name}`}><UserRound size={small ? 30 : 48} aria-hidden="true" /></span>;

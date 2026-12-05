@@ -30,6 +30,7 @@ export default function ScholarshipCatalogApi() {
   const [status, setStatus] = useState("");
   const submitting = useRef(false);
   const confirmation = useRef<HTMLDialogElement>(null);
+  const successDialog = useRef<HTMLDialogElement>(null);
   const key = JSON.stringify([search, level, retry]);
   const allowed = currentUser.schoolStaff === true;
   const current = result?.key === key ? result : null;
@@ -65,6 +66,7 @@ export default function ScholarshipCatalogApi() {
       else await activateScholarship(action.id);
       confirmation.current?.close();
       setStatus(`${displayTitle(action.name)} berhasil ${action.active ? "diarsipkan" : "diaktifkan"}.`);
+      successDialog.current?.showModal();
       setPage(1);
       setRetry((value) => value + 1);
     } catch (error) {
@@ -101,6 +103,7 @@ export default function ScholarshipCatalogApi() {
         </div>}
       </div>
       <p role="status" className="bc4-status">{status}</p>
+      <dialog ref={successDialog} className="bc4-dialog" aria-labelledby="bc4-catalog-success-title" aria-describedby="bc4-catalog-success-description" onClick={event => { if (event.target === event.currentTarget) successDialog.current?.close(); }}><div className="bc4-dialogTitle"><h2 id="bc4-catalog-success-title">Status Beasiswa Berhasil Diperbarui</h2></div><div className="bc4-dialogBody"><p id="bc4-catalog-success-description">{status}</p><p>Daftar sedang dimuat ulang untuk menampilkan status terbaru. Riwayat program tetap tersimpan.</p><div className="bc4-feedbackActions"><button type="button" className="bc4-button bc4-primary" onClick={() => successDialog.current?.close()}>Mengerti</button></div></div></dialog>
       <dialog ref={confirmation} className="bc4-dialog" aria-labelledby="bc4-catalog-confirm-title" onClick={event => { if (event.target === event.currentTarget && !busy) confirmation.current?.close(); }} onCancel={(event) => { if (busy) event.preventDefault(); }}><div className="bc4-dialogTitle"><h2 id="bc4-catalog-confirm-title">{action?.active ? "Arsipkan" : "Aktifkan"} Beasiswa</h2></div><div className="bc4-dialogBody"><p>{action?.active ? "Arsipkan" : "Aktifkan kembali"} <strong>{displayTitle(action?.name)}</strong>?</p><p>Perubahan akan disimpan ke katalog sekolah.</p><p role="alert">{status}</p><div className="bc4-actions"><button className="bc4-button" type="button" disabled={busy} onClick={() => confirmation.current?.close()}>Batal</button><button className="bc4-button bc4-primary" type="button" disabled={busy} aria-busy={busy} onClick={() => void confirmAction()}>{busy ? "Menyimpan…" : action?.active ? "Arsipkan" : "Aktifkan"}</button></div></div></dialog>
     </>}
   </B4Shell>;

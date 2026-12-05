@@ -1,0 +1,27 @@
+/* B4 only: shared navigation, login and other teams' views retain their styles. */
+.b4-page .bc4-feedbackActions { display:flex; flex-wrap:wrap; justify-content:center; gap:12px; margin-top:18px; }
+.b4-page .bc4-feedbackActions .bc4-button { flex:0 1 auto; width:auto; min-height:44px; margin:0; padding:10px 18px; border:1px solid #6500ad; border-radius:999px; text-decoration:none; }
+.b4-page .bc4-feedbackActions .bc4-button:not(.bc4-primary) { color:#6500ad; background:#fff; box-shadow:none; }
+.b4-page .bc4-feedbackActions .bc4-button:not(.bc4-primary):hover { background:#f6f0fc; }
+.b4-page .bc4-dialog:is([aria-labelledby="b4-alumni-error-title"],[aria-labelledby="bc4-catalog-success-title"]) { width:min(600px,calc(100vw - 32px)); max-width:calc(100vw - 32px); max-height:calc(100dvh - 32px); overflow-y:auto; }
+.b4-page .bc4-dialog .bc4-feedbackActions { justify-content:flex-end; }
+.b4-page .bc4-dialogBody p { overflow-wrap:anywhere; line-height:1.7; }
+.b4-page .bc4-dialogBody p + p { margin-top:12px; }
+.b4-page :is(.bc4-empty,.b4-emptyState,.b4-scholarshipsEmpty) [role="alert"] { color:#842626; font-weight:600; }
+.b4-page :is(.bc4-button,.b4-detailButton,.b4-addScholarship,.b4-editScholarship,.bc4-iconButton,.b4-pagination button,.b4-scholarshipActions button) {
+  transition:background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+.b4-page :is(button,a,input,select,textarea,summary):focus-visible { outline:3px solid #8b4ec7; outline-offset:3px; }
+.b4-page :is(.bc4-button,.b4-detailButton,.b4-addScholarship,.b4-editScholarship,.bc4-iconButton,.b4-pagination button,.b4-scholarshipActions button):active:not(:disabled):not([aria-disabled="true"]) { transform:translateY(1px); }
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .b4-page :is(.bc4-button,.b4-detailButton,.b4-addScholarship,.b4-editScholarship):hover:not(:disabled):not([aria-disabled="true"]) { transform:translateY(-1px); box-shadow:0 4px 12px #5f089e18; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .b4-page .bc4-dialog[open] { animation:b4-feedback-enter 180ms ease-out; }
+  .b4-page :is(.bc4-empty,.b4-scholarshipsEmpty) > [role="alert"] { animation:b4-feedback-enter 160ms ease-out; }
+}
+@keyframes b4-feedback-enter { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:translateY(0); } }
+@media (prefers-reduced-motion:reduce) {
+  .b4-page :is(button,a,input,select,textarea,summary,.bc4-dialog) { transition:none!important; animation:none!important; }
+  .b4-page :is(button,a):is(:hover,:active) { transform:none!important; }
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useUser } from "@/context/UserContext";
 import { ApiError } from "@/lib/eightracer-api";
@@ -37,12 +37,13 @@ export default function AlumniCollegePage() {
   const [program, setProgram] = useState("");
   const [admission, setAdmission] = useState("");
   const [page, setPage] = useState(1);
-  const { authStatus, currentUser, refreshSession } = useUser();
+  const { authStatus, authMessage, currentUser, refreshSession } = useUser();
   const router = useRouter();
   const allowed = authStatus === "authenticated" && currentUser.schoolStaff === true;
   const [retry, setRetry] = useState(0);
   const [result, setResult] = useState<Result | null>(null);
   const [options, setOptions] = useState<AlumniFilters>({ universities: [], studyPrograms: [], admissionPaths: [] });
+  const errorDialog = useRef<HTMLDialogElement>(null);
   const key = JSON.stringify([query, university, program, admission, page, retry]);
   const current = allowed && result?.key === key ? result : null;
   const data = current?.page;
@@ -56,6 +57,10 @@ export default function AlumniCollegePage() {
   useEffect(() => {
     if (!allowed) return;
     const controller = new AbortController();
+    const deadline = setTimeout(() => {
+      controller.abort();
+      setResult({ key, error: "Data alumni terlalu lama dimuat. Periksa koneksi layanan lalu coba lagi." });
+    }, 30_000);
     const timer = setTimeout(async () => {
       try {
         const pageData = await getAlumniPage(query, university, program, admission, page, controller.signal);
@@ -64,9 +69,11 @@ export default function AlumniCollegePage() {
         if (controller.signal.aborted) return;
         if (error instanceof ApiError && error.status === 401) { void refreshSession(); router.replace("/login"); }
         setResult({ key, error: error instanceof Error ? error.message : "Data alumni belum dapat dimuat." });
+      } finally {
+        clearTimeout(deadline);
       }
     }, 300);
-    return () => { clearTimeout(timer); controller.abort(); };
+    return () => { clearTimeout(timer); clearTimeout(deadline); controller.abort(); };
   }, [allowed, query, university, program, admission, page, key, refreshSession, router]);
   const hasFilters = Boolean(query || university || program || admission);
 
@@ -110,9 +117,9 @@ export default function AlumniCollegePage() {
                     aria-label={`Lihat detail ${displayTitle(alumni.name)}`}>Lihat Detail</Link></td>
                 </tr>
               ))}
-              {!allowed ? <tr><td colSpan={6} className="b4-emptyState">{authStatus === "loading" ? "Memeriksa sesi akun…" : <>Data alumni sekolah hanya tersedia untuk admin atau Guru BK yang berwenang. <Link href="/login">Masuk</Link></>}</td></tr>
+              {!allowed ? <tr><td colSpan={6} className="b4-emptyState">{authStatus === "loading" ? "Memeriksa sesi akun…" : authStatus === "unavailable" ? <><p role="alert">{authMessage || "Sesi akun belum dapat diperiksa. Periksa koneksi layanan."}</p><button type="button" onClick={() => void refreshSession()}>Periksa Sesi Lagi</button></> : <>Data alumni sekolah hanya tersedia untuk admin atau Guru BK yang berwenang. <Link href="/login">Masuk</Link></>}</td></tr>
                 : !current ? <tr><td colSpan={6} className="b4-emptyState" role="status">Memuat data alumni sekolah…</td></tr>
-                : current.error ? <tr><td colSpan={6} className="b4-emptyState"><p role="alert">{current.error}</p><button type="button" onClick={() => setRetry((value) => value + 1)}>Coba Lagi</button></td></tr>
+                : current.error ? <tr><td colSpan={6} className="b4-emptyState"><p role="alert">{current.error}</p><div className="bc4-feedbackActions"><button type="button" className="bc4-button" onClick={() => setRetry((value) => value + 1)}>Coba Lagi</button><button type="button" className="bc4-button" onClick={() => errorDialog.current?.showModal()}>Lihat Penjelasan</button></div></td></tr>
                 : visibleRows.length === 0 && <tr><td colSpan={6} className="b4-emptyState">Tidak ada data penerimaan yang cocok dengan pencarian dan filter.<button type="button" onClick={resetFilters}>Reset Filter</button></td></tr>}
             </tbody>
           </table>
@@ -122,6 +129,10 @@ export default function AlumniCollegePage() {
           <NumberPagination current={currentPage} last={pageCount} onChange={setPage} />
         </div>
       </div>
+      <dialog ref={errorDialog} className="bc4-dialog" aria-labelledby="b4-alumni-error-title" aria-describedby="b4-alumni-error-description" onClick={event => { if (event.target === event.currentTarget) errorDialog.current?.close(); }}>
+        <div className="bc4-dialogTitle"><h2 id="b4-alumni-error-title">Data Alumni Belum Dapat Ditampilkan</h2></div>
+        <div className="bc4-dialogBody"><p id="b4-alumni-error-description">{current?.error || "Muat ulang daftar untuk memeriksa respons layanan terbaru."}</p><p>Periksa koneksi layanan. Jika sesi berakhir, masuk kembali dengan akun admin atau Guru BK yang berwenang. Jika pesan tetap muncul, kirim pesan kesalahannya kepada pengelola.</p><p>Gagal memuat tidak berarti data alumni kosong. Belum ada perubahan data dari pemeriksaan ini.</p><div className="bc4-feedbackActions"><button type="button" className="bc4-button" onClick={() => errorDialog.current?.close()}>Tutup</button><button type="button" className="bc4-button bc4-primary" onClick={() => { errorDialog.current?.close(); setRetry(value => value + 1); }}>Coba Lagi</button></div></div>
+      </dialog>
     </section>
   </B4Shell>;
 }

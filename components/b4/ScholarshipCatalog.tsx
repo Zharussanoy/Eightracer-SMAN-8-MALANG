@@ -3,8 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Plus, Search, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
-import FigmaIcon from "./FigmaIcon";
-import NumberPagination from "./NumberPagination";
 import B4Shell from "./B4Shell";
 import { updateDemo, useDemoData, type CatalogItem } from "./demoStore";
 import "@/components/admin/b-4/scholarships.css";

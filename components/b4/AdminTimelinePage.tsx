@@ -8,7 +8,7 @@ import { useUser } from "@/context/UserContext";
 import { ApiError } from "@/lib/eightracer-api";
 import { getAlumniTimeline, getTimelineAlumniPage } from "@/lib/b4-alumni-api";
 import type { AlumniFilters, AlumniPage } from "@/lib/b4-alumni";
-import { acceptedAwards, timelineMoney, type AlumniTimelineDetail } from "@/lib/b4-timeline";
+import { timelineMoney, type AlumniTimelineDetail } from "@/lib/b4-timeline";
 import { educationStatus } from "@/lib/b4-progress";
 import B4Shell, { Avatar } from "./B4Shell";
 import AlumniAcademicTimeline from "./AlumniAcademicTimeline";

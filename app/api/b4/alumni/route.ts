@@ -23,6 +23,6 @@ export async function GET(request: NextRequest) {
       if (query.has("timeline_complete") && (result.payload as { timeline_complete_only?: unknown })?.timeline_complete_only !== true) throw new Error("Penyaring timeline belum diterapkan.");
       return authResponse(parseAlumniPage(result.payload));
     }
-    catch { throw new AuthError(502, "Data rekomendasi belum dapat dibaca. Silakan coba lagi."); }
+    catch { throw new AuthError(502, "Data alumni belum dapat dibaca. Silakan coba lagi."); }
   } catch (error) { return authFailure(error); }
 }
