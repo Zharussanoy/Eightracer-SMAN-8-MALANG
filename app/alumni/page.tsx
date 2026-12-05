@@ -8,6 +8,7 @@ import AdminTabNav from "@/components/admin/direktori-alumni/AdminTabNav";
 import AdminSummarySection from "@/components/admin/direktori-alumni/AdminSummarySection";
 import AdminAlumniTable from "@/components/admin/direktori-alumni/AdminAlumniTable";
 import AdminAiStrategiSection from "@/components/admin/direktori-alumni/AdminAiStrategiSection";
+import StudentAnalysisCalculator from "@/components/admin/kalkulator-analisis/StudentAnalysisCalculator";
 import AdminFormSection from "@/components/admin/direktori-alumni/AdminFormSection";
 import AlumniFormModal from "@/components/admin/direktori-alumni/AlumniFormModal";
 import CsvImportModal from "@/components/admin/direktori-alumni/CsvImportModal";
@@ -18,11 +19,31 @@ import {
   AlumniItem,
 } from "@/components/admin/direktori-alumni/types";
 import { INITIAL_ALUMNI } from "@/components/admin/direktori-alumni/mockData";
+import { apiFetch } from "@/lib/api";
+import { ApiAlumni, mapApiAlumniToItem } from "@/lib/alumni";
+import { FormDataPendataan } from "@/types/user";
+import { mapPendataanToItem, normalizePendataan, pendataanStorageKey, upsertPendataan, validatePendataan } from "@/lib/pendataan";
 import { useUser } from "@/context/UserContext";
+import { peranOperator } from "@/components/admin/kalkulator-analisis/calculator";
+import { bisaBukaKalkulatorSiswa } from "@/components/admin/kalkulator-analisis/student-model";
+
+// B3 records remain local until a backend write contract is available.
+function withSavedPendataan(items: AlumniItem[], userId: string): AlumniItem[] {
+  try {
+    const saved = localStorage.getItem(pendataanStorageKey(userId));
+    if (!saved) return items;
+    const data = normalizePendataan(JSON.parse(saved) as FormDataPendataan);
+    if (validatePendataan(data, { allowIncompleteSnbpStudy: true })) return items;
+    const item = mapPendataanToItem(data, `pendataan:${userId}`);
+    return upsertPendataan(items, item);
+  } catch {
+    return items;
+  }
+}
 
 function AlumniPageContent() {
   const searchParams = useSearchParams();
-  const { getDisplayRole } = useUser();
+  const { getDisplayRole, currentUser } = useUser();
   const displayRole = getDisplayRole();
 
   // Role ditentukan secara dinamis dari context (atau URL override bila ada)
@@ -38,9 +59,45 @@ function AlumniPageContent() {
     }
     return displayRole.roleType as AdminRole;
   }, [roleParam, displayRole.roleType]);
+  const operatorRole = peranOperator(currentUser.role, currentRole);
+  const showStudentCalculator = bisaBukaKalkulatorSiswa(currentUser, currentRole);
+  const showAnalysisCalculator = operatorRole !== null || showStudentCalculator;
+  const canViewStrategyTab =
+    currentRole !== "alumni" &&
+    currentUser.role !== "alumni" &&
+    currentUser.statusSiswa !== "lulus";
 
-  const [activeTab, setActiveTab] = useState<AdminTab>("Direktori Alumni");
-  const [alumniList, setAlumniList] = useState<AlumniItem[]>(INITIAL_ALUMNI);
+  const [requestedTab, setActiveTab] = useState<AdminTab>("Direktori Alumni");
+  const activeTab = requestedTab === "AI Strategi Jurusan" && !canViewStrategyTab
+    ? "Direktori Alumni"
+    : requestedTab;
+  const [alumniList, setAlumniList] = useState<AlumniItem[]>([]);
+  const [isLoadingAlumni, setIsLoadingAlumni] = useState(true);
+
+  useEffect(() => {
+    if (!process.env.NEXT_PUBLIC_API_URL) {
+      const timer = setTimeout(() => {
+        setAlumniList(withSavedPendataan(INITIAL_ALUMNI, currentUser.id));
+        setIsLoadingAlumni(false);
+      }, 0);
+      return () => clearTimeout(timer);
+    }
+
+    let cancelled = false;
+    apiFetch<{ data: ApiAlumni[] }>("/alumni?per_page=250")
+      .then((res) => {
+        if (!cancelled) setAlumniList(withSavedPendataan(res.data.map(mapApiAlumniToItem), currentUser.id));
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        console.warn("Gagal fetch alumni dari API, menggunakan mock data:", err);
+        setAlumniList(withSavedPendataan(INITIAL_ALUMNI, currentUser.id));
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingAlumni(false);
+      });
+    return () => { cancelled = true; };
+  }, [currentUser.id]);
   const [selectedIds, setSelectedIds] = useState<string[]>(["alm-1", "alm-2"]);
 
   // Modal State
@@ -109,6 +166,10 @@ function AlumniPageContent() {
   };
 
   const handleOpenEditModal = (alumni: AlumniItem) => {
+    if (alumni.id === `pendataan:${currentUser.id}`) {
+      setActiveTab("Formulir Pendataan");
+      return;
+    }
     setEditingAlumni(alumni);
     setShowFormModal(true);
   };
@@ -132,16 +193,25 @@ function AlumniPageContent() {
     }
     setShowFormModal(false);
   };
-
-  const handleImportComplete = (newRows: AlumniItem[]) => {
-    setAlumniList((prev) => [...newRows, ...prev]);
+  const handleImportComplete = () => {
+    apiFetch<{ data: ApiAlumni[] }>("/alumni?per_page=250")
+      .then((res) => {
+        setAlumniList(withSavedPendataan(res.data.map(mapApiAlumniToItem), currentUser.id));
+      })
+      .catch((err) => {
+        console.error("Gagal refresh alumni:", err);
+      });
   };
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col font-sans text-slate-800">
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8">
         {/* Hero Section */}
-        <AdminHero onNavigateTab={setActiveTab} />
+        <AdminHero
+          onNavigateTab={setActiveTab}
+          canViewStrategyTab={canViewStrategyTab}
+          showAnalysisCalculator={showAnalysisCalculator}
+        />
 
         {/* Tab Navigasi Dinamis Berdasarkan Role */}
         <AdminTabNav
@@ -149,6 +219,8 @@ function AlumniPageContent() {
           onTabChange={setActiveTab}
           alumniCount={alumniList.length}
           role={currentRole}
+          canViewStrategyTab={canViewStrategyTab}
+          showAnalysisCalculator={showAnalysisCalculator}
         />
 
         {/* Konten Tab 1: Ringkasan */}
@@ -172,13 +244,20 @@ function AlumniPageContent() {
         )}
 
         {/* Konten Tab 3: AI Strategi Jurusan */}
-        {activeTab === "AI Strategi Jurusan" && (
-          <AdminAiStrategiSection onNavigateTab={setActiveTab} />
-        )}
+        {activeTab === "AI Strategi Jurusan" && (showStudentCalculator
+          ? <StudentAnalysisCalculator />
+          : <AdminAiStrategiSection key={currentUser.id} operatorRole={operatorRole} />)}
 
         {/* Konten Tab 4: Formulir Pendataan Mandiri (Khusus Alumni & Admin) */}
         {activeTab === "Formulir Pendataan" && (
-          <AdminFormSection role={currentRole} />
+          <AdminFormSection
+            key={currentUser.id}
+            role={currentRole}
+            onSaveSuccess={(data) => {
+              const item = mapPendataanToItem(data, `pendataan:${currentUser.id}`);
+              setAlumniList((previous) => upsertPendataan(previous, item));
+            }}
+          />
         )}
       </main>
 
@@ -197,13 +276,6 @@ function AlumniPageContent() {
         onImportComplete={handleImportComplete}
       />
 
-      {/* Footer Khusus Fitur Tim B3 */}
-      <footer className="mt-auto py-6 border-t border-slate-200 bg-white text-center text-xs text-slate-400">
-        <p>
-          &copy; {new Date().getFullYear()} Eightracer SMAN 8 Malang &bull; Tim B3.
-          Sistem Informasi Kelulusan &amp; Direktori Alumni Terpadu.
-        </p>
-      </footer>
     </div>
   );
 }

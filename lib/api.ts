@@ -261,3 +261,30 @@ export function getErrorMessage(err: unknown, fallback = "Terjadi kesalahan. Sil
   return fallback;
 }
 
+export function isApiConfigured(): boolean {
+  return Boolean(process.env.NEXT_PUBLIC_API_URL);
+}
+
+export function clearToken(): void {
+  setToken(null);
+}
+
+export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const token = getToken(path);
+  const res = await fetch(buildUrl(path), {
+    ...options,
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(options.headers || {}),
+    },
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error((err as { message?: string }).message || `Request failed: ${res.status}`);
+  }
+
+  return res.json();
+}

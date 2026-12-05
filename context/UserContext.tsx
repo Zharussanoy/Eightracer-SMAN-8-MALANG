@@ -140,10 +140,39 @@ interface DisplayRoleInfo {
     roleType: "siswa" | "alumni" | "guru" | "admin";
 }
 
+interface ApiUser {
+    id: number;
+    username: string;
+    role: "administrator" | "guru" | "siswa";
+}
+
+interface LoginResponse {
+    message: string;
+    user: ApiUser;
+    token: string;
+}
+
+function mapApiUserToProfile(apiUser: ApiUser): UserProfile {
+    const roleMap: Record<string, "admin" | "guru" | "siswa"> = {
+        administrator: "admin",
+        guru: "guru",
+        siswa: "siswa",
+    };
+
+    return {
+        id: String(apiUser.id),
+        name: apiUser.username,
+        email: "-",
+        avatar: "/team/default-avatar.png",
+        role: roleMap[apiUser.role] ?? "siswa",
+    };
+}
+
 interface UserContextType {
     currentUser: UserProfile;
     currentPreset: PresetKey;
     isLoggedIn: boolean;
+    isLoadingAuth: boolean;
     login: ((username: string, password: string) => Promise<AuthUser>) & ((preset?: PresetKey) => void);
     loginAsPreset: (preset?: PresetKey) => void;
     logout: () => void;
@@ -347,11 +376,6 @@ export function UserProvider({ children }: { children: ReactNode }) {
     const switchRole = (preset: PresetKey) => {
         setCurrentPreset(preset);
         setCurrentUser(MOCK_USERS[preset]);
-        try {
-            localStorage.setItem("eightracer_user_role_preset", preset);
-        } catch {
-            // Ignore
-        }
     };
 
     const getDisplayRole = (): DisplayRoleInfo => {
@@ -401,6 +425,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
                 currentUser,
                 currentPreset,
                 isLoggedIn,
+                isLoadingAuth: !authReady,
                 login,
                 loginAsPreset,
                 logout,
@@ -424,6 +449,7 @@ export function useUser(): UserContextType {
             currentUser: MOCK_USERS.siswa_aktif,
             currentPreset: "siswa_aktif" as PresetKey,
             isLoggedIn: false,
+            isLoadingAuth: false,
             login: ((async () => ({} as AuthUser)) as any),
             loginAsPreset: () => { },
             logout: () => { },
