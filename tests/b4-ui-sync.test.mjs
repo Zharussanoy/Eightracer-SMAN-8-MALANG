@@ -32,7 +32,7 @@ test('analytics filters stay in tabs and timeline is embedded in alumni detail',
 
 // Guard the video revisions against regressions when teammate updates are merged.
 function studentAlumniView(data,path){
- const modules={react:{...React,useEffect:()=>{},useState:initial=>[initial===undefined?{key:path+':0:12:authenticated',data}:typeof initial==='function'?initial():initial,()=>{}]},
+ const modules={'@/lib/b4-fetch':{b4Fetch:()=>{throw Error('Unexpected request during render');}},react:{...React,useEffect:()=>{},useState:initial=>[initial===undefined?{key:path+':0:12:authenticated',data}:typeof initial==='function'?initial():initial,()=>{}]},
   'next/link':{__esModule:true,default:({children,...props})=>React.createElement('a',props,children)},
   '@/context/UserContext':{useUser:()=>({authStatus:'authenticated',currentUser:{id:12,role:'siswa'}})},
   '@/lib/b4-scholarship-evidence':{scholarshipEvidenceLabel:()=>'-',kipEvidenceLabel:()=>'-',kipStatusLabel:()=>'-'},

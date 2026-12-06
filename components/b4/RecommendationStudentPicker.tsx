@@ -1,5 +1,7 @@
 "use client";
 
+import { b4Fetch } from "@/lib/b4-fetch";
+
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useUser } from "@/context/UserContext";
@@ -26,7 +28,7 @@ export default function RecommendationStudentPicker({ onSelect }: { onSelect: (s
     const abort = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const response = await fetch(`/api/b4/students?${searchParams}`, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" }, signal: abort.signal });
+        const response = await b4Fetch(`/api/b4/students?${searchParams}`, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" }, signal: abort.signal });
         const payload = await response.json();
         if (abort.signal.aborted) return;
         if (response.status === 401) { void refreshSession(); router.replace("/login"); }

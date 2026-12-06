@@ -16,7 +16,7 @@ function harness(fetcher=async()=>Response.json({data:rawDraft})){
  function load(relative){
   const file=path.resolve(root,relative);
   if(cache.has(file))return cache.get(file).exports;
-  const module={exports:{}};cache.set(file,module);
+  const testModule={exports:{}};cache.set(file,testModule);
   const code=ts.transpileModule(fs.readFileSync(file,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
   const customRequire=(id)=>{
    if(id==="server-only")return {};
@@ -24,9 +24,9 @@ function harness(fetcher=async()=>Response.json({data:rawDraft})){
    if(id.startsWith("."))return load(path.relative(root,path.resolve(path.dirname(file),id+".ts")));
    return require(id);
   };
-  vm.runInNewContext(code,{exports:module.exports,module,require:customRequire,URL,URLSearchParams,Request,Response,Headers,AbortSignal,
+  vm.runInNewContext(code,{exports:testModule.exports,module:testModule,require:customRequire,URL,URLSearchParams,Request,Response,Headers,AbortSignal,
    process:{env:{API_BASE_URL:"https://backend.example/api"}},fetch:fetcher,console},{filename:file});
-  return module.exports;
+  return testModule.exports;
  }
  return load;
 }

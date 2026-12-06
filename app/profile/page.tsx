@@ -1,13 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
-
+import { useRouter } from 'next/navigation';
 import Footer from "@/components/shared/Footer";
 import { useUser, PresetKey } from "@/context/UserContext";
-import AccountProfile from "@/components/auth/AccountProfile";
 import {
   GraduationCap,
   School,
@@ -27,7 +26,16 @@ import {
 } from "lucide-react";
 
 export default function ProfilePage() {
-  const { currentUser, currentPreset, switchRole, getDisplayRole, isLoggedIn, authStatus } = useUser();
+  const router = useRouter();
+  const { currentUser, currentPreset, switchRole, getDisplayRole, isLoggedIn, login, logout } = useUser();
+  useEffect(() => {
+    if (!isLoggedIn) {
+      const timer = setTimeout(() => {
+        router.push('/login');
+      }, 0);
+      return () => clearTimeout(timer);
+    }
+  }, [isLoggedIn, router]);
 
   const displayRole = getDisplayRole();
   const [saveSuccess, setSaveSuccess] = useState(false);
@@ -36,8 +44,6 @@ export default function ProfilePage() {
     setSaveSuccess(true);
     setTimeout(() => setSaveSuccess(false), 2500);
   };
-
-  if (isLoggedIn || authStatus !== "anonymous") return <AccountProfile />;
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC] font-sans text-slate-800">
@@ -63,12 +69,23 @@ export default function ProfilePage() {
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-2">
-              <Link
-                href="/login"
+            {isLoggedIn ? (
+              <button
+                type="button"
+                onClick={logout}
+                className="px-3 py-2 rounded-xl text-xs font-bold bg-red-500/25 hover:bg-red-500/35 text-red-100 border border-red-400/30 transition-all cursor-pointer"
+              >
+                Logout
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => router.push('/login')}
                 className="px-3 py-2 rounded-xl text-xs font-bold bg-emerald-500/25 hover:bg-emerald-500/35 text-emerald-100 border border-emerald-400/30 transition-all cursor-pointer"
               >
-                Masuk dengan akun sekolah
-              </Link>
+                Login
+              </button>
+            )}
             {[
               { key: "siswa_aktif", label: "1. Siswa Aktif" },
               { key: "siswa_alumni", label: "2. Alumni (Lulus)" },
@@ -390,6 +407,9 @@ export default function ProfilePage() {
                 <p className="text-xs text-slate-500 leading-relaxed pt-1">
                   Sebagai wali kelas, Anda dapat memantau perbandingan nilai rapor siswa binaan terhadap data riwayat alumni SMAN 8 yang telah diterima di PTN tujuan.
                 </p>
+                <Link href="/alumni?tab=ai" className="inline-flex rounded-xl bg-[#5F089E] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#4A047D]">
+                  Buka Kalkulator Analisis
+                </Link>
               </div>
             </div>
           </motion.div>
@@ -441,8 +461,8 @@ export default function ProfilePage() {
                   className="p-4 rounded-2xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-950 font-bold text-xs flex flex-col justify-between transition-all group"
                 >
                   <Sparkles className="w-6 h-6 text-blue-600 mb-3 group-hover:scale-110 transition-transform" />
-                  <span>AI Strategi Jurusan</span>
-                  <span className="text-[10px] text-blue-600 font-normal mt-1">Analisis kelolosan otomatis</span>
+                  <span>Kalkulator Analisis</span>
+                  <span className="text-[10px] text-blue-600 font-normal mt-1">Bandingkan daya tampung dan peminat</span>
                 </Link>
               </div>
             </div>

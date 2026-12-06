@@ -1,11 +1,38 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Keep development independent of the incomplete output left after the disk filled up.
   distDir: process.env.NODE_ENV === "production" ? ".next-production" : ".next-local",
+  /* config options here */
+  images: {
+    remotePatterns: [
+      {
+        protocol: "http",
+        hostname: "localhost",
+        port: "8000",
+        pathname: "/**",
+      },
+      {
+        protocol: "http",
+        hostname: "127.0.0.1",
+        port: "8000",
+        pathname: "/**",
+      },
+      {
+        protocol: "http",
+        hostname: "localhost",
+      },
+      {
+        protocol: "http",
+        hostname: "127.0.0.1",
+      },
+      {
+        protocol: "https",
+        hostname: "**",
+      },
+    ],
+  },
   experimental: {
     agentFeedback: true,
-    // Avoid growing a persistent compiler cache on this space-constrained laptop.
     turbopackFileSystemCacheForDev: false,
   },
   cacheComponents: true,

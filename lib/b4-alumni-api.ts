@@ -1,3 +1,5 @@
+
+import { b4Fetch } from "@/lib/b4-fetch";
 import { ApiError } from "./eightracer-api";
 import type { AlumniTimelineDetail } from "./b4-timeline";
 import { alumniQuery, type AlumniPage, type AlumniDetail } from "./b4-alumni";
@@ -6,7 +8,7 @@ async function request<T>(path: string, options: { signal?: AbortSignal; method?
   const headers = new Headers({ Accept: "application/json" });
   if (typeof options.body === "string") headers.set("Content-Type", "application/json");
   let response: Response;
-  try { response = await fetch(`/api/b4/alumni${path}`, { cache: "no-store", credentials: "same-origin", headers, ...options }); }
+  try { response = await b4Fetch(`/api/b4/alumni${path}`, { cache: "no-store", credentials: "same-origin", headers, ...options }); }
   catch (error) { if (options.signal?.aborted) throw error; throw new ApiError(0, "Aplikasi belum dapat dihubungi."); }
   const payload = await response.json().catch(() => null);
   if (!response.ok) throw new ApiError(response.status, payload?.message ?? "Data alumni belum dapat diproses.", payload?.errors ?? {}, false, payload?.session_expired === true);
@@ -40,7 +42,7 @@ export function commitAlumniProgress(id: string, batch: ImportPreview) {
   return request<{ data: ImportPreview }>(`/${id}/progress-imports/${batch.id}/commit`, { method: "POST", body: JSON.stringify({ commit_digest: batch.commit_digest }) });
 }
 export async function downloadProgressTemplate(id: string) {
-  const response = await fetch(`/api/b4/alumni/${id}/progress-template`, { credentials: "same-origin", cache: "no-store" });
+  const response = await b4Fetch(`/api/b4/alumni/${id}/progress-template`, { credentials: "same-origin", cache: "no-store" });
   if (!response.ok) throw new Error("Template belum dapat diunduh.");
   const url = URL.createObjectURL(await response.blob()), anchor = document.createElement("a");
   anchor.href = url; anchor.download = `template-progres-alumni-${id}.csv`; anchor.click(); URL.revokeObjectURL(url);

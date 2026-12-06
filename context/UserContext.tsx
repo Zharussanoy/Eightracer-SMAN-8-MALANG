@@ -1,10 +1,10 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from "react";
+import React, { createContext, useCallback, useContext, useState, useEffect, ReactNode } from "react";
 import { UserProfile } from "@/types/user";
-import { api, ApiError } from "@/lib/eightracer-api";
-import { toUserProfile, type LoginCredentials } from "@/lib/auth";
-import { useRouter } from "next/navigation";
+import { api, ApiError, getToken, setToken } from "@/lib/api";
+import { useB4Session } from "@/lib/useB4Session";
+import { normalizeSharedAuthUser, sharedSignIn } from "@/lib/shared-auth";
 
 export const MOCK_USERS: Record<string, UserProfile> = {
     siswa_aktif: {
@@ -62,6 +62,79 @@ export const MOCK_USERS: Record<string, UserProfile> = {
 
 export type PresetKey = "siswa_aktif" | "siswa_alumni" | "guru" | "admin";
 
+export interface AuthUser {
+    id: number;
+    username: string;
+    role: "administrator" | "guru" | "siswa";
+    nama_lengkap: string;
+    profil: {
+        id?: number | null;
+        nip?: string | null;
+        nisn?: string | null;
+        nis?: string | null;
+        nama_lengkap?: string;
+        nama_panggilan?: string | null;
+        jabatan?: string | null;
+        inisial?: string | null;
+        foto_profil_url?: string | null;
+        email?: string | null;
+        kelas?: string | null;
+        tingkat_kelas?: string | null;
+        tahun_ajaran?: string | null;
+        apakah_wali_kelas?: boolean;
+        sub_peran?: "wali_kelas" | "guru_bk";
+        kelas_binaan?: { id: number; nama_kelas: string; tingkat: string; tahun_ajaran: string } | null;
+    } | null;
+}
+
+/** Halaman tujuan setelah login (modul B1) berdasarkan role/sub-peran backend. */
+export function getHomeRoute(user: AuthUser | null): string {
+    if (!user) return "/login";
+    if (user.role === "siswa") return "/siswa/b-1";
+    if (user.role === "guru") {
+        return user.profil?.sub_peran === "guru_bk" ? "/admin/b-1" : "/guru/b-1";
+    }
+    return "/admin/b-1";
+}
+
+function avatarDataUri(initials: string): string {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="#EDE0FF"/><text x="50%" y="54%" font-family="sans-serif" font-size="38" font-weight="700" fill="#5F089E" text-anchor="middle" dominant-baseline="middle">${initials}</text></svg>`;
+    return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
+function toUserProfile(user: AuthUser): UserProfile {
+    const p = user.profil ?? {};
+    const initials = (p.inisial || user.nama_lengkap?.slice(0, 2) || "US").toUpperCase();
+    const avatar = p.foto_profil_url || avatarDataUri(initials);
+    const base = { id: `api-${user.id}`, name: user.nama_lengkap || user.username, avatar };
+
+    if (user.role === "siswa") {
+        return {
+            ...base,
+            email: p.email || "",
+            role: "siswa",
+            statusSiswa: "aktif",
+            nisn: p.nisn || undefined,
+            kelas: p.kelas || undefined,
+        };
+    }
+    if (user.role === "guru") {
+        return {
+            ...base,
+            email: "",
+            role: "guru",
+            nip: p.nip || undefined,
+            waliKelas: p.kelas_binaan?.nama_kelas,
+        };
+    }
+    return {
+        ...base,
+        email: "",
+        role: "admin",
+        adminLevel: "Administrator",
+    };
+}
+
 interface DisplayRoleInfo {
     label: string;
     badgeColor: string;
@@ -70,153 +143,230 @@ interface DisplayRoleInfo {
 }
 
 interface UserContextType {
+    authStatus: "loading" | "authenticated" | "anonymous" | "unavailable";
+    authMessage: string;
+    refreshSession: () => Promise<void>;
     currentUser: UserProfile;
     currentPreset: PresetKey;
     isLoggedIn: boolean;
-    authStatus: "loading" | "authenticated" | "anonymous" | "unavailable";
-    authMessage: string;
-    login: (credentials: LoginCredentials) => Promise<UserProfile>;
-    logout: () => Promise<boolean>;
-    refreshSession: () => Promise<void>;
+    isLoadingAuth: boolean;
+    login: ((username: string, password: string) => Promise<AuthUser>) & ((preset?: PresetKey) => void);
+    loginAsPreset: (preset?: PresetKey) => void;
+    logout: () => void;
     switchRole: (preset: PresetKey) => void;
     getDisplayRole: () => DisplayRoleInfo;
+    /** Pengguna asli dari backend (null jika belum login via API). */
+    authUser: AuthUser | null;
+    /** true setelah pemeriksaan sesi awal (token tersimpan) selesai. */
+    authReady: boolean;
+    /** Login sungguhan ke backend. Melempar ApiError bila gagal. */
+    signIn: (username: string, password: string) => Promise<AuthUser>;
+    /** Logout sungguhan (mencabut token di backend). */
+    signOut: () => Promise<void>;
 }
 
 const UserContext = createContext<UserContextType | undefined>(undefined);
 
+function presetForAuthUser(user: AuthUser): PresetKey {
+    if (user.role === "administrator") return "admin";
+    if (user.role === "guru") return "guru";
+    return "siswa_aktif";
+}
+
+const SESSION_EXPIRY_HOURS = 12;
+const SESSION_EXPIRY_MS = SESSION_EXPIRY_HOURS * 60 * 60 * 1000; // 12 Jam
+const AUTH_USER_KEY = "eightracer_auth_user";
+const SESSION_EXPIRES_AT_KEY = "eightracer_session_expires_at";
+const IS_LOGGED_IN_KEY = "eightracer_is_logged_in";
+const ROLE_PRESET_KEY = "eightracer_user_role_preset";
+
 export function UserProvider({ children }: { children: ReactNode }) {
-    const [demoPreset, setDemoPreset] = useState<PresetKey>("siswa_aktif");
-    const [sessionUser, setSessionUser] = useState<UserProfile | null>(null);
-    const sessionUserRef = useRef<UserProfile | null>(null);
-    useEffect(() => {
-        sessionUserRef.current = sessionUser;
-    }, [sessionUser]);
+    const [currentPreset, setCurrentPreset] = useState<PresetKey>("siswa_aktif");
+    const [currentUser, setCurrentUser] = useState<UserProfile>(MOCK_USERS.siswa_aktif);
+    const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false);
+    const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+    const [authReady, setAuthReady] = useState<boolean>(false);
 
-    const [authStatus, setAuthStatus] = useState<UserContextType["authStatus"]>("loading");
-    const [authMessage, setAuthMessage] = useState("");
-    const generation = useRef(0);
-    const mutating = useRef(false);
-    const knownSession = useRef(false);
-    const lastCheckTime = useRef<number>(0);
-    const router = useRouter();
-    const isLoggedIn = (authStatus === "authenticated" || (authStatus === "unavailable" && sessionUser !== null)) && sessionUser !== null;
-    const currentUser = sessionUser ?? MOCK_USERS[demoPreset];
-    const currentPreset: PresetKey = sessionUser
-        ? sessionUser.role === "admin" ? "admin" : sessionUser.role === "guru" ? "guru" : "siswa_aktif"
-        : demoPreset;
-
-    const refreshSession = useCallback(async (signal?: AbortSignal, force = false) => {
-        if (mutating.current) return;
-        const now = Date.now();
-        if (!force && knownSession.current && now - lastCheckTime.current < 15_000) {
-            return;
-        }
-        lastCheckTime.current = now;
-        const version = ++generation.current;
+    const applyAuthUser = useCallback((user: AuthUser, refreshExpiry = false) => {
+        setAuthUser(user);
+        setCurrentPreset(presetForAuthUser(user));
+        setCurrentUser(toUserProfile(user));
+        setIsLoggedIn(true);
         try {
-            const result = await api.me(signal);
-            if (signal?.aborted || version !== generation.current) return;
-            knownSession.current = true;
-            setSessionUser(toUserProfile(result.user));
-            setAuthStatus("authenticated");
-            setAuthMessage("");
-        } catch (error) {
-            if (signal?.aborted || version !== generation.current) return;
-            if (error instanceof ApiError && error.status === 401) {
-                const expired = knownSession.current || error.sessionExpired;
-                knownSession.current = false;
-                setSessionUser(null);
-                setAuthStatus("anonymous");
-                setAuthMessage(expired ? "Sesi telah berakhir. Silakan masuk lagi." : "");
-                if (expired) router.replace("/login");
-            } else {
-                if (!sessionUserRef.current && !knownSession.current) {
-                    setAuthStatus("unavailable");
-                }
-                setAuthMessage(error instanceof Error ? error.message : "Sesi belum dapat diperiksa. Coba lagi.");
+            localStorage.setItem(IS_LOGGED_IN_KEY, "true");
+            localStorage.setItem(AUTH_USER_KEY, JSON.stringify(user));
+            localStorage.setItem(ROLE_PRESET_KEY, presetForAuthUser(user));
+            if (refreshExpiry || !localStorage.getItem(SESSION_EXPIRES_AT_KEY)) {
+                localStorage.setItem(SESSION_EXPIRES_AT_KEY, String(Date.now() + SESSION_EXPIRY_MS));
             }
-        }
-    }, [router]);
-
-    useEffect(() => {
-        const controller = new AbortController();
-        async function restore() {
-            try {
-                localStorage.removeItem("eightracer_is_logged_in");
-                const saved = localStorage.getItem("eightracer_user_role_preset") as PresetKey | null;
-                if (saved && MOCK_USERS[saved]) setDemoPreset(saved);
-            } catch { /* Pilihan demo tidak wajib tersimpan. */ }
-            await refreshSession(controller.signal, true);
-        }
-        void restore();
-        return () => controller.abort();
-    }, [refreshSession]);
-
-    useEffect(() => {
-        let timeoutId: ReturnType<typeof setTimeout> | null = null;
-        const check = () => {
-            if (document.visibilityState === "visible") {
-                if (timeoutId) clearTimeout(timeoutId);
-                timeoutId = setTimeout(() => {
-                    void refreshSession();
-                }, 300);
-            }
-        };
-        window.addEventListener("focus", check);
-        document.addEventListener("visibilitychange", check);
-        return () => {
-            if (timeoutId) clearTimeout(timeoutId);
-            window.removeEventListener("focus", check);
-            document.removeEventListener("visibilitychange", check);
-        };
-    }, [refreshSession]);
-
-    const login = useCallback(async (credentials: LoginCredentials) => {
-        mutating.current = true;
-        generation.current++;
-        try {
-            const result = await api.login(credentials);
-            const profile = toUserProfile(result.user);
-            knownSession.current = true;
-            setSessionUser(profile);
-            setAuthStatus("authenticated");
-            setAuthMessage("");
-            return profile;
-        } finally { mutating.current = false; }
-    }, []);
-
-    const logout = useCallback(async () => {
-        mutating.current = true;
-        generation.current++;
-        try {
-            await api.logout();
-            knownSession.current = false;
-            setAuthMessage("");
-            setSessionUser(null);
-            setAuthStatus("anonymous");
-            return true;
-        } catch (error) {
-            setAuthMessage(error instanceof Error ? error.message : "Keluar dari akun belum berhasil. Periksa koneksi.");
-            if (error instanceof ApiError && error.localSessionCleared) {
-                knownSession.current = false;
-                setSessionUser(null);
-                setAuthStatus("anonymous");
-                return true;
-            }
-            return false;
-        } finally {
-            mutating.current = false;
-        }
-    }, []);
-
-    const switchRole = (preset: PresetKey) => {
-        if (authStatus !== "anonymous") return;
-        setDemoPreset(preset);
-        try {
-            localStorage.setItem("eightracer_user_role_preset", preset);
         } catch {
             // Ignore
         }
+    }, []);
+
+    const clearAuth = useCallback(() => {
+        setToken(null);
+        setAuthUser(null);
+        setIsLoggedIn(false);
+        // Close only the legacy local cookie; do not issue another BE logout.
+        void fetch("/api/auth/session", { method:"DELETE", headers:{"Content-Type":"application/json"}, credentials:"same-origin", signal:AbortSignal.timeout(5_000) }).catch(() => undefined);
+        try {
+            localStorage.setItem(IS_LOGGED_IN_KEY, "false");
+            localStorage.removeItem(AUTH_USER_KEY);
+            localStorage.removeItem(SESSION_EXPIRES_AT_KEY);
+            localStorage.removeItem(ROLE_PRESET_KEY);
+        } catch {
+            // Ignore
+        }
+    }, []);
+
+    const b4Session = useB4Session(authReady, authUser?.id ?? null, clearAuth, authUser?.role);
+    const sharedUser = { ...currentUser,
+        backendRole:b4Session.user?.backendRole,
+        emailVerified:b4Session.user?.emailVerified,
+        accountActive:b4Session.user?.accountActive,
+        schoolStaff:b4Session.user?.schoolStaff === true,
+        schoolRole:b4Session.user?.schoolRole ?? null,
+    };
+
+    useEffect(() => {
+        let cancelled = false;
+
+        queueMicrotask(() => {
+            if (cancelled) return;
+        // 1. Periksa masa kedaluwarsa sesi terlebih dahulu
+        try {
+            const expiresAtStr = localStorage.getItem(SESSION_EXPIRES_AT_KEY);
+            if (expiresAtStr) {
+                const expiresAt = Number(expiresAtStr);
+                if (Date.now() > expiresAt) {
+                    // Sesi telah kedaluwarsa setelah durasi yang ditentukan (12 jam)
+                    clearAuth();
+                    setAuthReady(true);
+                    return;
+                }
+            }
+
+            // 2. Pulihkan sesi pengguna secara sinkron dari localStorage agar tidak terlogout saat refresh
+            const savedUserStr = localStorage.getItem(AUTH_USER_KEY);
+            const token = getToken();
+
+            if (savedUserStr && token) {
+                const parsedUser = normalizeSharedAuthUser(JSON.parse(savedUserStr));
+                setAuthUser(parsedUser);
+                setCurrentPreset(presetForAuthUser(parsedUser));
+                setCurrentUser(toUserProfile(parsedUser));
+                setIsLoggedIn(true);
+            } else {
+                const savedAuth = localStorage.getItem(IS_LOGGED_IN_KEY);
+                if (savedAuth === "true") {
+                    setIsLoggedIn(true);
+                }
+                const saved = localStorage.getItem(ROLE_PRESET_KEY) as PresetKey | null;
+                if (saved && MOCK_USERS[saved]) {
+                    setCurrentPreset(saved);
+                    setCurrentUser(MOCK_USERS[saved]);
+                }
+            }
+        } catch {
+            // Fallback jika localStorage tidak dapat diakses
+        }
+
+        setAuthReady(true);
+
+        // 3. Verifikasi latar belakang ke backend endpoint /me
+        // Sesi HANYA dihapus jika backend memberikan 401 Unauthorized secara eksplisit.
+        // Jika ada kendala jaringan atau server sesaat, sesi lokal tetap dipertahankan.
+        if (getToken()) {
+            api.get<unknown>("/me")
+                .then((res) => {
+                    if (!cancelled) {
+                        applyAuthUser(normalizeSharedAuthUser(res), false);
+                    }
+                })
+                .catch((err: unknown) => {
+                    if (err instanceof ApiError && err.status === 401 && !cancelled) {
+                        clearAuth();
+                    }
+                });
+        }
+
+        });
+
+        // 4. Timer background pengecekan sesi berkala
+        const intervalId = setInterval(() => {
+            try {
+                const expiresAtStr = localStorage.getItem(SESSION_EXPIRES_AT_KEY);
+                if (expiresAtStr && Date.now() > Number(expiresAtStr)) {
+                    clearAuth();
+                }
+            } catch {
+                // Ignore
+            }
+        }, 60000);
+
+        const onUnauthorized = () => clearAuth();
+        window.addEventListener("eightracer:unauthorized", onUnauthorized);
+
+        return () => {
+            cancelled = true;
+            clearInterval(intervalId);
+            window.removeEventListener("eightracer:unauthorized", onUnauthorized);
+        };
+    }, [applyAuthUser, clearAuth]);
+
+    const signIn = async (username: string, password: string): Promise<AuthUser> => {
+        const res = await sharedSignIn(username, password);
+        setToken(res.token);
+        applyAuthUser(res.user, true);
+        return res.user;
+    };
+
+    const signOut = async (): Promise<void> => {
+        try {
+            if (getToken()) await api.post("/logout");
+        } catch {
+            // Token mungkin sudah kedaluwarsa; tetap bersihkan sesi lokal
+        }
+        clearAuth();
+    };
+
+    const loginAsPreset = (preset?: PresetKey) => {
+        if (authUser || getToken()) return;
+        setIsLoggedIn(true);
+        if (preset && MOCK_USERS[preset]) {
+            setCurrentPreset(preset);
+            setCurrentUser(MOCK_USERS[preset]);
+        }
+        try {
+            localStorage.setItem("eightracer_is_logged_in", "true");
+        } catch {
+            // Ignore
+        }
+    };
+
+    const login = (async (
+        usernameOrPreset?: string | PresetKey,
+        password?: string
+    ) => {
+        if (typeof password === "string" && typeof usernameOrPreset === "string") {
+            return await signIn(usernameOrPreset, password);
+        }
+        loginAsPreset(usernameOrPreset as PresetKey);
+    }) as ((username: string, password: string) => Promise<AuthUser>) & ((preset?: PresetKey) => void);
+
+    const logout = () => {
+        // Cabut token backend (jika ada) lalu bersihkan sesi lokal
+        if (getToken()) {
+            void api.post("/logout").catch(() => undefined);
+        }
+        clearAuth();
+    };
+
+    const switchRole = (preset: PresetKey) => {
+        if (authUser || getToken()) return;
+        setCurrentPreset(preset);
+        setCurrentUser(MOCK_USERS[preset]);
     };
 
     const getDisplayRole = (): DisplayRoleInfo => {
@@ -230,7 +380,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
         }
         if (currentUser.role === "guru") {
             return {
-                label: currentUser.schoolStaff ? "Guru BK" : "Guru / Wali Kelas",
+                label: "Guru / Wali Kelas",
                 badgeColor: "bg-blue-500/10 text-blue-600 border-blue-200",
                 dotColor: "bg-blue-500",
                 roleType: "guru",
@@ -263,16 +413,22 @@ export function UserProvider({ children }: { children: ReactNode }) {
     return (
         <UserContext.Provider
             value={{
-                currentUser,
+                currentUser:sharedUser,
+                authStatus:b4Session.authStatus,
+                authMessage:b4Session.authMessage,
+                refreshSession:b4Session.refreshSession,
                 currentPreset,
                 isLoggedIn,
-                authStatus,
-                authMessage,
+                isLoadingAuth: !authReady,
                 login,
+                loginAsPreset,
                 logout,
-                refreshSession,
                 switchRole,
                 getDisplayRole,
+                authUser,
+                authReady,
+                signIn,
+                signOut,
             }}
         >
             {children}
@@ -280,8 +436,34 @@ export function UserProvider({ children }: { children: ReactNode }) {
     );
 }
 
-export function useUser() {
+export function useUser(): UserContextType {
     const context = useContext(UserContext);
-    if (!context) throw new Error("useUser harus berada di dalam UserProvider.");
+    if (!context) {
+        return {
+            currentUser: MOCK_USERS.siswa_aktif,
+            authStatus: "anonymous",
+            authMessage: "",
+            refreshSession: async () => {},
+            currentPreset: "siswa_aktif" as PresetKey,
+            isLoggedIn: false,
+            isLoadingAuth: false,
+            login: ((async () => ({} as AuthUser)) as UserContextType["login"]),
+            loginAsPreset: () => { },
+            logout: () => { },
+            switchRole: () => { },
+            getDisplayRole: () => ({
+                label: "Siswa",
+                badgeColor: "bg-purple-500/10 text-purple-700 border-purple-200",
+                dotColor: "bg-purple-500",
+                roleType: "siswa" as const,
+            }),
+            authUser: null,
+            authReady: false,
+            signIn: async () => {
+                throw new Error("UserProvider belum terpasang.");
+            },
+            signOut: async () => { },
+        };
+    }
     return context;
 }

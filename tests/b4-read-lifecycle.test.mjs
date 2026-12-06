@@ -19,6 +19,7 @@ function harness(file,mocks={}){
  const compiledModule={exports:{}};
  const pending=[];
  const defer=()=>new Promise((resolve,reject)=>pending.push({resolve,reject}));
+ modules["@/lib/b4-fetch"]={b4Fetch:defer};
  modules['@/lib/b4-recommendation-data']={recommendationRequest:defer};
  modules['@/lib/b4-alumni-api']={getAlumniTimeline:defer,getAlumniDetail:defer};
  vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,

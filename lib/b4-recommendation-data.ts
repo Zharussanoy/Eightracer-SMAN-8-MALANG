@@ -1,3 +1,5 @@
+
+import { b4Fetch } from "@/lib/b4-fetch";
 import { parseRecommendationPreview, type RecommendationCandidate } from "./b4-recommendations";
 type Obj=Record<string,unknown>;
 const obj=(v:unknown):Obj=>{if(!v||typeof v!=="object"||Array.isArray(v))throw Error("Respons rekomendasi tidak valid.");return v as Obj;};
@@ -69,7 +71,7 @@ export function parseScholarshipChat(payload:unknown):ScholarshipChatReply{
  suggestions:((r.suggestions??[]) as unknown[]).map(v=>{const s=obj(v),name=text(s.nama_beasiswa);if(!name)throw Error("Nama program tidak valid.");return{id:id(s.id),name};})};
 }
 export async function recommendationRequest<T>(path:string,options:{method?:"POST"|"PATCH"|"DELETE";body?:unknown;signal?:AbortSignal}={}):Promise<T>{
- const response=await fetch(path,{method:options.method??"GET",body:options.body===undefined?undefined:JSON.stringify(options.body),
+ const response=await b4Fetch(path,{method:options.method??"GET",body:options.body===undefined?undefined:JSON.stringify(options.body),
  headers:{Accept:"application/json",...(options.body===undefined?{}:{"Content-Type":"application/json"})},credentials:"same-origin",cache:"no-store",signal:options.signal});
  const payload=await response.json().catch(()=>null);if(!response.ok){const error=new Error(payload?.message??"Rekomendasi belum dapat diproses.");Object.assign(error,{status:response.status,...(response.status===429?{retryAfter:Math.max(1,Math.min(300,Math.ceil(Number(payload?.retry_after??response.headers.get("retry-after"))||60)))}:{})});throw error;}return payload as T;
 }

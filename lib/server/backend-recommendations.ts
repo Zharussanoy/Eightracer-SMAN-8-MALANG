@@ -1,6 +1,6 @@
 import "server-only";
 import { NextRequest } from "next/server";
-import { AuthError, authResponse, checkMutation, clearSession, SESSION_COOKIE } from "./backend-auth";
+import { AuthError, authResponse, checkMutation, clearSession, sessionToken } from "./backend-auth";
 
 class RecommendationThrottleError extends AuthError {
   constructor(public retryAfter:number){super(429, "Pesan dikirim terlalu cepat. Coba lagi dalam "+retryAfter+" detik; pertanyaanmu tetap tersimpan.");}
@@ -28,9 +28,9 @@ export async function backendRecommendations(request: NextRequest, path: string,
     : method==="PATCH" ? /^\/rekomendasi-beasiswa\/[1-9]\d*\/(?:review|detail\/[1-9]\d*)$/.test(path)
     : /^\/rekomendasi-beasiswa\/[1-9]\d*\/detail\/[1-9]\d*$/.test(path);
   if(!valid)throw new AuthError(422,"Tujuan rekomendasi tidak valid.");
-  const token=request.cookies.get(SESSION_COOKIE)?.value;
+  const token=sessionToken(request);
   if(!token)throw new AuthError(401,"Silakan masuk dengan akun sekolah.");
-  let base:URL;try{base=new URL(process.env.API_BASE_URL||process.env.NEXT_PUBLIC_API_BASE_URL||"");}catch{throw new AuthError(503,"Layanan belum tersedia. Silakan coba beberapa saat lagi.");}
+  let base:URL;try{base=new URL(process.env.API_BASE_URL||process.env.NEXT_PUBLIC_API_URL||process.env.NEXT_PUBLIC_API_BASE_URL||"");}catch{throw new AuthError(503,"Layanan belum tersedia. Silakan coba beberapa saat lagi.");}
   if(!["http:","https:"].includes(base.protocol)||base.username||base.password||base.search||base.hash)throw new AuthError(503,"Layanan belum tersedia. Silakan coba beberapa saat lagi.");
   let response:Response;
   try{response=await fetch(base.href.replace(/\/+$/,"")+path+(options.query?.size?"?"+options.query:""),{

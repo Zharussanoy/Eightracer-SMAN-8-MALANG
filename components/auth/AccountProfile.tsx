@@ -8,7 +8,7 @@ import { useUser } from "@/context/UserContext";
 import { loginDestination } from "@/lib/auth";
 
 export default function AccountProfile() {
-  const { currentUser, isLoggedIn, authStatus, authMessage, refreshSession, logout, getDisplayRole } = useUser();
+  const { currentUser, isLoggedIn, authStatus, authMessage, refreshSession, signOut, getDisplayRole } = useUser();
   const [leaving, setLeaving] = useState(false);
   const router = useRouter();
 
@@ -25,7 +25,7 @@ export default function AccountProfile() {
       <p className="text-sm text-slate-600">Identitas dan akses di atas berasal dari akun backend. Data akademik dan fitur B4 masih dalam proses integrasi.</p>
       <div className="flex flex-wrap gap-3">
         {loginDestination(currentUser) !== "/profile" && <Link href={loginDestination(currentUser)} className="px-4 py-2 rounded-xl bg-purple-700 text-white">Buka layanan B4</Link>}
-        <button type="button" disabled={leaving} className="px-4 py-2 rounded-xl border border-purple-500 disabled:opacity-60" onClick={async () => { setLeaving(true); const cleared = await logout(); if (cleared) router.replace("/login"); else setLeaving(false); }}>{leaving ? "Keluar…" : "Keluar dari akun"}</button>
+        <button type="button" disabled={leaving} className="px-4 py-2 rounded-xl border border-purple-500 disabled:opacity-60" onClick={async () => { setLeaving(true); await signOut(); router.replace("/login"); }}>{leaving ? "Keluar…" : "Keluar dari akun"}</button>
       </div>
     </section>
   </main>;

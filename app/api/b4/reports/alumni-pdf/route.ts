@@ -1,14 +1,14 @@
 import { NextRequest } from "next/server";
 import { schoolAnalyticsQuery } from "@/lib/server/school-analytics-query";
-import { AuthError, authResponse, clearSession, SESSION_COOKIE } from "@/lib/server/backend-auth";
+import { AuthError, authResponse, clearSession, sessionToken } from "@/lib/server/backend-auth";
 
 export async function GET(request: NextRequest) {
   try {
-    const token = request.cookies.get(SESSION_COOKIE)?.value;
+    const token = sessionToken(request);
     if (!token) throw new AuthError(401, "Silakan masuk dengan akun sekolah.");
     const filters = schoolAnalyticsQuery(request);
     let base: URL;
-    try { base = new URL(process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL || ""); }
+    try { base = new URL(process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_API_BASE_URL || ""); }
     catch { throw new AuthError(503, "Layanan belum tersedia. Silakan coba beberapa saat lagi."); }
     if (!["http:", "https:"].includes(base.protocol) || base.username || base.password || base.search || base.hash) throw new AuthError(503, "Layanan belum tersedia. Silakan coba beberapa saat lagi.");
     let upstream: Response;

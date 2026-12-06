@@ -1,0 +1,1003 @@
+[
+  {
+    "id": "0de6036d-9c2a-4549-bdd7-1b47eef45441",
+    "name": "Universitas Bangka Belitung",
+    "code": "UBB",
+    "city": "Kab. Bangka",
+    "region": "Bangka Belitung"
+  },
+  {
+    "id": "eb2c9893-8959-48f9-bedc-89cd172a9756",
+    "name": "Universitas Borneo Tarakan",
+    "code": "UBT",
+    "city": "Kota Tarakan",
+    "region": "Kalimantan Utara"
+  },
+  {
+    "id": "74bbf7d2-d70b-4935-8354-16c7ec749fba",
+    "name": "Universitas Brawijaya",
+    "code": "UB",
+    "city": "Kota Malang",
+    "region": "Jawa Timur"
+  },
+  {
+    "id": "77246af1-b4cc-4cf6-bae8-666d3c785de6",
+    "name": "Universitas Cenderawasih",
+    "code": "UNCEN",
+    "city": "Kota Jayapura",
+    "region": "Papua"
+  },
+  {
+    "id": "6b65ba7f-a003-4d67-806a-78b3fee7444d",
+    "name": "Universitas Diponegoro",
+    "code": "UNDIP",
+    "city": "Kota Semarang",
+    "region": "Jawa Tengah"
+  },
+  {
+    "id": "0155da97-014f-4d18-ac32-5d1ea70577a5",
+    "name": "Universitas Halu Oleo",
+    "code": "UHO",
+    "city": "Kota Kendari",
+    "region": "Sulawesi Tenggara"
+  },
+  {
+    "id": "29d22c27-e6a0-4aa6-9ded-a2ba3501bb35",
+    "name": "Universitas Hasanuddin",
+    "code": "UNHAS",
+    "city": "Kota Makassar",
+    "region": "Sulawesi Selatan"
+  },
+  {
+    "id": "006077d9-df05-486d-a020-3192db4967f9",
+    "name": "Universitas Indonesia",
+    "code": "UI",
+    "city": "Kota Depok",
+    "region": "Jawa Barat"
+  },
+  {
+    "id": "e8f4ea65-af71-43d5-bf9e-dce53cf0e787",
+    "name": "Universitas Jambi",
+    "code": "UNJA",
+    "city": "Kab. Muaro Jambi",
+    "region": "Jambi"
+  },
+  {
+    "id": "60aa6f54-8883-468e-9529-3bc0f0403bec",
+    "name": "Universitas Jenderal Soedirman",
+    "code": "UNSOED",
+    "city": "Kab. Banyumas",
+    "region": "Jawa Tengah"
+  },
+  {
+    "id": "2b27f17b-30b1-40be-8890-bbd25c44bfab",
+    "name": "Universitas Khairun",
+    "code": "UNKHAIR",
+    "city": "Kota Ternate",
+    "region": "Maluku Utara"
+  },
+  {
+    "id": "7e42b9e1-14ff-4b4d-81fc-cbb9a9db11d6",
+    "name": "Universitas Lampung",
+    "code": "UNILA",
+    "city": "Kota Bandar Lampung",
+    "region": "Lampung"
+  },
+  {
+    "id": "28faf3c4-921b-4f44-bc48-fddbaed953b2",
+    "name": "Universitas Malikussaleh",
+    "code": "UNIMAL",
+    "city": "Kab. Aceh Utara",
+    "region": "Aceh"
+  },
+  {
+    "id": "4be75750-e897-4da0-8a56-b526e304d5f8",
+    "name": "Universitas Maritim Raja Ali Haji",
+    "code": "UMRAH",
+    "city": "Kota Tanjungpinang",
+    "region": "Kepulauan Riau"
+  },
+  {
+    "id": "fbb95d31-d715-45f4-a210-b4c153c1ce71",
+    "name": "Universitas Mataram",
+    "code": "UNRAM",
+    "city": "Kota Mataram",
+    "region": "Nusa Tenggara Barat"
+  },
+  {
+    "id": "fef5a489-4380-49d0-be56-62a39cba4f31",
+    "name": "Universitas Mulawarman",
+    "code": "UNMUL",
+    "city": "Kota Samarinda",
+    "region": "Kalimantan Timur"
+  },
+  {
+    "id": "2f245c12-0734-4433-b93b-60109e006473",
+    "name": "Universitas Negeri Gorontalo",
+    "code": "UNG",
+    "city": "Kota Gorontalo",
+    "region": "Gorontalo"
+  },
+  {
+    "id": "63f1e8bf-fa4c-482b-9d6a-3672e866557f",
+    "name": "Universitas Negeri Jakarta",
+    "code": "UNJ",
+    "city": "Kota Jakarta Timur",
+    "region": "DKI Jakarta"
+  },
+  {
+    "id": "be840a8a-d24d-4a62-81c6-608f829f91bc",
+    "name": "Universitas Negeri Makassar",
+    "code": "UNM",
+    "city": "Kota Makassar",
+    "region": "Sulawesi Selatan"
+  },
+  {
+    "id": "2e1d34cc-a328-402c-b961-35fdadfb031b",
+    "name": "Universitas Negeri Manado",
+    "code": "UNIMA",
+    "city": "Kab. Minahasa",
+    "region": "Sulawesi Utara"
+  },
+  {
+    "id": "832fdd48-5393-40ca-b5b2-1fbc9c51c942",
+    "name": "Universitas Negeri Medan",
+    "code": "UNIMED",
+    "city": "Kab. Deli Serdang",
+    "region": "Sumatera Utara"
+  },
+  {
+    "id": "35eb4371-9bda-4324-a479-50023a845116",
+    "name": "Universitas Negeri Padang",
+    "code": "UNP",
+    "city": "Kota Padang",
+    "region": "Sumatera Barat"
+  },
+  {
+    "id": "b443db68-461d-4d48-912b-dd8f211b2f6d",
+    "name": "Universitas Negeri Semarang",
+    "code": "UNNES",
+    "city": "Kota Semarang",
+    "region": "Jawa Tengah"
+  },
+  {
+    "id": "0fa739e4-1302-4e1a-ba2e-7e6826361fff",
+    "name": "Universitas Negeri Yogyakarta",
+    "code": "UNY",
+    "city": "Kab. Sleman",
+    "region": "D.I. Yogyakarta"
+  },
+  {
+    "id": "9319a77f-b72c-417a-9e90-bc7b4fb2d445",
+    "name": "Universitas Nusa Cendana",
+    "code": "UNDANA",
+    "city": "Kota Kupang",
+    "region": "Nusa Tenggara Timur"
+  },
+  {
+    "id": "3aeafa54-1501-4d64-9e41-e970ecaddcf3",
+    "name": "Universitas Padjajaran",
+    "code": "UNPAD",
+    "city": "Kab. Sumedang",
+    "region": "Jawa Barat"
+  },
+  {
+    "id": "16210267-51cf-4e8f-9890-b5158833cb7c",
+    "name": "Universitas Papua",
+    "code": "UNIPA",
+    "city": "Kab. Manokwari",
+    "region": "Papua Barat"
+  },
+  {
+    "id": "ac9d8aab-afb4-4b6a-aec8-29f9d75dff71",
+    "name": "Universitas Pattimura",
+    "code": "UNPATTI",
+    "city": "Kota Ambon",
+    "region": "Maluku"
+  },
+  {
+    "id": "b3da27eb-322a-4b2a-b2a4-956046d15f1e",
+    "name": "Universitas Pendidikan Ganesha",
+    "code": "UNDIKSHA",
+    "city": "Kab. Buleleng",
+    "region": "Bali"
+  },
+  {
+    "id": "e90395b1-b32c-4237-ac99-9b4d630f323e",
+    "name": "Universitas Pendidikan Indonesia",
+    "code": "UPI",
+    "city": "Kota Bandung",
+    "region": "Jawa Barat"
+  },
+  {
+    "id": "4ed900bb-39d5-4373-98c7-b712af67ecd0",
+    "name": "Universitas Riau",
+    "code": "UNRI",
+    "city": "Kota Pekanbaru",
+    "region": "Riau"
+  },
+  {
+    "id": "51451f59-ad00-43eb-8f7b-78399c50ace5",
+    "name": "Universitas Samudra",
+    "code": "UNSAM",
+    "city": "Kota Langsa",
+    "region": "Aceh"
+  },
+  {
+    "id": "44056e9f-23f8-4a57-9e49-317b3d51d174",
+    "name": "Universitas Sebelas Maret",
+    "code": "UNS",
+    "city": "Kota Surakarta",
+    "region": "Jawa Tengah"
+  },
+  {
+    "id": "2cbd3b8e-8a93-4a9b-9b0e-3e24826d792f",
+    "name": "Universitas Sembilan Belas November Kolaka",
+    "code": "USN",
+    "city": "Kab. Kolaka",
+    "region": "Sulawesi Tenggara"
+  },
+  {
+    "id": "ac9cb427-c810-4e33-bafa-1e84d28b3e2e",
+    "name": "Universitas Singaperbangsa Karawang",
+    "code": "UNSIKA",
+    "city": "Kab. Karawang",
+    "region": "Jawa Barat"
+  },
+  {
+    "id": "cbda905e-ca46-4b50-87b0-b0575db1f2e1",
+    "name": "Universitas Sulawesi Barat",
+    "code": "UNSULBAR",
+    "city": "Kab. Majene",
+    "region": "Sulawesi Barat"
+  },
+  {
+    "id": "9ff84700-edce-4793-b72e-54b3381a8411",
+    "name": "Politeknik Negeri Ketapang",
+    "code": "POLITAP",
+    "city": "Kab. Ketapang",
+    "region": "Kalimantan Barat"
+  },
+  {
+    "id": "faa1674e-5a53-42a3-a792-dfabdadf72cb",
+    "name": "UIN Mataram",
+    "code": "UIN MATARAM",
+    "city": "Kota Mataram",
+    "region": "Nusa Tenggara Barat"
+  },
+  {
+    "id": "4566d376-eb9a-42ed-936a-3848f3415d4e",
+    "name": "UIN Profesor Kiai Haji Saifuddin Zuhri Purwokerto",
+    "code": "UIN SAIZU",
+    "city": "Kab. Banyumas",
+    "region": "Jawa Tengah"
+  },
+  {
+    "id": "a3dfd988-f335-41dd-ac12-8300e3549df6",
+    "name": "UIN Raden Mas Said Surakarta",
+    "code": "UIN RM SAID",
+    "city": "Kab. Sukoharjo",
+    "region": "Jawa Tengah"
+  },
+  {
+    "id": "3d25a8a8-515b-465e-89e7-702f537c9215",
+    "name": "UIN Salatiga",
+    "code": "UIN SALATIGA",
+    "city": "Kota Salatiga",
+    "region": "Jawa Tengah"
+  },
+  {
+    "id": "603a8aeb-ad2a-4fa6-877e-21805a500c92",
+    "name": "UIN Sjech M. Djamil Djambek Bukittinggi",
+    "code": "UIN BUKITTINGGI",
+    "city": "Kab. Agam",
+    "region": "Sumatera Barat"
+  },
+  {
+    "id": "56ec4ac5-1c32-4230-bc1b-652080434ae3",
+    "name": "UIN Sumatera Utara",
+    "code": "UIN SU",
+    "city": "Kab. Deli Serdang",
+    "region": "Sumatera Utara"
+  },
+  {
+    "id": "c5f24e23-f16b-4527-8f1a-46ddc58b573d",
+    "name": "UIN Sunan Gunung Djati",
+    "code": "UIN SGD",
+    "city": "Kota Bandung",
+    "region": "Jawa Barat"
+  },
+  {
+    "id": "21ae9f53-3bb4-45c7-a309-58d943c9221a",
+    "name": "UIN Sunan Kalijaga",
+    "code": "UIN SUKA",
+    "city": "Kab. Sleman",
+    "region": "D.I. Yogyakarta"
+  },
+  {
+    "id": "3e67193b-65aa-4a02-ab35-b1039b2fdadf",
+    "name": "UIN Syekh Ali Hasan Ahmad Addary Padangsidimpuan",
+    "code": "UIN SYAHADA",
+    "city": "Kota Padangsidimpuan",
+    "region": "Sumatera Utara"
+  },
+  {
+    "id": "f406fca1-72a5-487a-bfa1-729fc9e7e769",
+    "name": "Universitas Siliwangi",
+    "code": "UNSIL",
+    "city": "Kota Tasikmalaya",
+    "region": "Jawa Barat"
+  },
+  {
+    "id": "15a3ef2d-9d2b-4f25-a79d-57db10db2bbc",
+    "name": "UIN Raden Fatah",
+    "code": "UIN RF",
+    "city": "Kota Palembang",
+    "region": "Sumatera Selatan"
+  },
+  {
+    "id": "bac69af4-9166-4e70-b2f4-35d8045543a7",
+    "name": "UIN Sultan Maulana Hasanuddin Banten",
+    "code": "UIN SMH",
+    "city": "Kota Serang",
+    "region": "Banten"
+  },
+  {
+    "id": "91eac62d-1944-4395-898c-0ae1c9850f97",
+    "name": "UIN Sultan Syarif Kasim",
+    "code": "UIN SUSKA",
+    "city": "Kota Pekalongan",
+    "region": "Riau"
+  },
+  {
+    "id": "f8943203-c4c1-4484-9036-07e1a84776af",
+    "name": "UIN Walisongo",
+    "code": "UIN WALISONGO",
+    "city": "Kota Semarang",
+    "region": "Jawa Tengah"
+  },
+  {
+    "id": "6c1a6082-4db6-40ea-8b17-3b1bb24780f2",
+    "name": "Institut Teknologi BJ. Habibie",
+    "code": "ITBH",
+    "city": "Kota Parepare",
+    "region": "Sulawesi Selatan"
+  },
+  {
+    "id": "822a4c27-6287-45c2-9e81-79aeaa1da036",
+    "name": "Institut Teknologi Sepuluh Nopember",
+    "code": "ITS",
+    "city": "Kota Surabaya",
+    "region": "Jawa Timur"
+  },
+  {
+    "id": "65192cbd-6972-4ab5-8a62-eae42d683a9c",
+    "name": "Institut Teknologi Sumatera",
+    "code": "ITERA",
+    "city": "Kab. Lampung Selatan",
+    "region": "Lampung"
+  },
+  {
+    "id": "87a69633-cec4-4d67-afd2-3e7ff4d79f2a",
+    "name": "ISBI Aceh",
+    "code": "ISBI ACEH",
+    "city": "Kab. Aceh Besar",
+    "region": "Aceh"
+  },
+  {
+    "id": "28c3854a-ed2f-48a9-bddd-10dfd9627439",
+    "name": "ISBI Bandung",
+    "code": "ISBI BANDUNG",
+    "city": "Kota Bandung",
+    "region": "Jawa Barat"
+  },
+  {
+    "id": "a34352bb-4453-45e1-bbfd-c28c064c4f43",
+    "name": "ISBI Tanah Papua",
+    "code": "ISBI TP",
+    "city": "Kota Jayapura",
+    "region": "Papua"
+  },
+  {
+    "id": "f483f81c-4e46-4d68-8cd2-b12a87ebc71c",
+    "name": "ISI Denpasar",
+    "code": "ISI DENPASAR",
+    "city": "Kota Denpasar",
+    "region": "Bali"
+  },
+  {
+    "id": "f1985b3d-cf56-45e8-b69e-a72c80f6f4a8",
+    "name": "ISI Surakarta",
+    "code": "ISI SURAKARTA",
+    "city": "Kota Surakarta",
+    "region": "Jawa Tengah"
+  },
+  {
+    "id": "ceaf4fbd-76cd-4e40-afa0-293e9b9993e8",
+    "name": "ISI Yogyakarta",
+    "code": "ISI YOGYAKARTA",
+    "city": "Kab. Bantul",
+    "region": "D.I. Yogyakarta"
+  },
+  {
+    "id": "2983e0ec-44af-4311-b677-e3599bfb7211",
+    "name": "Politeknik Elektronika Negeri Surabaya",
+    "code": "PENS",
+    "city": "Kota Surabaya",
+    "region": "Jawa Timur"
+  },
+  {
+    "id": "d78b375d-3c41-4055-8185-07cf448e63a8",
+    "name": "Politeknik Manufaktur Bandung",
+    "code": "POLMAN",
+    "city": "Kota Bandung",
+    "region": "Jawa Barat"
+  },
+  {
+    "id": "5b6c7c21-606f-41d8-83d7-e414ccfddedf",
+    "name": "Politeknik Negeri Ambon",
+    "code": "POLNAM",
+    "city": "Kota Ambon",
+    "region": "Maluku"
+  },
+  {
+    "id": "15667330-3c4f-44f7-abd5-5b1f3437a59f",
+    "name": "Politeknik Negeri Bali",
+    "code": "PNB",
+    "city": "Kab. Badung",
+    "region": "Bali"
+  },
+  {
+    "id": "71db5691-e701-491e-944a-30409dcbd0ed",
+    "name": "Politeknik Negeri Balikpapan",
+    "code": "POLTEKBA",
+    "city": "Kota Balikpapan",
+    "region": "Kalimantan Timur"
+  },
+  {
+    "id": "60552076-6816-4993-8626-9c648906760e",
+    "name": "Politeknik Negeri Bandung",
+    "code": "POLBAN",
+    "city": "Kab. Bandung Barat",
+    "region": "Jawa Barat"
+  },
+  {
+    "id": "8d3c9174-6790-4ac8-a78c-4210477fb3cc",
+    "name": "Politeknik Negeri Banyuwangi",
+    "code": "POLIWANGI",
+    "city": "Kab. Banyuwangi",
+    "region": "Jawa Timur"
+  },
+  {
+    "id": "d5a0aae3-8cd4-4013-a3cf-48fa8239acdb",
+    "name": "Politeknik Negeri Batam",
+    "code": "POLIBATAM",
+    "city": "Kota Batam",
+    "region": "Kepulauan Riau"
+  },
+  {
+    "id": "3bfe56e5-4531-4b8d-b605-f381dac2ec76",
+    "name": "Politeknik Negeri Bengkalis",
+    "code": "POLBENG",
+    "city": "Kab. Bengkalis",
+    "region": "Riau"
+  },
+  {
+    "id": "4487f252-ac27-4de7-8079-0f9aafc4e6fc",
+    "name": "Politeknik Negeri Cilacap",
+    "code": "PNC",
+    "city": "Kab. Cilacap",
+    "region": "Jawa Tengah"
+  },
+  {
+    "id": "b7eed0d1-a7c9-4204-a9e2-f483a7d16bf1",
+    "name": "Politeknik Negeri Fakfak",
+    "code": "POLINEF",
+    "city": "Kab. Fakfak",
+    "region": "Papua Barat"
+  },
+  {
+    "id": "4d31221a-9e62-47fc-ade2-e7b561308a6e",
+    "name": "Politeknik Negeri Jakarta",
+    "code": "PNJ",
+    "city": "Kota Depok",
+    "region": "Jawa Barat"
+  },
+  {
+    "id": "65bd0424-afc2-46e3-a45b-6da0dc7ab372",
+    "name": "Politeknik Negeri Jember",
+    "code": "POLIJE",
+    "city": "Kab. Jember",
+    "region": "Jawa Timur"
+  },
+  {
+    "id": "2d2901da-346e-46b4-ad97-3c3a6891952e",
+    "name": "Politeknik Negeri Kupang",
+    "code": "PNK",
+    "city": "Kota Kupang",
+    "region": "Nusa Tenggara Timur"
+  },
+  {
+    "id": "cb1b16ad-607c-4207-8be6-8d43a56a388e",
+    "name": "Politeknik Negeri Lampung",
+    "code": "POLINELA",
+    "city": "Kota Bandar Lampung",
+    "region": "Lampung"
+  },
+  {
+    "id": "df9ec955-1b80-4ecd-a1a1-e3bec9c0fef0",
+    "name": "Politeknik Negeri Lhokseumawe",
+    "code": "PNL",
+    "city": "Kota Lhokseumawe",
+    "region": "Aceh"
+  },
+  {
+    "id": "d3bf642d-2b82-48ca-bfb4-faacb3da5044",
+    "name": "Politeknik Negeri Madura",
+    "code": "POLTERA",
+    "city": "Kab. Sampang",
+    "region": "Jawa Timur"
+  },
+  {
+    "id": "3557957e-bf27-42aa-8106-a00c07e55467",
+    "name": "Politeknik Negeri Malang",
+    "code": "POLINEMA",
+    "city": "Kota Malang",
+    "region": "Jawa Timur"
+  },
+  {
+    "id": "af180ab8-0068-4063-97bf-9c1fb07470ee",
+    "name": "Politeknik Negeri Manado",
+    "code": "POLIMDO",
+    "city": "Kota Manado",
+    "region": "Sulawesi Utara"
+  },
+  {
+    "id": "39726112-19fb-47ef-a5ea-dff23b063729",
+    "name": "Politeknik Negeri Medan",
+    "code": "POLMED",
+    "city": "Kota Medan",
+    "region": "Sumatera Utara"
+  },
+  {
+    "id": "6ac66cf7-5538-49ae-9324-af16290a2134",
+    "name": "Politeknik Negeri Nunukan",
+    "code": "PNN",
+    "city": "Kab. Nunukan",
+    "region": "Kalimantan Utara"
+  },
+  {
+    "id": "abf42bca-8cf0-4f18-8feb-207f7c547f56",
+    "name": "Politeknik Negeri Nusa Utara",
+    "code": "POLINUSTAR",
+    "city": "Kab. Kep. Sangihe",
+    "region": "Sulawesi Utara"
+  },
+  {
+    "id": "29d985e3-2ec3-46ee-8665-72db0b290fd7",
+    "name": "Politeknik Negeri Padang",
+    "code": "PNP",
+    "city": "Kota Padang",
+    "region": "Sumatera Barat"
+  },
+  {
+    "id": "67978baa-7bfe-4b30-98f8-614851a92679",
+    "name": "Politeknik Negeri Samarinda",
+    "code": "POLNES",
+    "city": "Kota Samarinda",
+    "region": "Kalimantan Timur"
+  },
+  {
+    "id": "71703705-d922-4d47-8a43-2fe75d145ff8",
+    "name": "Politeknik Negeri Sambas",
+    "code": "POLTESA",
+    "city": "Kab. Sambas",
+    "region": "Kalimantan Barat"
+  },
+  {
+    "id": "3354759d-8262-4b09-b3f0-afada7e817c0",
+    "name": "Politeknik Negeri Semarang",
+    "code": "POLINES",
+    "city": "Kota Semarang",
+    "region": "Jawa Tengah"
+  },
+  {
+    "id": "e3ae1fff-bb3b-49b5-a71b-5a01c00522fc",
+    "name": "Politeknik Negeri Sriwijaya",
+    "code": "POLSRI",
+    "city": "Kota Palembang",
+    "region": "Sumatera Selatan"
+  },
+  {
+    "id": "11fbcebd-3ec2-4fb2-ab68-39141a156286",
+    "name": "Politeknik Negeri Tanah Laut",
+    "code": "POLITALA",
+    "city": "Kab. Tanah Laut",
+    "region": "Kalimantan Selatan"
+  },
+  {
+    "id": "c231cf5c-1351-409f-82e7-ab8e9d2b5bf1",
+    "name": "Politeknik Negeri Ujung Pandang",
+    "code": "PNUP",
+    "city": "Kota Makassar",
+    "region": "Sulawesi Selatan"
+  },
+  {
+    "id": "250aadbe-7342-4eaa-9ac5-b3abab0d5790",
+    "name": "Politeknik Perikanan Negeri Tual",
+    "code": "POLIKANT",
+    "city": "Kab. Maluku Tenggara",
+    "region": "Maluku"
+  },
+  {
+    "id": "615fa45e-2155-4f7d-86b3-7ddc17118797",
+    "name": "Politeknik Pertanian Negeri Kupang",
+    "code": "POLITANI KUPANG",
+    "city": "Kota Kupang",
+    "region": "Nusa Tenggara Timur"
+  },
+  {
+    "id": "f1770051-9946-4e8b-a169-7982fc3e9be0",
+    "name": "Politeknik Pertanian Negeri Pangkajene Kepulauan",
+    "code": "POLTANI PANGKEP",
+    "city": "Kab. Pangkajene Kep.",
+    "region": "Sulawesi Selatan"
+  },
+  {
+    "id": "f27e4d45-be75-4040-baf3-f8e3565958b7",
+    "name": "Politeknik Pertanian Negeri Payakumbuh",
+    "code": "PPNP",
+    "city": "Kab. Lima Puluh Kota",
+    "region": "Sumatera Barat"
+  },
+  {
+    "id": "c456c1f9-2057-42e3-a773-1f5009761168",
+    "name": "Politeknik Pertanian Negeri Samarinda",
+    "code": "POLITANI SAMARINDA",
+    "city": "Kota Samarinda",
+    "region": "Kalimantan Timur"
+  },
+  {
+    "id": "c0ab1bd5-dc86-427e-988b-db4f93dcd6da",
+    "name": "UIN Alauddin",
+    "code": "UINAM",
+    "city": "Kab. Gowa",
+    "region": "Sulawesi Selatan"
+  },
+  {
+    "id": "559ea15c-4a3c-4d16-ac1a-9fbf2bca8439",
+    "name": "UIN Ar-Raniry",
+    "code": "UIN AR-RANIRY",
+    "city": "Kota Banda Aceh",
+    "region": "Aceh"
+  },
+  {
+    "id": "20da18bd-bd6c-4dae-a8b6-41a250b90efb",
+    "name": "UIN Datokarama Palu",
+    "code": "UIN DATOKARAMA",
+    "city": "Kota Palu",
+    "region": "Sulawesi Tengah"
+  },
+  {
+    "id": "f9d4b5bf-a115-4644-b14a-dc818bef6ebf",
+    "name": "UIN Jakarta",
+    "code": "UINJKT",
+    "city": "Kota Tangerang Selatan",
+    "region": "Banten"
+  },
+  {
+    "id": "e9e7f670-2908-45db-9329-a085a29fa5be",
+    "name": "UIN Malang",
+    "code": "UINMA",
+    "city": "Kota Malang",
+    "region": "Jawa Timur"
+  },
+  {
+    "id": "08ebcbab-3307-4a61-93b1-9c58222723ea",
+    "name": "Institut Teknologi Bandung",
+    "code": "ITB",
+    "city": "Kota Bandung",
+    "region": "Jawa Barat"
+  },
+  {
+    "id": "1fcf9c57-0d55-4d2a-a175-b3afc85f120b",
+    "name": "UIN K.H. Abdurrahman Wahid Pekalongan",
+    "code": "UIN GUSDUR",
+    "city": "Kota Pekalongan",
+    "region": "Jawa Tengah"
+  },
+  {
+    "id": "669ff1ed-685f-41c9-b8c1-ade4e8849183",
+    "name": "UIN Mahmud Yunus Batusangkar",
+    "code": "UIN MY",
+    "city": "Kab. Tanah Datar",
+    "region": "Sumatera Barat"
+  },
+  {
+    "id": "bbfe43af-b36c-47d8-b0bb-1272a7ce2446",
+    "name": "Universitas Timor",
+    "code": "UNIMOR",
+    "city": "Kab. Timor Tengah Utara",
+    "region": "Nusa Tenggara Timur"
+  },
+  {
+    "id": "83d6f258-6a39-4d2a-bfed-04673a6e1de8",
+    "name": "Universitas Trunojoyo Madura",
+    "code": "UTM",
+    "city": "Kab. Bangkalan",
+    "region": "Jawa Timur"
+  },
+  {
+    "id": "174bae91-8be2-4fd6-b2a1-79e3016b1e6e",
+    "name": "Universitas Udayana",
+    "code": "UNUD",
+    "city": "Kab. Badung",
+    "region": "Bali"
+  },
+  {
+    "id": "9cbc7625-f33e-4f87-9f1b-5cbb5a94c2db",
+    "name": "UPN Veteran Jakarta",
+    "code": "UPNVJ",
+    "city": "Kota Jakarta Selatan",
+    "region": "DKI Jakarta"
+  },
+  {
+    "id": "e2ce767f-61c9-428f-8deb-650a7f480887",
+    "name": "UPN Veteran Jawa Timur",
+    "code": "UPNVJT",
+    "city": "Kota Surabaya",
+    "region": "Jawa Timur"
+  },
+  {
+    "id": "b51661ec-9754-4665-b874-fb6e9bebf037",
+    "name": "UPN Veteran Yogyakarta",
+    "code": "UPNVY",
+    "city": "Kab. Sleman",
+    "region": "D.I. Yogyakarta"
+  },
+  {
+    "id": "db74bfba-b2a9-4a25-879d-6038f33a23f8",
+    "name": "Politeknik Manufaktur Negeri Bangka Belitung",
+    "code": "POLMANBABEL",
+    "city": "Kab. Bangka",
+    "region": "Bangka Belitung"
+  },
+  {
+    "id": "4e54de99-b1ab-44e0-9bf6-b4c19549568c",
+    "name": "Politeknik Negeri Madiun",
+    "code": "PNM",
+    "city": "Kota Madiun",
+    "region": "Jawa Timur"
+  },
+  {
+    "id": "66b26212-b2aa-43ec-9504-1027c57cc27f",
+    "name": "Politeknik Negeri Media Kreatif",
+    "code": "POLIMEDIA",
+    "city": "Kota Jakarta Selatan",
+    "region": "DKI Jakarta"
+  },
+  {
+    "id": "ad2a8c7c-9f1a-4e7b-bf3a-1f36c3f8d9fd",
+    "name": "Politeknik Negeri Pontianak",
+    "code": "POLNEP",
+    "city": "Kota Pontianak",
+    "region": "Kalimantan Barat"
+  },
+  {
+    "id": "e79328e4-9d8c-4e53-a881-84ed7a91d1b3",
+    "name": "Politeknik Negeri Subang",
+    "code": "POLSUB",
+    "city": "Kab. Subang",
+    "region": "Jawa Barat"
+  },
+  {
+    "id": "930d3875-9092-4801-8e8d-3e0c8d0bd9e6",
+    "name": "Politeknik Perkapalan Negeri Surabaya",
+    "code": "PPNS",
+    "city": "Kota Surabaya",
+    "region": "Jawa Timur"
+  },
+  {
+    "id": "df5a85c7-65fb-4152-88a7-71c47a234ecf",
+    "name": "UIN Antasari Banjarmasin",
+    "code": "UIN ANTASARI",
+    "city": "Kota Banjarmasin",
+    "region": "Kalimantan Selatan"
+  },
+  {
+    "id": "a07b9e3a-9c16-4c94-9cca-95dee7e9790e",
+    "name": "Institut Pertanian Bogor",
+    "code": "IPB",
+    "city": "Kab. Bogor",
+    "region": "Jawa Barat"
+  },
+  {
+    "id": "c4fe975d-e026-47cb-8dca-b224680c1d5d",
+    "name": "Institut Teknologi Kalimantan",
+    "code": "ITK",
+    "city": "Kota Balikpapan",
+    "region": "Kalimantan Timur"
+  },
+  {
+    "id": "dad3070f-b436-4dd9-bd12-230e3f638b35",
+    "name": "ISI Padang Panjang",
+    "code": "ISI PP",
+    "city": "Kota Padang Panjang",
+    "region": "Sumatera Barat"
+  },
+  {
+    "id": "1a6c7a87-b1a0-4145-a377-e274b2bbae3e",
+    "name": "Universitas Airlangga",
+    "code": "UNAIR",
+    "city": "Kota Surabaya",
+    "region": "Jawa Timur"
+  },
+  {
+    "id": "4706f1fb-696c-45b3-ad03-7fac35a9cfc6",
+    "name": "Universitas Andalas",
+    "code": "UNAND",
+    "city": "Kota Padang",
+    "region": "Sumatera Barat"
+  },
+  {
+    "id": "72e97d7c-5b37-479c-a668-d5f50541d673",
+    "name": "Universitas Bengkulu",
+    "code": "UNIB",
+    "city": "Kota Bengkulu",
+    "region": "Bengkulu"
+  },
+  {
+    "id": "0b64bdc0-59da-4222-a6cd-bc470661bcba",
+    "name": "Universitas Gadjah Mada",
+    "code": "UGM",
+    "city": "Kab. Sleman",
+    "region": "D.I. Yogyakarta"
+  },
+  {
+    "id": "933ac191-ebf8-409d-a85a-be15a6f281ea",
+    "name": "Universitas Jember",
+    "code": "UNEJ",
+    "city": "Kab. Jember",
+    "region": "Jawa Timur"
+  },
+  {
+    "id": "b5d71883-bb82-4e22-9cca-f009ba857ccd",
+    "name": "Universitas Lambung Mangkurat",
+    "code": "ULM",
+    "city": "Kota Banjarmasin",
+    "region": "Kalimantan Selatan"
+  },
+  {
+    "id": "2b2eed8b-7d8b-49a5-a296-58208f181386",
+    "name": "Universitas Musamus Merauke",
+    "code": "UNMUS",
+    "city": "Kab. Merauke",
+    "region": "Papua Selatan"
+  },
+  {
+    "id": "39e0e1e1-a524-42d3-8483-3e31c10fd1b3",
+    "name": "Universitas Negeri Malang",
+    "code": "UM",
+    "city": "Kota Malang",
+    "region": "Jawa Timur"
+  },
+  {
+    "id": "384db87d-8faf-4d35-a14e-5ac743ecb313",
+    "name": "Universitas Negeri Surabaya",
+    "code": "UNESA",
+    "city": "Kota Surabaya",
+    "region": "Jawa Timur"
+  },
+  {
+    "id": "172aee3a-927f-4438-a787-e82dc9d1cd5d",
+    "name": "Universitas Palangkaraya",
+    "code": "UPR",
+    "city": "Kota Palangka Raya",
+    "region": "Kalimantan Tengah"
+  },
+  {
+    "id": "9e76d481-3afb-4e8b-baf9-b0ec31f181e3",
+    "name": "Universitas Sam Ratulangi",
+    "code": "UNSRAT",
+    "city": "Kota Manado",
+    "region": "Sulawesi Utara"
+  },
+  {
+    "id": "154e3090-0184-4e3c-8cdf-27bc05c136ca",
+    "name": "Universitas Sriwijaya",
+    "code": "UNSRI",
+    "city": "Kab. Ogan Ilir",
+    "region": "Sumatera Selatan"
+  },
+  {
+    "id": "4a8d76b7-f485-4988-b4d5-ede489a5a0af",
+    "name": "Universitas Sultan Ageng Tirtayasa",
+    "code": "UNTIRTA",
+    "city": "Kab. Serang",
+    "region": "Banten"
+  },
+  {
+    "id": "baaefd0e-d04c-4fbb-b399-855bccfc1005",
+    "name": "Universitas Sumatera Utara",
+    "code": "USU",
+    "city": "Kota Medan",
+    "region": "Sumatera Utara"
+  },
+  {
+    "id": "1ace4d5a-f003-4fae-992d-cf8bfde67e94",
+    "name": "Universitas Syiah Kuala",
+    "code": "USK",
+    "city": "Kota Banda Aceh",
+    "region": "Aceh"
+  },
+  {
+    "id": "aa47008e-0763-44b8-80c1-470715294de6",
+    "name": "Universitas Tadulako",
+    "code": "UNTAD",
+    "city": "Kota Palu",
+    "region": "Sulawesi Tengah"
+  },
+  {
+    "id": "9870e4e5-cc02-4101-820d-1281d6827a40",
+    "name": "Universitas Tanjungpura",
+    "code": "UNTAN",
+    "city": "Kota Pontianak",
+    "region": "Kalimantan Barat"
+  },
+  {
+    "id": "4266cf90-36ff-4e17-9096-374d844664e3",
+    "name": "Universitas Teuku Umar",
+    "code": "UTU",
+    "city": "Kab. Aceh Barat",
+    "region": "Aceh"
+  },
+  {
+    "id": "9b33288b-ee43-4c2a-8a3a-af75caf40ed2",
+    "name": "Universitas Tidar",
+    "code": "UNTIDAR",
+    "city": "Kota Magelang",
+    "region": "Jawa Tengah"
+  },
+  {
+    "id": "481a61ab-2107-47e6-ba04-e3b3ad7967df",
+    "name": "Politeknik Maritim Negeri Indonesia",
+    "code": "POLIMARIN",
+    "city": "Kota Semarang",
+    "region": "Jawa Tengah"
+  },
+  {
+    "id": "62c7e43d-0682-4b2a-a7f3-8b256bd594dc",
+    "name": "Politeknik Negeri Banjarmasin",
+    "code": "POLIBAN",
+    "city": "Kota Banjarmasin",
+    "region": "Kalimantan Selatan"
+  },
+  {
+    "id": "1737c2dc-05f5-4368-a47d-659a255e2e63",
+    "name": "Politeknik Negeri Indramayu",
+    "code": "POLINDRA",
+    "city": "Kab. Indramayu",
+    "region": "Jawa Barat"
+  },
+  {
+    "id": "8a8ac5d8-9d8f-43be-9c28-e6403fec90a3",
+    "name": "UIN Raden Intan Lampung",
+    "code": "UIN RIL",
+    "city": "Kota Bandar Lampung",
+    "region": "Lampung"
+  },
+  {
+    "id": "48e3cf52-9f23-4a38-b271-e39cf186a000",
+    "name": "UIN Sultan Thaha Saifuddin Jambi",
+    "code": "UIN STS",
+    "city": "Kab. Muaro Jambi",
+    "region": "Jambi"
+  },
+  {
+    "id": "6daed48a-d452-4083-ae3b-40cd0e4a6834",
+    "name": "UIN Sunan Ampel Surabaya",
+    "code": "UINSA",
+    "city": "Kota Surabaya",
+    "region": "Jawa Timur"
+  }
+]

@@ -69,7 +69,7 @@ test("panel SMA, PT dan detail semester tetap dirender walaupun semua progres ko
 });
 test("permintaan timeline memakai daftar alumni biasa, tanpa menyembunyikan yang belum lengkap", async () => {
  const error=url('export class ApiError extends Error{}');
- const client = await import(url((await compile("../lib/b4-alumni-api.ts")).replace('"./eightracer-api"',JSON.stringify(error)).replace('"./b4-alumni"',JSON.stringify(alumni))));
+ const client = await import(url((await compile("../lib/b4-alumni-api.ts")).replace('"@/lib/b4-fetch"',JSON.stringify(url('export const b4Fetch=(...args)=>fetch(...args);'))).replace('"./eightracer-api"',JSON.stringify(error)).replace('"./b4-alumni"',JSON.stringify(alumni))));
  const old=globalThis.fetch,paths=[];
  globalThis.fetch=async (path)=>{paths.push(path);return new Response("{}",{headers:{"Content-Type":"application/json"}})};
  try {await client.getTimelineAlumniPage("","","","",1);await client.getAlumniTimeline(1);}

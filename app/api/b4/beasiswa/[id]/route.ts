@@ -1,12 +1,12 @@
 import { NextRequest } from "next/server";
-import { AuthError, authResponse, checkMutation, SESSION_COOKIE } from "@/lib/server/backend-auth";
+import { AuthError, authResponse, checkMutation, sessionToken } from "@/lib/server/backend-auth";
 import { backendScholarships, scholarshipFailure, scholarshipInput } from "@/lib/server/backend-scholarships";
 import { parseScholarshipRow } from "@/lib/b4-scholarships";
 
 type Context = { params: Promise<{ id: string }> };
 export async function GET(request: NextRequest, context: Context) {
   try {
-    const token = request.cookies.get(SESSION_COOKIE)?.value;
+    const token = sessionToken(request);
     if (!token) throw new AuthError(401, "Silakan masuk dengan akun sekolah.");
     const { id } = await context.params;
     if (!/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id)) || request.nextUrl.search) throw new AuthError(422, "ID beasiswa tidak valid.");
@@ -23,7 +23,7 @@ export async function GET(request: NextRequest, context: Context) {
 async function mutate(request: NextRequest, context: Context, method: "PUT" | "DELETE") {
   try {
     checkMutation(request);
-    const token = request.cookies.get(SESSION_COOKIE)?.value;
+    const token = sessionToken(request);
     if (!token) throw new AuthError(401, "Silakan masuk dengan akun sekolah.");
     const { id } = await context.params;
     if (!/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id))) throw new AuthError(422, "ID beasiswa tidak valid.");

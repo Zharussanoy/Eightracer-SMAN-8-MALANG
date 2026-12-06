@@ -1,11 +1,11 @@
 import "server-only";
 import { NextRequest } from "next/server";
-import { AuthError, authResponse, clearSession, SESSION_COOKIE } from "./backend-auth";
+import { AuthError, authResponse, clearSession, sessionToken } from "./backend-auth";
 
 export async function alumniBackend(request: NextRequest, path: string, options: { method?: string; body?: BodyInit; raw?: boolean; resource?: "b4/alumni" | "alumni" | "analitik-beasiswa/sekolah" | "jejak-alumni" | "study-tracer" } = {}) {
-  const token = request.cookies.get(SESSION_COOKIE)?.value;
+  const token = sessionToken(request);
   if (!token) throw new AuthError(401, "Silakan masuk untuk mengakses data alumni sekolah.");
-  const configured = process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL;
+  const configured = process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_API_BASE_URL;
   if (!configured) throw new AuthError(503, "Alamat API alumni belum dikonfigurasi.");
   let base: URL;
   try { base = new URL(configured); } catch { throw new AuthError(503, "Alamat API alumni tidak valid."); }

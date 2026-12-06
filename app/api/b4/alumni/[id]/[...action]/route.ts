@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { alumniBackend } from "@/lib/server/alumni-backend";
-import { AuthError, authFailure, authResponse, checkMutation, SESSION_COOKIE } from "@/lib/server/backend-auth";
+import { AuthError, authFailure, authResponse, checkMutation, sessionToken } from "@/lib/server/backend-auth";
 
 type Context = { params: Promise<{ id: string; action: string[] }> };
 const integer = (value: string) => /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value));
@@ -22,7 +22,7 @@ async function bytes(request: NextRequest, limit: number) {
 }
 async function handle(request: NextRequest, context: Context) {
   try {
-    if (!request.cookies.get(SESSION_COOKIE)?.value) throw new AuthError(401, "Silakan masuk.");
+    if (!sessionToken(request)) throw new AuthError(401, "Silakan masuk.");
     const { id, action } = await context.params;
     if (!integer(id) || request.nextUrl.search) throw new AuthError(422, "ID alumni tidak valid.");
     const method = request.method;

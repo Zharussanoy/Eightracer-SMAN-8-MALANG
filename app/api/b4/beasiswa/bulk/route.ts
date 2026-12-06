@@ -1,12 +1,12 @@
 import { NextRequest } from "next/server";
 import { parseScholarshipRow, type ScholarshipRow } from "@/lib/b4-scholarships";
-import { AuthError, authResponse, checkMutation, SESSION_COOKIE } from "@/lib/server/backend-auth";
+import { AuthError, authResponse, checkMutation, sessionToken } from "@/lib/server/backend-auth";
 import { backendScholarships, scholarshipFailure, scholarshipsBulkInput } from "@/lib/server/backend-scholarships";
 
 export async function POST(request: NextRequest) {
   try {
     checkMutation(request);
-    const token = request.cookies.get(SESSION_COOKIE)?.value;
+    const token = sessionToken(request);
     if (!token) throw new AuthError(401, "Silakan masuk dengan akun sekolah.");
     const body = await request.text();
     if (body.length > 400_000) throw new AuthError(413, "Data impor beasiswa terlalu besar.");

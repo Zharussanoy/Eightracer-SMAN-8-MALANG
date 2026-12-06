@@ -8,6 +8,8 @@ interface AdminTabNavProps {
   onTabChange: (tab: AdminTab) => void;
   alumniCount: number;
   role?: AdminRole | B3Role;
+  canViewStrategyTab: boolean;
+  showAnalysisCalculator?: boolean;
 }
 
 export default function AdminTabNav({
@@ -15,9 +17,12 @@ export default function AdminTabNav({
   onTabChange,
   alumniCount,
   role = "admin",
+  canViewStrategyTab,
+  showAnalysisCalculator = false,
 }: AdminTabNavProps) {
   // Tab Formulir Pendataan hanya muncul jika role pengguna adalah Alumni atau Admin
   const canViewFormTab = role === "alumni" || role === "admin";
+  const isCalculatorTabActive = activeTab === "AI Strategi Jurusan";
 
   return (
     <nav className="mb-6 flex items-center gap-6 sm:gap-8 border-b border-slate-200 overflow-x-auto no-scrollbar">
@@ -59,18 +64,20 @@ export default function AdminTabNav({
       </button>
 
       {/* 3. AI Strategi Jurusan */}
-      <button
-        type="button"
-        onClick={() => onTabChange("AI Strategi Jurusan")}
-        className={`shrink-0 flex items-center gap-2 pb-3.5 pt-1 text-xs sm:text-sm font-bold border-b-2 transition-all cursor-pointer ${
-          activeTab === "AI Strategi Jurusan"
-            ? "border-[#5F089E] text-[#5F089E]"
-            : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
-        }`}
-      >
-        <Bot className="w-4 h-4 text-amber-500" />
-        <span>AI Strategi Jurusan</span>
-      </button>
+      {canViewStrategyTab && (
+        <button
+          type="button"
+          onClick={() => onTabChange("AI Strategi Jurusan")}
+          className={`shrink-0 flex items-center gap-2 pb-3.5 pt-1 text-xs sm:text-sm font-bold border-b-2 transition-all cursor-pointer ${
+            isCalculatorTabActive
+              ? "border-[#5F089E] text-[#5F089E]"
+              : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
+          }`}
+        >
+          <Bot className={showAnalysisCalculator && isCalculatorTabActive ? "w-4 h-4" : "w-4 h-4 text-amber-500"} />
+          <span>{showAnalysisCalculator ? "Kalkulator Analisis" : "AI Strategi Jurusan"}</span>
+        </button>
+      )}
 
       {/* 4. Formulir Pendataan - Hanya muncul sesuai role (Alumni & Admin) */}
       {canViewFormTab && (

@@ -9,9 +9,9 @@ const copyModule={exports:{}};
 vm.runInNewContext(ts.transpileModule(fs.readFileSync('lib/b4-recommendation-copy.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{module:copyModule,exports:copyModule.exports});
 function view(){
  const code=ts.transpileModule(fs.readFileSync('components/b4/RecommendationAdminView.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;
- const module={exports:{}};
- vm.runInNewContext(code,{module,exports:module.exports,require:id=>id==='@/lib/b4-recommendation-copy'?copyModule.exports:id==='./RecommendationHighlight'?{__esModule:true,default:()=>null}:id==='./B4Shell'?{__esModule:true,default:({children})=>React.createElement('main',null,children),Avatar:()=>null}:id==='@/lib/display-copy'?{displayTitle:v=>v}:id==='@/lib/b4-recommendations'?{recommendationCriterionLabel:v=>v,recommendationEligibility:()=>''}:require(id)});
- return module.exports.default;
+ const testModule={exports:{}};
+ vm.runInNewContext(code,{module:testModule,exports:testModule.exports,require:id=>id==='@/lib/b4-recommendation-copy'?copyModule.exports:id==='./RecommendationHighlight'?{__esModule:true,default:()=>null}:id==='./B4Shell'?{__esModule:true,default:({children})=>React.createElement('main',null,children),Avatar:()=>null}:id==='@/lib/display-copy'?{displayTitle:v=>v}:id==='@/lib/b4-recommendations'?{recommendationCriterionLabel:v=>v,recommendationEligibility:()=>''}:require(id)});
+ return testModule.exports.default;
 }
 const base={filters:{query:'',classroom:'',cohort:''},page:{data:[],filters:{classrooms:[],cohorts:[]}},loading:false,candidates:[],draft:null,targetLevel:'SMA',busy:false,canGenerate:false,message:''};
 test('admin initially asks for student selection and does not show a placeholder profile',()=>{

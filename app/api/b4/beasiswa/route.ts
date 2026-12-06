@@ -1,11 +1,11 @@
 import { NextRequest } from "next/server";
 import { parseScholarshipPage, parseScholarshipRow } from "@/lib/b4-scholarships";
-import { AuthError, authResponse, checkMutation, SESSION_COOKIE } from "@/lib/server/backend-auth";
+import { AuthError, authResponse, checkMutation, sessionToken } from "@/lib/server/backend-auth";
 import { backendScholarships, scholarshipFailure, scholarshipInput } from "@/lib/server/backend-scholarships";
 
 // Tujuan backend tetap; tidak menerima URL bebas dari browser.
 export async function GET(request: NextRequest) {
-  const token = request.cookies.get(SESSION_COOKIE)?.value;
+  const token = sessionToken(request);
   if (!token) return authResponse({ message: "Silakan masuk dengan akun sekolah." }, 401);
   try {
     const query = request.nextUrl.searchParams;
@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     checkMutation(request);
-    const token = request.cookies.get(SESSION_COOKIE)?.value;
+    const token = sessionToken(request);
     if (!token) throw new AuthError(401, "Silakan masuk dengan akun sekolah.");
     const body = await request.text();
     if (body.length > 100_000) throw new AuthError(413, "Data beasiswa terlalu besar.");

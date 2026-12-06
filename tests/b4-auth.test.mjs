@@ -55,14 +55,18 @@ let backendRequests = 0, lastLogin, lastCatalog;
 const sessions = new Map();
 let counter = 0;
 
-async function listen(server) {
-  server.listen(0, "127.0.0.1");
+async function listen(server, port = 0) {
+  server.listen(port, "127.0.0.1");
   await once(server, "listening");
   return server.address().port;
 }
 
 before(async () => {
   backend = createServer(async (req, res) => {
+    res.setHeader("Access-Control-Allow-Origin", req.headers.origin || "*");
+    res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    if (req.method === "OPTIONS") { res.writeHead(204); res.end(); return; }
     if (req.url === "/__test/finish" && req.method === "POST") {
       res.end("Pemeriksaan browser selesai.");
       releaseBrowser();
@@ -80,7 +84,7 @@ before(async () => {
       let raw = "";
       for await (const chunk of req) raw += chunk;
       lastLogin = JSON.parse(raw);
-      const name = lastLogin.email?.split("@")[0] ?? "siswa";
+      const name = (lastLogin.username ?? lastLogin.email)?.split("@")[0] ?? "siswa";
       if (lastLogin.password === "salah") return send(401, { message: "Akun atau kata sandi tidak cocok." });
       if (name === "rate-limit") return send(429, { message: "Tunggu sebelum mencoba lagi." });
       if (name === "unavailable") return send(503, { message: "Detail internal tidak boleh diteruskan." });
@@ -107,6 +111,27 @@ before(async () => {
       sessions.delete(token);
       return send(200, { message: "Logout berhasil." });
     }
+    if (req.url.startsWith("/api/b4/alumni")) {
+      if (session.user.role !== "administrator" && !session.user.school_staff) return send(403, {message:"Forbidden"});
+      return send(200, {data:[{id:31,siswa_id:8,nama_lengkap:"Alumni Sintetis",tahun_lulus:2025,perguruan_tinggi:{id:2,nama_pt:"Kampus Sintetis",jenis_pt:"Negeri"},program_studi:"Fisika",jalur_masuk:"SNBT",status_penerimaan:"diterima",status_terakhir:"aktif"}],current_page:1,last_page:1,per_page:8,total:1,filters:{universities:[],study_programs:[],admission_paths:[]}});
+    }
+    if (req.url.startsWith("/api/jejak-alumni")) {
+      if (session.user.role !== "siswa") return send(403,{message:"Forbidden"});
+      return send(200,{data:[],current_page:1,last_page:1,per_page:20,total:0});
+    }
+    if (req.url.startsWith("/api/beasiswa-siswa")) {
+      if (session.user.role !== "siswa") return send(403,{message:"Forbidden"});
+      return send(200,{data:[],current_page:1,last_page:1,per_page:20,total:0});
+    }
+    if (req.url.startsWith("/api/rekomendasi-program")) {
+      if (session.user.role !== "administrator" && !session.user.school_staff) return send(403,{message:"Forbidden"});
+      return send(200,{data:[],current_page:1,last_page:1,total:0});
+    }
+    if (req.url.startsWith("/api/analitik-beasiswa/sekolah")) {
+      if (session.user.role !== "administrator" && !session.user.school_staff) return send(403,{message:"Forbidden"});
+      const stats={known:0,unknown:1,minimum:null,maximum:null,mean:null};
+      return send(200,{data:{as_of:"2026-12-06T00:00:00+07:00",summary:{alumni:1,all_aid:0,kip:0},scholarships:[],kip_by_cohort:[],financial:{measured_alumni:0,ukt:stats,ipk:stats,ranges:[],ipk_trend:[]},periods:[],notes:["Layanan tiruan pengujian; bukan data sekolah."],filters:{scholarships:[]}}});
+    }
     if (req.url === "/api/beasiswa" || req.url.startsWith("/api/beasiswa?")) {
       assert.equal(req.method, "GET");
       if (!session.user.email_verified || !(session.user.role === "administrator" || session.user.school_staff)) return send(403, { message: "Tidak diizinkan." });
@@ -125,7 +150,7 @@ before(async () => {
     }
     send(404, { message: "Tidak ditemukan." });
   });
-  const backendPort = await listen(backend);
+  const backendPort = await listen(backend, Number(process.env.B4_TEST_BACKEND_PORT ?? 0));
   fixtureUrl = `http://127.0.0.1:${backendPort}`;
   const reservation = createServer();
   const port = await listen(reservation);
@@ -306,4 +331,26 @@ test("logout saat BE gagal tetap menutup cookie lokal dan melaporkan kegagalan p
   assert.equal(logout.status, 503);
   assert.equal((await logout.json()).local_session_cleared, true);
   assert.ok(/Max-Age=0/i.test(logout.headers.get("set-cookie")));
+});
+
+test("shared main token opens B4 without a cookie and overrides a previous student session", async () => {
+  const admin = await login();
+  const student = await login("siswa");
+  const token = [...sessions].find(([,entry]) => entry.user.id === admin.payload.user.id)[0];
+  const response = await fetch(`${origin}/api/b4/alumni`,{headers:{Authorization:`Bearer ${token}`,Cookie:student.pair}});
+  assert.equal(response.status,200);
+  assert.equal((await response.json()).data[0].name,"Alumni Sintetis");
+  assert.match(response.headers.get("vary"),/Authorization/);
+  const malformed = await fetch(`${origin}/api/b4/alumni`,{headers:{Authorization:"Basic invalid",Cookie:admin.pair}});
+  assert.equal(malformed.status,401);
+});
+
+test("clearing legacy B4 cookie does not revoke the shared token or contact BE", async () => {
+  const beforeRequests = backendRequests;
+  const result = await fetch(`${baseUrl}/session`,{method:"DELETE",headers:{Origin:origin,"Content-Type":"application/json",Cookie:"eightracer_session=obsolete"}});
+  assert.equal(result.status,200);
+  assert.match(result.headers.get("set-cookie"),/Max-Age=0/);
+  assert.equal(backendRequests,beforeRequests);
+  const foreign = await fetch(`${baseUrl}/session`,{method:"DELETE",headers:{Origin:"https://outside.invalid","Content-Type":"application/json"}});
+  assert.equal(foreign.status,403);
 });

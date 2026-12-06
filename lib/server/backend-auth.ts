@@ -10,9 +10,19 @@ export class AuthError extends Error {
   }
 }
 
+/** An explicit shared-login token always takes precedence over a legacy B4 cookie. */
+export function sessionToken(request: NextRequest): string | undefined {
+  const header = request.headers.get("authorization");
+  if (header !== null) {
+    const match = /^Bearer ([^\s,]{1,8192})$/i.exec(header);
+    return match?.[1];
+  }
+  return request.cookies.get(SESSION_COOKIE)?.value;
+}
+
 export function authResponse(data: unknown, status = 200) {
   return NextResponse.json(data, {
-    status, headers: { "Cache-Control": "no-store, private", Pragma: "no-cache", Vary: "Cookie" },
+    status, headers: { "Cache-Control": "no-store, private", Pragma: "no-cache", Vary: "Cookie, Authorization" },
   });
 }
 
@@ -44,19 +54,27 @@ export function checkMutation(request: NextRequest) {
 }
 
 export function userFromBackend(payload: unknown): ApiUser {
-  if (!isApiUser(payload)) throw new AuthError(502, "Informasi akun belum dapat dimuat. Silakan coba lagi.");
+  const outer = payload && typeof payload === "object" ? payload as Record<string, unknown> : {};
+  const row = outer.user && typeof outer.user === "object" ? outer.user as Record<string, unknown> : outer;
+  const profile = row.profil && typeof row.profil === "object" ? row.profil as Record<string, unknown> : {};
+  const user = { ...row, full_name: row.full_name ?? row.nama_lengkap,
+    email: row.email ?? profile.email ?? null,
+    // Absence of a grant is not proof of permission or verification.
+    email_verified: row.email_verified ?? false,
+  };
+  if (!isApiUser(user)) throw new AuthError(502, "Informasi akun belum dapat dimuat. Silakan coba lagi.");
   // Hanya proyeksi akun yang diperlukan UI; jangan teruskan token atau data tambahan.
   return {
-    id: payload.id, full_name: payload.full_name, email: payload.email,
-    role: payload.role, email_verified: payload.email_verified,
-    school_staff: payload.school_staff, school_role: payload.school_role,
-    account_active: payload.account_active, school_provisioned: payload.school_provisioned,
-    password_change_recommended: payload.password_change_recommended,
+    id: user.id, full_name: user.full_name, email: user.email,
+    role: user.role, email_verified: user.email_verified,
+    school_staff: user.school_staff, school_role: user.school_role,
+    account_active: user.account_active, school_provisioned: user.school_provisioned,
+    password_change_recommended: user.password_change_recommended,
   };
 }
 
 export async function backendAuth(path: "/login" | "/me" | "/logout", options: { body?: unknown; token?: string } = {}) {
-  const configured = process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL;
+  const configured = process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_API_BASE_URL;
   if (!configured) throw new AuthError(503, "Layanan belum tersedia. Silakan coba beberapa saat lagi.");
   let base: URL;
   try { base = new URL(configured); } catch { throw new AuthError(503, "Layanan belum tersedia. Silakan coba beberapa saat lagi."); }

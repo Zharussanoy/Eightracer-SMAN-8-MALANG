@@ -1,9 +1,9 @@
 import { NextRequest } from "next/server";
 import { parseSchoolScholarshipPage, parseSchoolScholarshipSummary, schoolSourceKinds } from "@/lib/b4-school-scholarships";
-import { AuthError, authFailure, authResponse, clearSession, SESSION_COOKIE } from "@/lib/server/backend-auth";
+import { AuthError, authFailure, authResponse, clearSession, sessionToken } from "@/lib/server/backend-auth";
 
 export async function GET(request: NextRequest) {
-  const token = request.cookies.get(SESSION_COOKIE)?.value;
+  const token = sessionToken(request);
   if (!token) return authResponse({ message: "Silakan masuk dengan akun sekolah." }, 401);
   try {
     const query = request.nextUrl.searchParams;
@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
       || (query.has("page") && (!/^[1-9]\d*$/.test(query.get("page")!) || !Number.isSafeInteger(Number(query.get("page")))))) {
       throw new AuthError(422, "Pencarian atau filter data sekolah tidak valid.");
     }
-    const configured = process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL;
+    const configured = process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_API_BASE_URL;
     if (!configured) throw new AuthError(503, "Data sekolah belum dapat dihubungi.");
     let base: URL;
     try { base = new URL(configured); } catch { throw new AuthError(503, "Alamat layanan sekolah tidak valid."); }

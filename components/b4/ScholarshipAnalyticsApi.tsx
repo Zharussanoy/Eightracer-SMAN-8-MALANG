@@ -1,5 +1,7 @@
 "use client";
 
+import { b4Fetch } from "@/lib/b4-fetch";
+
 import { Suspense, useEffect, useRef, useState } from "react";
 import { BookOpen, Landmark, ChevronDown } from "lucide-react";
 import { usePathname, useSearchParams, useRouter } from "next/navigation";
@@ -85,7 +87,7 @@ function AnalyticsView({view}:{view:"analytics"|"summary"}){
     if (pdfLock.current || invalidYear) return;
     pdfLock.current = true; setPdfBusy(true); setPdfError("");
     try {
-      const response = await fetch(`/api/b4/reports/alumni-pdf?${search}`, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/pdf, application/json" }, signal: AbortSignal.timeout(60_000) });
+      const response = await b4Fetch(`/api/b4/reports/alumni-pdf?${search}`, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/pdf, application/json" }, signal: AbortSignal.timeout(60_000) });
       if (!response.ok) {
         const payload = await response.json().catch(() => null);
         if (response.status === 401) { void refreshSession(); router.replace("/login"); }
@@ -104,7 +106,7 @@ function AnalyticsView({view}:{view:"analytics"|"summary"}){
     const abort = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const response = await fetch(`/api/b4/analytics?${search}`, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" }, signal: abort.signal });
+        const response = await b4Fetch(`/api/b4/analytics?${search}`, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" }, signal: abort.signal });
         const payload = await response.json();
         if (abort.signal.aborted) return;
         if (response.status === 401) { void refreshSession(); router.replace("/login"); }

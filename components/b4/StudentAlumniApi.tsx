@@ -1,5 +1,7 @@
 "use client";
 
+import { b4Fetch } from "@/lib/b4-fetch";
+
 import { scholarshipEvidenceLabel, kipEvidenceLabel, kipStatusLabel } from "@/lib/b4-scholarship-evidence";
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
@@ -31,7 +33,7 @@ function useAlumni<T>(path: string) {
       if (running || disposed) return;
       running = true;
       try {
-        const response = await fetch(path, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" }, signal: AbortSignal.timeout(20_000) });
+        const response = await b4Fetch(path, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" }, signal: AbortSignal.timeout(20_000) });
         const payload = await response.json();
         if (disposed) return;
         if (!response.ok) {

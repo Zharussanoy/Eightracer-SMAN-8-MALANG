@@ -1,16 +1,16 @@
 import "server-only";
 import { NextRequest } from "next/server";
-import { AuthError, backendAuth, SESSION_COOKIE } from "./backend-auth";
+import { AuthError, backendAuth, sessionToken } from "./backend-auth";
 import { parseChatAnswer, type ScholarshipChatInput } from "@/lib/b4-chat";
 
 export async function studentChat(request: NextRequest, input: ScholarshipChatInput) {
-  const token = request.cookies.get(SESSION_COOKIE)?.value;
+  const token = sessionToken(request);
   if (!token) throw new AuthError(401, "Masuk dengan akun siswa untuk bertanya.");
   const account = await backendAuth("/me", { token }) as Record<string, unknown>;
   const user = (account.user ?? account.data ?? account) as Record<string, unknown>;
   if (user.role !== "siswa") throw new AuthError(403, "Chat ini hanya tersedia untuk akun siswa.");
   let base: URL;
-  try { base = new URL(process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL || ""); } catch { throw new AuthError(503, "Alamat layanan chat belum dikonfigurasi."); }
+  try { base = new URL(process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_API_BASE_URL || ""); } catch { throw new AuthError(503, "Alamat layanan chat belum dikonfigurasi."); }
   if (!["http:", "https:"].includes(base.protocol) || base.username || base.password || base.search || base.hash) throw new AuthError(503, "Alamat layanan chat belum valid.");
   let response: Response;
   try {

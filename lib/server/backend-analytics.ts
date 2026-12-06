@@ -1,12 +1,12 @@
 import "server-only";
 import { NextRequest } from "next/server";
-import { AuthError, authResponse, clearSession, SESSION_COOKIE } from "./backend-auth";
+import { AuthError, authResponse, clearSession, sessionToken } from "./backend-auth";
 
 export async function readBackendAnalytics(request: NextRequest, path: "/analitik-beasiswa" | "/dashboard/ukt-ipk" | "/analitik-beasiswa/sekolah", query = new URLSearchParams()) {
-  const token = request.cookies.get(SESSION_COOKIE)?.value;
+  const token = sessionToken(request);
   if (!token) throw new AuthError(401, "Silakan masuk dengan akun sekolah.");
   let base: URL;
-  try { base = new URL(process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL || ""); }
+  try { base = new URL(process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_API_BASE_URL || ""); }
   catch { throw new AuthError(503, "Alamat BE belum dikonfigurasi."); }
   if (!["http:", "https:"].includes(base.protocol) || base.username || base.password || base.search || base.hash) throw new AuthError(503, "Alamat BE tidak valid.");
   let response: Response;

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import * as XLSX from 'xlsx';
-function compile(file, deps = {}) { const module = { exports: {} }; vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL(file, import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, { module, exports: module.exports, require: id => deps[id], URL, Date }); return module.exports; }
+function compile(file, deps = {}) { const testModule= { exports: {} }; vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL(file, import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, { module:testModule, exports: testModule.exports, require: id => deps[id], URL, Date }); return testModule.exports; }
 const csv = compile('../lib/b4-catalog-csv.ts'), excel = compile('../lib/b4-catalog-excel.ts', { './b4-catalog-csv': csv });
 const program = { 'Nama Beasiswa': 'Program Sekolah', Jenjang: 'SMA', Durasi: '', 'Satuan Durasi': '', 'Periode Pendaftaran': '' };
 const criterion = { 'Nama Beasiswa': 'Program Sekolah', Jenjang: 'SMA', 'Nama Syarat': 'Rapor minimum', 'Jenis Kriteria': 'Rata-rata Rapor', Operator: '>=', 'Nilai Syarat': '85', Bobot: '' };

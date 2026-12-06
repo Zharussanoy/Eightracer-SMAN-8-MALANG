@@ -1,3 +1,5 @@
+
+import { b4Fetch } from "@/lib/b4-fetch";
 import type { AnalyticsData, AnalyticStats } from "./b4-analytics";
 type Row = Record<string, unknown>;
 function row(value: unknown): Row {
@@ -59,7 +61,7 @@ export function schoolScholarshipOptions(payload: unknown): { id: string; name: 
   });
 }
 export async function getSchoolScholarships(options: { search: string; signal?: AbortSignal }) {
-  const response = await fetch("/api/b4/analytics/options?" + new URLSearchParams({ search: options.search }), {
+  const response = await b4Fetch("/api/b4/analytics/options?" + new URLSearchParams({ search: options.search }), {
     credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" }, signal: options.signal,
   });
   if (!response.ok) throw new Error("Pilihan beasiswa belum dapat dimuat.");

@@ -1,8 +1,8 @@
 import { NextRequest } from "next/server";
-import { AuthError, authFailure, authResponse, backendAuth, clearSession, SESSION_COOKIE, userFromBackend } from "@/lib/server/backend-auth";
+import { AuthError, authFailure, authResponse, backendAuth, clearSession, sessionToken, userFromBackend } from "@/lib/server/backend-auth";
 
 export async function GET(request: NextRequest) {
-  const token = request.cookies.get(SESSION_COOKIE)?.value;
+  const token = sessionToken(request);
   if (!token) return authResponse({ message: "Silakan masuk dengan akun sekolah." }, 401);
   try {
     const user = userFromBackend(await backendAuth("/me", { token }));

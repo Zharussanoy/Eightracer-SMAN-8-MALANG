@@ -1,5 +1,7 @@
 "use client";
 
+import { b4Fetch } from "@/lib/b4-fetch";
+
 import { displayTitle } from "@/lib/display-copy";
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
@@ -23,7 +25,7 @@ function useAlumniRead<T>(path: string | null) {
     let disposed = false;
     const timer = setTimeout(async () => {
       try {
-        const response = await fetch(path, { credentials: "same-origin", headers: { Accept: "application/json" }, cache: "no-store" });
+        const response = await b4Fetch(path, { credentials: "same-origin", headers: { Accept: "application/json" }, cache: "no-store" });
         const payload = await response.json();
         if (disposed) return;
         if (response.status === 401) { void refreshSession(); router.replace("/login"); }

@@ -11,6 +11,7 @@ const dataUrl = (code) => "data:text/javascript;base64," + Buffer.from(code).toS
 const errorModule = dataUrl('export class ApiError extends Error { constructor(status, message, errors = {}) { super(message); this.name = "ApiError"; this.status = status; this.errors = errors; } }');
 const catalogModule = dataUrl(await compile("../lib/b4-scholarships.ts"));
 const api = await import(dataUrl((await compile("../lib/b4-scholarship-api.ts"))
+  .replace('"@/lib/b4-fetch"', JSON.stringify(dataUrl('export const b4Fetch=(...args)=>fetch(...args);')))
   .replace('"./eightracer-api"', JSON.stringify(errorModule))
   .replace('"./b4-scholarships"', JSON.stringify(catalogModule))));
 

@@ -6,7 +6,7 @@ const CATALOG_FIELD = "(?:nama_beasiswa|jenjang|durasi|satuan_durasi|periode_app
 const CATALOG_ERROR_FIELD = new RegExp(`^(?:${CATALOG_FIELD}|rows(?:\\.\\d+)?(?:\\.${CATALOG_FIELD})?)$`);
 
 export async function backendScholarships(path: string, token: string, method = "GET", body?: unknown) {
-  const configured = process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL;
+  const configured = process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_API_BASE_URL;
   let base: URL;
   try { base = new URL(configured ?? ""); } catch { throw new AuthError(503, "Layanan katalog belum tersedia. Silakan coba beberapa saat lagi."); }
   if (!["http:", "https:"].includes(base.protocol) || base.username || base.password || base.search || base.hash) throw new AuthError(503, "Layanan katalog belum tersedia. Silakan coba beberapa saat lagi.");

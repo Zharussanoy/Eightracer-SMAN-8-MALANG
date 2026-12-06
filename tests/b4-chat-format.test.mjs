@@ -5,9 +5,9 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url),React=require('react'),{renderToStaticMarkup}=require('react-dom/server');
-const module={exports:{}};
-vm.runInNewContext(ts.transpileModule(fs.readFileSync('components/b4/ChatMessageText.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText,{module,exports:module.exports,require});
-const render=text=>renderToStaticMarkup(React.createElement(module.exports.default,{text}));
+const testModule={exports:{}};
+vm.runInNewContext(ts.transpileModule(fs.readFileSync('components/b4/ChatMessageText.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText,{module:testModule,exports:testModule.exports,require});
+const render=text=>renderToStaticMarkup(React.createElement(testModule.exports.default,{text}));
 test('chat shows bold section labels and real bullet lists, including Unicode emoji',()=>{
  const html=render('Yuk! 🎓\n\n**Persyaratan:**\n- Rapor\n- Identitas\n\n**Persiapan:**\n1. Cek jadwal');
  assert.match(html,/<strong>Persyaratan:<\/strong>/);assert.match(html,/<ul><li>Rapor<\/li><li>Identitas<\/li><\/ul>/);

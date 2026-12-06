@@ -4,9 +4,9 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 const source=fs.readFileSync(new URL('../lib/display-copy.ts',import.meta.url),'utf8');
-const module={exports:{}};
-vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{module,exports:module.exports});
-const {displayTitle}=module.exports;
+const testModule={exports:{}};
+vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{module:testModule,exports:testModule.exports});
+const {displayTitle}=testModule.exports;
 test('school identities display consistently without changing source filter values',()=>{
  const raw={name:'PANJI SAUMA A.',campus:'UNIVERSITAS NEGERI MALANG',program:'S1 PSIKOLOGI',award:'PRESTASI BASKET'};
  assert.equal(displayTitle(raw.name),'Panji Sauma A.');

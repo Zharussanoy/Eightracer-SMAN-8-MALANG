@@ -8,6 +8,7 @@ async function load(path) {
   const dependency = ts.transpileModule(await readFile(new URL("../lib/b4-scholarship-evidence.ts",import.meta.url),"utf8"),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
   code=code.replace('"./b4-scholarship-evidence"',JSON.stringify("data:text/javascript;base64,"+Buffer.from(dependency).toString("base64")));
  }
+ code=code.replace('"@/lib/b4-fetch"',JSON.stringify("data:text/javascript;base64,"+Buffer.from("export const b4Fetch=(...args)=>fetch(...args);").toString("base64")));
  return import("data:text/javascript;base64,"+Buffer.from(code).toString("base64"));
 }
 const catalog=await load("lib/b4-scholarships.ts");
