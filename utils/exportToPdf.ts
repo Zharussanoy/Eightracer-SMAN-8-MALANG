@@ -1,6 +1,7 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { AlumniItem } from "@/components/admin/direktori-alumni/types";
+import { alumniCertificateLabel, alumniKipkLabel } from "@/lib/alumni";
 
 export const JALUR_FULL_NAME_MAP: Record<string, string> = {
   SNBP: "SELEKSI NASIONAL BERDASARKAN PRESTASI (SNBP)",
@@ -245,20 +246,12 @@ export async function exportToPDF(
   }
 
   const mainTableRows = filteredData.map((item, index) => {
-    const kls =
-      item.kelas ||
-      (item.angkatan ? item.angkatan.replace("Alumni ", "") : "XII MIPA 1");
-    const nilaiSeleksi = item.skorUtbk ?? item.nilai ?? "-"; const kipk = item.isKipk ? "Ya" : "Tidak";
-    const pil = item.pilihanKe
-      ? item.pilihanKe.replace(/\D/g, "") || item.pilihanKe
-      : "1";
-    const pdss =
-      item.statusPdss ||
-      (item.statusPenerimaan?.includes("Lolos") ? "Eligible" : "Tidak");
-    const sertif =
-      item.sertifikat && item.sertifikat.length > 0
-        ? `${item.sertifikat.length} Berkas`
-        : "0";
+    const kls = item.kelas || "-";
+    const nilaiSeleksi = item.nilai ?? "-";
+    const kipk = alumniKipkLabel(item.isKipk);
+    const pil = item.pilihanKe || "-";
+    const pdss = item.statusPdss || "-";
+    const sertif = alumniCertificateLabel(item);
 
     return [
       index + 1,

@@ -42,15 +42,17 @@ export interface AlumniItem {
   statusPenerimaan: string;
   jenjang: string;
   nilai: number | null;
+  nilaiRapor?: number | null;
   skorUtbk?: number | null;
   sertifikat: string[]; // SERTIF
+  hasSnbpCertificate?: boolean;
   jalurLainnya?: string;
   lembagaPenyalur?: string;
   pelamarKipk?: "YA" | "TIDAK" | "";
   beasiswa?: string;
   beasiswaLainnya?: string;
   pekerjaan?: string;
-  isKipk: boolean; // KIPK (true = KIP-K / Ya, false = Reguler / Tidak)
+  isKipk: boolean | null; // Status pelamar KIP-K dalam direktori
 }
 
 export interface CertificateItem {

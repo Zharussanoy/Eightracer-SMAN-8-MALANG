@@ -20,12 +20,26 @@ import {
 } from "@/components/admin/direktori-alumni/types";
 import { INITIAL_ALUMNI } from "@/components/admin/direktori-alumni/mockData";
 import { apiFetch } from "@/lib/api";
-import { ApiAlumni, mapApiAlumniToItem } from "@/lib/alumni";
+import { mapApiAlumniToItem, type ApiAlumniPage } from "@/lib/alumni";
 import { FormDataPendataan } from "@/types/user";
 import { mapPendataanToItem, normalizePendataan, pendataanStorageKey, upsertPendataan, validatePendataan } from "@/lib/pendataan";
 import { useUser } from "@/context/UserContext";
 import { peranOperator } from "@/components/admin/kalkulator-analisis/calculator";
 import { bisaBukaKalkulatorSiswa } from "@/components/admin/kalkulator-analisis/student-model";
+
+async function fetchDirectory(signal: AbortSignal): Promise<AlumniItem[]> {
+  const loadPage = (page: number) =>
+    apiFetch<ApiAlumniPage>(`/alumni?per_page=250&page=${page}`, { signal });
+  const firstPage = await loadPage(1);
+  const rows = [...firstPage.data];
+
+  for (let page = 2; page <= firstPage.meta.last_page; page++) {
+    const result = await loadPage(page);
+    rows.push(...result.data);
+  }
+
+  return [...new Map(rows.map((row) => [row.id, mapApiAlumniToItem(row)])).values()];
+}
 
 // B3 records remain local until a backend write contract is available.
 function withSavedPendataan(items: AlumniItem[], userId: string): AlumniItem[] {
@@ -73,31 +87,31 @@ function AlumniPageContent() {
     : requestedTab;
   const [alumniList, setAlumniList] = useState<AlumniItem[]>([]);
   const [isLoadingAlumni, setIsLoadingAlumni] = useState(true);
+  const [alumniLoadError, setAlumniLoadError] = useState(false);
+  const [alumniRefresh, setAlumniRefresh] = useState(0);
 
   useEffect(() => {
-    if (!process.env.NEXT_PUBLIC_API_URL) {
-      const timer = setTimeout(() => {
-        setAlumniList(withSavedPendataan(INITIAL_ALUMNI, currentUser.id));
-        setIsLoadingAlumni(false);
-      }, 0);
-      return () => clearTimeout(timer);
-    }
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setIsLoadingAlumni(true);
+      setAlumniLoadError(false);
+      try {
+        const items = process.env.NEXT_PUBLIC_API_URL
+          ? await fetchDirectory(controller.signal)
+          : INITIAL_ALUMNI;
+        if (!controller.signal.aborted) setAlumniList(withSavedPendataan(items, currentUser.id));
+      } catch {
+        if (!controller.signal.aborted) setAlumniLoadError(true);
+      } finally {
+        if (!controller.signal.aborted) setIsLoadingAlumni(false);
+      }
+    }, 0);
 
-    let cancelled = false;
-    apiFetch<{ data: ApiAlumni[] }>("/alumni?per_page=250")
-      .then((res) => {
-        if (!cancelled) setAlumniList(withSavedPendataan(res.data.map(mapApiAlumniToItem), currentUser.id));
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        console.warn("Gagal fetch alumni dari API, menggunakan mock data:", err);
-        setAlumniList(withSavedPendataan(INITIAL_ALUMNI, currentUser.id));
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoadingAlumni(false);
-      });
-    return () => { cancelled = true; };
-  }, [currentUser.id]);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [currentUser.id, alumniRefresh]);
   const [selectedIds, setSelectedIds] = useState<string[]>(["alm-1", "alm-2"]);
 
   // Modal State
@@ -193,15 +207,7 @@ function AlumniPageContent() {
     }
     setShowFormModal(false);
   };
-  const handleImportComplete = () => {
-    apiFetch<{ data: ApiAlumni[] }>("/alumni?per_page=250")
-      .then((res) => {
-        setAlumniList(withSavedPendataan(res.data.map(mapApiAlumniToItem), currentUser.id));
-      })
-      .catch((err) => {
-        console.error("Gagal refresh alumni:", err);
-      });
-  };
+  const refreshAlumni = () => setAlumniRefresh((previous) => previous + 1);
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col font-sans text-slate-800">
@@ -233,6 +239,9 @@ function AlumniPageContent() {
           <AdminAlumniTable
             role={currentRole}
             alumniList={alumniList}
+            isLoading={isLoadingAlumni}
+            hasLoadError={alumniLoadError}
+            onRetry={refreshAlumni}
             selectedIds={selectedIds}
             onToggleSelect={handleToggleSelect}
             onSelectAll={handleSelectAll}
@@ -273,7 +282,7 @@ function AlumniPageContent() {
       <CsvImportModal
         isOpen={showImportModal}
         onClose={() => setShowImportModal(false)}
-        onImportComplete={handleImportComplete}
+        onImportComplete={refreshAlumni}
       />
 
     </div>

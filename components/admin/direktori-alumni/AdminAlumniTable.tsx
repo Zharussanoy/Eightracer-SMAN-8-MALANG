@@ -18,12 +18,15 @@ import {
 import { AlumniItem, AdminRole, KategoriPerguruanTinggi } from "./types";
 import { exportToPDF } from "@/utils/exportToPdf";
 import { apiFetch } from "@/lib/api";
-import { ApiAlumni } from "@/lib/alumni";
+import { alumniCertificateLabel, alumniKipkLabel, mapApiAlumniToItem, type ApiAlumni } from "@/lib/alumni";
 import SearchableSelect, { Option } from "./SearchableSelect";
 
 interface AdminAlumniTableProps {
   role: AdminRole;
   alumniList: AlumniItem[];
+  isLoading: boolean;
+  hasLoadError: boolean;
+  onRetry: () => void;
   selectedIds: string[];
   onToggleSelect: (id: string) => void;
   onSelectAll: () => void;
@@ -36,6 +39,9 @@ interface AdminAlumniTableProps {
 export default function AdminAlumniTable({
   role,
   alumniList,
+  isLoading,
+  hasLoadError,
+  onRetry,
   selectedIds,
   onToggleSelect,
   onSelectAll,
@@ -47,22 +53,39 @@ export default function AdminAlumniTable({
   const [searchQuery, setSearchQuery] = useState("");
   const [viewCertAlumni, setViewCertAlumni] = useState<AlumniItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AlumniItem | null>(null);
-  const [detailAlumni, setDetailAlumni] = useState<ApiAlumni | null>(null);
+  const [detailAlumni, setDetailAlumni] = useState<AlumniItem | null>(null);
   const [isLoadingDetail, setIsLoadingDetail] = useState(false);
   const [errorDetail, setErrorDetail] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!viewCertAlumni) {
-      setDetailAlumni(null);
-      return;
-    }
-    setIsLoadingDetail(true);
-    setErrorDetail(null);
-    apiFetch<ApiAlumni>(`/alumni/${viewCertAlumni.id}`)
-      .then((res) => setDetailAlumni(res))
-      .catch((err) => setErrorDetail(err.message))
-      .finally(() => setIsLoadingDetail(false));
+    if (!viewCertAlumni || !process.env.NEXT_PUBLIC_API_URL || !/^\d+$/.test(viewCertAlumni.id)) return;
+    const controller = new AbortController();
+    apiFetch<ApiAlumni>(`/alumni/${viewCertAlumni.id}`, { signal: controller.signal })
+      .then((result) => {
+        if (!controller.signal.aborted) setDetailAlumni(mapApiAlumniToItem(result));
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setErrorDetail("Detail alumni gagal dimuat. Buka kembali untuk mencoba lagi.");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoadingDetail(false);
+      });
+    return () => controller.abort();
   }, [viewCertAlumni]);
+
+  function openAlumniDetail(alumni: AlumniItem) {
+    setDetailAlumni(null);
+    setErrorDetail(null);
+    setIsLoadingDetail(Boolean(process.env.NEXT_PUBLIC_API_URL) && /^\d+$/.test(alumni.id));
+    setViewCertAlumni(alumni);
+  }
+
+  const selectedDetail = detailAlumni ?? viewCertAlumni;
+  const emptyMessage = isLoading
+    ? "Memuat Direktori Alumni…"
+    : hasLoadError
+      ? "Data alumni belum dapat ditampilkan."
+      : "Tidak ada data alumni yang cocok dengan pencarian atau filter.";
   // Filter States
   const [filterKategoriPt, setFilterKategoriPt] = useState<string>("SEMUA");
   const [filterKampus, setFilterKampus] = useState("SEMUA");
@@ -91,23 +114,6 @@ export default function AdminAlumniTable({
 
     return [{ value: "SEMUA", label: "Pilih Kampus (Semua)" }, ...dynamicOptions];
   }, [alumniList]);
-
-  const handleExportPDF = async () => {
-    try {
-      setIsExporting(true);
-      await exportToPDF(
-        filteredAlumni,
-        filterJalur,
-        "2025/2026",
-        filterKategoriPt
-      );
-    } catch (err) {
-      console.error("Gagal export PDF:", err);
-      alert("Gagal mengunduh laporan PDF. Silakan coba lagi.");
-    } finally {
-      setIsExporting(false);
-    }
-  };
 
   // 2. Logika Pemfilteran Data Alumni
   const filteredAlumni = useMemo(() => {
@@ -141,8 +147,8 @@ export default function AdminAlumniTable({
 
       const matchKipk =
         filterKipk === "SEMUA" ||
-        (filterKipk === "KIPK" && item.isKipk) ||
-        (filterKipk === "REGULER" && !item.isKipk);
+        (filterKipk === "KIPK" && item.isKipk === true) ||
+        (filterKipk === "REGULER" && item.isKipk === false);
 
       return (
         matchSearch &&
@@ -160,6 +166,18 @@ export default function AdminAlumniTable({
     filterJalur,
     filterKipk,
   ]);
+
+  const handleExportPDF = async () => {
+    try {
+      setIsExporting(true);
+      await exportToPDF(filteredAlumni, filterJalur, "2025/2026", filterKategoriPt);
+    } catch (err) {
+      console.error("Gagal export PDF:", err);
+      alert("Gagal mengunduh laporan PDF. Silakan coba lagi.");
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   return (
     <section className="space-y-6 animate-in fade-in duration-300">
@@ -214,10 +232,16 @@ export default function AdminAlumniTable({
 
       {/* Filter & Toolbar */}
       <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs space-y-4">
+        {hasLoadError && (
+          <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">
+            <span>Gagal mengambil data alumni dari server.</span>
+            <button type="button" onClick={onRetry} className="font-semibold underline">Coba lagi</button>
+          </div>
+        )}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-slate-100">
           <div className="flex items-center gap-2">
             <span className="text-lg font-black text-slate-900">
-              {filteredAlumni.length} Alumni Ditemukan
+              {isLoading ? "Memuat data alumni…" : `${filteredAlumni.length} Alumni Ditemukan`}
             </span>
             <span className="text-xs text-slate-400">
               (Total: {alumniList.length})
@@ -303,8 +327,8 @@ export default function AdminAlumniTable({
               className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 text-slate-700 font-medium focus:outline-hidden focus:ring-2 focus:ring-[#5F089E]/20 focus:border-[#5F089E] transition-all cursor-pointer"
             >
               <option value="SEMUA">Status KIP-K (Semua)</option>
-              <option value="KIPK">Penerima KIP-K</option>
-              <option value="REGULER">Reguler / Non KIP-K</option>
+              <option value="KIPK">Pelamar KIP-K</option>
+              <option value="REGULER">Bukan pelamar KIP-K</option>
             </select>
           </div>
         </div>
@@ -334,7 +358,7 @@ export default function AdminAlumniTable({
         <div className="md:hidden divide-y divide-slate-100">
           {filteredAlumni.length === 0 ? (
             <div className="py-12 text-center text-slate-400 font-medium text-xs px-4">
-              Tidak ada data alumni yang cocok dengan pencarian / filter.
+              {emptyMessage}
             </div>
           ) : (
             filteredAlumni.map((alumni, idx) => {
@@ -368,7 +392,7 @@ export default function AdminAlumniTable({
                         </div>
                         <div className="flex items-center gap-2 mt-1">
                           <span className="px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 font-bold text-[10px]">
-                            {alumni.kelas || "XII"}
+                            {alumni.kelas || "–"}
                           </span>
                           <span className="font-mono text-[10px] text-slate-400">
                             NISN: {alumni.nisn}
@@ -434,7 +458,7 @@ export default function AdminAlumniTable({
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 font-bold border border-purple-200 text-[10px]">
-                        Pil {alumni.pilihanKe ? alumni.pilihanKe.replace(/\D/g, "") || alumni.pilihanKe : "1"}
+                        Pil {alumni.pilihanKe || "–"}
                       </span>
 
                       {alumni.statusPdss === "Eligible" || alumni.statusPdss === "Ya" ? (
@@ -443,7 +467,7 @@ export default function AdminAlumniTable({
                         </span>
                       ) : (
                         <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-medium border border-slate-200 text-[10px]">
-                          Non-PDSS
+                          PDSS: {alumni.statusPdss || "–"}
                         </span>
                       )}
 
@@ -454,7 +478,7 @@ export default function AdminAlumniTable({
                         </span>
                       ) : (
                         <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-medium">
-                          Reguler
+                          KIP-K: {alumniKipkLabel(alumni.isKipk)}
                         </span>
                       )}
                     </div>
@@ -462,11 +486,11 @@ export default function AdminAlumniTable({
                     <div>
                       <button
                         type="button"
-                        onClick={() => setViewCertAlumni(alumni)}
+                        onClick={() => openAlumniDetail(alumni)}
                         className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-purple-50 text-[#5F089E] hover:bg-purple-100 text-[10px] font-bold border border-purple-200 transition-colors cursor-pointer"
                       >
                         <Award className="w-3 h-3" />
-                        <span>{alumni.sertifikat?.length || 0} Berkas</span>
+                        <span>{alumniCertificateLabel(alumni)}</span>
                         <Eye className="w-3 h-3 opacity-60" />
                       </button>
                     </div>
@@ -521,7 +545,7 @@ export default function AdminAlumniTable({
                     colSpan={role === "admin" ? 12 : 11}
                     className="py-12 text-center text-slate-400 font-medium"
                   >
-                    Tidak ada data alumni yang cocok dengan pencarian / filter.
+                    {emptyMessage}
                   </td>
                 </tr>
               ) : (
@@ -561,7 +585,7 @@ export default function AdminAlumniTable({
 
                       <td className="py-3 px-3 text-center">
                         <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-bold text-[11px] inline-block">
-                          {alumni.kelas || "XII MIPA 1"}
+                          {alumni.kelas || "–"}
                         </span>
                       </td>
 
@@ -613,16 +637,14 @@ export default function AdminAlumniTable({
                           </span>
                         ) : (
                           <span className="inline-block px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-medium">
-                            Tidak
+                            {alumniKipkLabel(alumni.isKipk)}
                           </span>
                         )}
                       </td>
 
                       <td className="py-3 px-3 text-center">
-                        <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-purple-50 border border-purple-200 text-[#5F089E] font-bold text-xs">
-                          {alumni.pilihanKe
-                            ? alumni.pilihanKe.replace(/\D/g, "") || alumni.pilihanKe
-                            : "1"}
+                        <span className="inline-flex min-h-6 min-w-6 items-center justify-center rounded-full border border-purple-200 bg-purple-50 px-1.5 text-xs font-bold text-[#5F089E]">
+                          {alumni.pilihanKe || "–"}
                         </span>
                       </td>
 
@@ -634,7 +656,7 @@ export default function AdminAlumniTable({
                           </span>
                         ) : (
                           <span className="inline-block px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-500 border border-slate-200 text-[10px] font-medium">
-                            Tidak
+                            {alumni.statusPdss || "–"}
                           </span>
                         )}
                       </td>
@@ -643,10 +665,10 @@ export default function AdminAlumniTable({
                       <td className="py-3 px-3 text-center">
                         <button
                           type="button"
-                          onClick={() => setViewCertAlumni(alumni)}
+                          onClick={() => openAlumniDetail(alumni)}
                           className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-purple-50 text-[#5F089E] hover:bg-purple-100 text-[10px] font-bold border border-purple-200 transition-colors cursor-pointer"
                         >
-                          <span>{alumni.sertifikat?.length || 0} Berkas</span>
+                          <span>{alumniCertificateLabel(alumni)}</span>
                           <Eye className="w-3.5 h-3.5" />
                         </button>
                       </td>
@@ -737,79 +759,84 @@ export default function AdminAlumniTable({
               <div className="p-8 text-center text-sm text-slate-500">Memuat detail...</div>
             ) : errorDetail ? (
               <div className="p-8 text-center text-sm text-red-500">{errorDetail}</div>
-            ) : detailAlumni ? (
+            ) : selectedDetail ? (
               <div className="p-5 space-y-3 max-h-[70vh] overflow-y-auto text-sm">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <span className="text-[11px] text-slate-500 block">Nama</span>
-                    <span className="font-bold text-slate-800">{detailAlumni.nama}</span>
+                    <span className="font-bold text-slate-800">{selectedDetail.nama}</span>
                   </div>
                   <div>
                     <span className="text-[11px] text-slate-500 block">Tahun Lulus</span>
-                    <span className="font-semibold text-slate-800">{detailAlumni.tahun_lulus ?? "-"}</span>
+                    <span className="font-semibold text-slate-800">{selectedDetail.angkatan.replace(/^Alumni /, "")}</span>
+                  </div>
+                  <div>
+                    <span className="text-[11px] text-slate-500 block">Kelas Terakhir</span>
+                    <span className="font-semibold text-slate-800">{selectedDetail.kelas || "–"}</span>
+                  </div>
+                  <div>
+                    <span className="text-[11px] text-slate-500 block">PDSS</span>
+                    <span className="font-semibold text-slate-800">{selectedDetail.statusPdss || "–"}</span>
                   </div>
                   <div>
                     <span className="text-[11px] text-slate-500 block">Universitas</span>
-                    <span className="font-semibold text-slate-800">{detailAlumni.univ ?? "-"}</span>
+                    <span className="font-semibold text-slate-800">{selectedDetail.kampus}</span>
                   </div>
                   <div>
                     <span className="text-[11px] text-slate-500 block">Program Studi</span>
-                    <span className="font-semibold text-slate-800">{detailAlumni.prodi ?? "-"}</span>
+                    <span className="font-semibold text-slate-800">{selectedDetail.jurusan}</span>
                   </div>
                   <div>
                     <span className="text-[11px] text-slate-500 block">Jenjang</span>
-                    <span className="font-semibold text-slate-800">{detailAlumni.strata ?? "-"}</span>
+                    <span className="font-semibold text-slate-800">{selectedDetail.jenjang}</span>
                   </div>
                   <div>
                     <span className="text-[11px] text-slate-500 block">Jalur Masuk</span>
-                    <span className="font-semibold text-slate-800">{detailAlumni.jalur_masuk ?? "-"}</span>
+                    <span className="font-semibold text-slate-800">{selectedDetail.jalur}</span>
                   </div>
-                  {detailAlumni.sub_jalur && (
+                  {selectedDetail.jalurLainnya && (
                     <div className="col-span-2">
                       <span className="text-[11px] text-slate-500 block">Sub Jalur</span>
-                      <span className="font-semibold text-slate-800">{detailAlumni.sub_jalur}</span>
+                      <span className="font-semibold text-slate-800">{selectedDetail.jalurLainnya}</span>
                     </div>
                   )}
                   <div>
                     <span className="text-[11px] text-slate-500 block">Pilihan Ke-</span>
-                    <span className="font-semibold text-slate-800">{detailAlumni.pilihan_ke ?? "-"}</span>
+                    <span className="font-semibold text-slate-800">{selectedDetail.pilihanKe || "–"}</span>
                   </div>
                   <div>
                     <span className="text-[11px] text-slate-500 block">Status Penerimaan</span>
-                    <span className="font-semibold text-slate-800">{detailAlumni.status_penerimaan ?? "-"}</span>
+                    <span className="font-semibold text-slate-800">{selectedDetail.statusPenerimaan}</span>
                   </div>
                   <div>
                     <span className="text-[11px] text-slate-500 block">Nilai Rapor</span>
-                    <span className="font-semibold text-slate-800">{detailAlumni.nilai_rapor ?? "-"}</span>
+                    <span className="font-semibold text-slate-800">{selectedDetail.nilaiRapor ?? "–"}</span>
                   </div>
                   <div>
                     <span className="text-[11px] text-slate-500 block">Skor UTBK</span>
-                    <span className="font-semibold text-slate-800">{detailAlumni.skor_utbk ?? "-"}</span>
+                    <span className="font-semibold text-slate-800">{selectedDetail.skorUtbk ?? "–"}</span>
                   </div>
                   <div>
-                    <span className="text-[11px] text-slate-500 block">KIP-K</span>
-                    <span className="font-semibold text-slate-800">{detailAlumni.is_kipk ? "Ya" : "Tidak"}</span>
+                    <span className="text-[11px] text-slate-500 block">Pelamar KIP-K</span>
+                    <span className="font-semibold text-slate-800">{alumniKipkLabel(selectedDetail.isKipk)}</span>
                   </div>
                 </div>
 
                 <div className="pt-3 border-t border-slate-100">
                   <span className="text-[11px] text-slate-500 block mb-2">Sertifikat</span>
-                  {detailAlumni.sertifikat && detailAlumni.sertifikat.length > 0 ? (
+                  {selectedDetail.sertifikat.length > 0 ? (
                     <div className="space-y-2">
-                      {detailAlumni.sertifikat.map((cert, idx) => (
+                      {selectedDetail.sertifikat.map((cert, idx) => (
                         <div key={idx} className="text-xs font-medium text-slate-700 bg-purple-50/50 px-3 py-2.5 rounded-xl border border-purple-100 flex items-start gap-2">
                           <span className="text-[#5F089E] font-bold">{idx + 1}.</span>
-                          <span>
-                            {cert.nama_kompetisi ?? "-"}
-                            {cert.tingkat && ` (${cert.tingkat})`}
-                            {cert.peringkat && ` - ${cert.peringkat}`}
-                            {cert.tahun && ` - ${cert.tahun}`}
-                          </span>
+                          <span>{cert}</span>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <span className="text-xs text-slate-400">Tidak ada sertifikat</span>
+                    <span className="text-xs text-slate-400">
+                      {selectedDetail.hasSnbpCertificate ? "Ada sertifikat SNBP. Rinciannya belum tersedia." : "Tidak ada sertifikat tercatat."}
+                    </span>
                   )}
                 </div>
               </div>

@@ -143,7 +143,7 @@ export default function AlumniFormModal({
     else if (campusName.includes("TELKOM")) kampusKode = "TELKOM";
     else if (campusName.includes("NANYANG") || campusName.includes("NTU")) kampusKode = "NTU";
 
-    const payload: Omit<AlumniItem, "id"> = normalizePendataan({
+    const payload = normalizePendataan({
       ...initialData,
       nama: formNama,
       nisn: formNisn,
@@ -168,7 +168,7 @@ export default function AlumniFormModal({
       pelamarKipk: formPelamarKipk,
       beasiswa: formBeasiswa,
       beasiswaLainnya: formBeasiswaLainnya,
-    });
+    }) satisfies Omit<AlumniItem, "id">;
     const error = validatePendataan({
       ...payload,
       kelas: payload.kelas || "",
