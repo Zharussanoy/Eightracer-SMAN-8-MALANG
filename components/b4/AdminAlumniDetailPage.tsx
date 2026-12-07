@@ -114,7 +114,12 @@ export default function AdminAlumniDetailPage({ id }: { id?: string }) {
             ["Nama Lengkap", alumni.name], ["NISN", nisn],
             ["Kelas / Angkatan", `${alumni.classroom ?? missing} / ${alumni.graduationYear ?? missing}`],
             ["Status Penerima KIP-K", kipk], ["Beasiswa / Bantuan Tercatat", scholarshipEvidenceLabel(alumni.scholarshipEvidence)], ["Nama Perguruan Tinggi", alumni.university],
-            ["Jenis Perguruan Tinggi", alumni.universityKind ?? missing], ["Program Studi", alumni.studyProgram], ["Jalur Masuk", alumni.admissionPath ?? missing],
+            ["Jenis Perguruan Tinggi", alumni.universityKind ?? missing], ["Program Studi", alumni.studyProgram], ["Strata Pendidikan", alumni.degree ?? missing], ["Jalur Masuk", alumni.admissionPath ?? missing],
+            ...(alumni.admissionSubpath ? [["Subjalur Mandiri", alumni.admissionSubpath] as [string, string]] : []),
+            ["Pilihan Jurusan", alumni.choice === null ? missing : `Pilihan ${alumni.choice}`],
+            ["Tahun Masuk PT", alumni.admissionYear ?? missing],
+            ["Nilai Rapor Pendaftaran", alumni.reportScore ?? missing],
+            ["Skor UTBK", alumni.utbkScore ?? missing],
           ].map(([label, value]) => <div key={label}><dt>{displayTitle(label)}</dt><dd>{displayTitle(value ?? "-")}</dd></div>)}</dl>
         </section>
         <section className="bc4-panel"><h2 className="bc4-underlined">{form.id ? "Edit Progress Kuliah" : "Update Progress Kuliah"}</h2>
@@ -141,7 +146,7 @@ export default function AdminAlumniDetailPage({ id }: { id?: string }) {
       <section className="bc4-panel bc4-historyPanel"><h2 className="bc4-underlined">Riwayat Progres Perkuliahan</h2>
         <div className="b4-tableScroll"><table className="bc4-progressTable"><thead><tr>{["PERIODE SEMESTER", "IPK", "PENERIMA KIP-K", "BEASISWA TERDAFTAR", "UKT", "AKSI"].map((title) => <th key={title}>{displayTitle(title)}</th>)}</tr></thead><tbody>{records.map((row) => <tr key={row.id}>
           <td>{row.period ?? missing} (Semester {row.semester ?? missing}){progressNeedsCompletion(row) && <><br /><span className="bc4-statusChip bc4-statusChip-pending">Perlu dilengkapi</span></>}</td><td>{row.gpa ?? missing}</td><td>{kipStatusLabel(row.kipk)}</td>
-          <td>{row.scholarships.map((award) => `${award.name ?? missing} (${award.status})`).join(", ") || missing}</td><td>{money(row.ukt)}</td>
+          <td>{row.scholarships.map((award) => `${award.name ?? missing} (${award.status}${award.durationNote ? ` · ${award.durationNote}` : ""})`).join(", ") || missing}</td><td>{money(row.ukt)}</td>
           <td><div className="bc4-actions"><button disabled={saving} type="button" aria-label={`Edit progres ${row.period ?? `tanpa periode (ID ${row.id})`}`} onClick={() => edit(row)}><Pencil size={18} /></button><button disabled={saving} type="button" aria-label={`Arsipkan progres ${row.period ?? `tanpa periode (ID ${row.id})`}`} onClick={() => { setDeleting(row); confirm.current?.showModal(); }}><Trash2 size={18} /></button></div></td>
         </tr>)}</tbody></table>{!records.length && <p className="bc4-empty">Belum ada riwayat progres untuk alumni ini.</p>}</div>
       </section>

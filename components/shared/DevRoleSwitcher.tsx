@@ -100,7 +100,7 @@ export default function DevRoleSwitcher() {
   const activeOption =
     ROLES.find((r) => r.preset === currentPreset) || ROLES[3];
 
-  if (authStatus !== "anonymous") return null;
+  if (process.env.NODE_ENV !== "development" || process.env.NEXT_PUBLIC_B4_SAMPLE_VALUES !== "true" || authStatus !== "anonymous") return null;
 
   return (
     <aside

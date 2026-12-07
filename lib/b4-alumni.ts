@@ -15,7 +15,7 @@ export interface AlumniProgressRow {
   id: number; semester: number | null; period: string | null; status: string | null;
   gpa: number | null; kipk: boolean | null; ukt: number | null; ipi: number | null;
   revision: number | null; updatedAt: string | null; published: boolean; publishFinancials: boolean;
-  scholarships: { id: number; name: string | null; status: string; amount: number | null }[];
+  scholarships: { id: number; name: string | null; status: string; amount: number | null; durationNote?: string | null }[];
 }
 export interface AlumniDetail extends AlumniRow {
   scholarshipEvidence: ScholarshipEvidence; hasNisn: boolean; classroom: string | null; degree: string | null; admissionSubpath: string | null;
@@ -82,7 +82,7 @@ export function parseAlumniDetail(payload: unknown): AlumniDetail {
         published: item.is_published === true, publishFinancials: item.publish_financials === true, semester: maybeInteger(item.semester), period: maybeText(item.periode),
         status: maybeText(item.status_pendidikan), gpa, kipk: item.penerima_kipk,
         ukt: decimal(item.nominal_ukt), ipi: decimal(item.nominal_ipi),
-        scholarships: item.beasiswa.map((value) => { const scholarship = obj(value); return { id: integer(scholarship.beasiswa_id), name: maybeText(scholarship.nama_beasiswa), status: text(scholarship.status), amount: decimal(scholarship.nominal_beasiswa) }; }),
+        scholarships: item.beasiswa.map((value) => { const scholarship = obj(value); return { id: integer(scholarship.beasiswa_id), name: maybeText(scholarship.nama_beasiswa), status: text(scholarship.status), amount: decimal(scholarship.nominal_beasiswa), durationNote: maybeText(scholarship.keterangan_durasi) }; }),
       };
     }),
   };

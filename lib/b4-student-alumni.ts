@@ -31,7 +31,7 @@ function identity(row: Obj): StudentAlumni {
   const name = text(row.nama_lengkap) ?? text(entry.nama_lengkap) ?? text(student.nama_lengkap);
   if (!name) throw new Error("Nama alumni belum tersedia pada respons publikasi.");
   return { id: positive(row.id), name, university: campus(entry.perguruan_tinggi ?? row.perguruan_tinggi) ?? text(entry.nama_perguruan_tinggi ?? row.nama_perguruan_tinggi),
-    program: text(entry.program_studi ?? row.program_studi), admission: text(entry.jalur_masuk ?? row.jalur_masuk), entryYear: year(entry.tahun_masuk_pt ?? row.tahun_masuk_pt), graduationYear: year(student.tahun_lulus ?? row.tahun_lulus ?? entry.tahun_lulus), status: text(entry.status_penerimaan ?? row.status_penerimaan), achievements: achievements(entry.prestasi ?? row.prestasi) };
+    program: text(entry.program_studi ?? row.program_studi), admission: text(entry.jalur_masuk ?? row.jalur_masuk), entryYear: year(entry.tahun_masuk_pt ?? row.tahun_masuk_pt), graduationYear: year(student.tahun_lulus ?? row.tahun_lulus ?? entry.tahun_lulus), status: text(obj(row.latest_progress).status_pendidikan) ?? text(row.status_terakhir) ?? text(entry.status_terakhir), achievements: achievements(entry.prestasi ?? row.prestasi) };
 }
 export interface StudentAlumniFilters { universities:{value:string;label:string}[]; programs:string[]; paths:string[] }
 export interface StudentAlumniPage { filters?:StudentAlumniFilters; preview?:boolean; data: StudentAlumni[]; currentPage: number; lastPage: number; perPage: number; total: number }
@@ -53,7 +53,7 @@ export function parseStudentAlumniPage(payload: unknown): StudentAlumniPage {
 }
 export interface StudentAlumniEvent {
   key: string; label: string; kind: string | null; date: string | null; year: string | null; semester: number | null; period: string | null;
-  ipk: number | null; ukt: number | null; ipi: number | null; kipk: boolean | null; status: string | null; scholarships: { name: string; status: string | null }[];
+  ipk: number | null; ukt: number | null; ipi: number | null; kipk: boolean | null; status: string | null; scholarships: { name: string; status: string | null; durationNote: string | null }[];
 }
 function event(value: unknown, index: number): StudentAlumniEvent {
   const source = required(value), row = { ...source, ...obj(source.data) };
@@ -67,7 +67,7 @@ function event(value: unknown, index: number): StudentAlumniEvent {
     semester: semester !== null && Number.isSafeInteger(semester) && semester > 0 ? semester : null,
     period: text(row.periode), ipk: ipk !== null && ipk <= 4 ? ipk : null, ukt: financial ? number(row.nominal_ukt) : null, ipi: financial ? number(row.nominal_ipi) : null,
     kipk: typeof row.penerima_kipk === "boolean" ? row.penerima_kipk : null, status: text(row.status_pendidikan),
-    scholarships: (programs as unknown[] | undefined ?? []).map((value) => { const program = required(value); return { name: text(program.nama_beasiswa) ?? text(obj(program.beasiswa).nama_beasiswa), status: text(program.status_beasiswa ?? program.status) }; }).filter((item): item is { name: string; status: string | null } => item.name !== null) };
+    scholarships: (programs as unknown[] | undefined ?? []).map((value) => { const program = required(value); return { name: text(program.nama_beasiswa) ?? text(obj(program.beasiswa).nama_beasiswa), status: text(program.status_beasiswa ?? program.status), durationNote: text(program.keterangan_durasi) }; }).filter((item): item is { name: string; status: string | null; durationNote: string | null } => item.name !== null) };
 }
 export interface StudentAlumniDetail { preview?:boolean; scholarshipEvidence: ScholarshipEvidence;
   alumni: StudentAlumni; faculty: string | null; facultySource?: string; universityType: string | null; degree: string | null; subAdmission: string | null; admissionGrade: number | null; utbk: number | null;

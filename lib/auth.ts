@@ -58,6 +58,7 @@ export function toUserProfile(user: ApiUser): UserProfile {
     accountActive: user.account_active ?? user.email_verified,
     schoolStaff: user.email_verified && (user.role === "administrator" || (user.role === "guru" && user.school_staff === true)),
     schoolRole: user.school_role ?? null,
+    passwordChangeRecommended: user.password_change_recommended ?? false,
   };
 }
 

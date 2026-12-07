@@ -13,6 +13,7 @@ export interface UserProfile {
   accountActive?: boolean;
   schoolStaff?: boolean;
   schoolRole?: string | null;
+  passwordChangeRecommended?: boolean;
   statusSiswa?: "aktif" | "lulus";
   statusPenanda?: UserStatus | null;
   nisn?: string;
