@@ -40,7 +40,13 @@ export interface RequestOptions {
 }
 
 function buildUrl(path: string, query?: Query): string {
-  const url = new URL(`${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`);
+  let url: URL;
+  try {
+    url = new URL(`${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`);
+    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw new Error("Invalid API URL");
+  } catch {
+    throw new ApiError("Alamat API belum valid. Periksa konfigurasi FE lalu jalankan ulang server FE.", 0);
+  }
   if (query) {
     for (const [key, value] of Object.entries(query)) {
       if (value !== undefined && value !== null && value !== "") {
@@ -57,7 +63,7 @@ async function request<T>(
   options: RequestOptions = {}
 ): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
-  const token = getToken(path);
+  const token = path === "/login" ? null : getToken(path);
   if (token) headers.Authorization = `Bearer ${token}`;
 
   let body: BodyInit | undefined;
@@ -77,9 +83,10 @@ async function request<T>(
       signal: options.signal,
     });
   } catch (err) {
+    if (err instanceof ApiError) throw err;
     if ((err as Error)?.name === "AbortError") throw err;
     throw new ApiError(
-      "Tidak dapat terhubung ke server. Pastikan backend (php artisan serve) dan MySQL sedang berjalan.",
+      (err as Error)?.name === "TimeoutError" ? "Layanan terlalu lama merespons. Periksa koneksi BE lalu coba lagi." : "Tidak dapat terhubung ke layanan. Periksa alamat API dan pastikan server Laravel menyala.",
       0
     );
   }

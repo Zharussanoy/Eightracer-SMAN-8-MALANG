@@ -57,16 +57,45 @@ test('B4 browser client forwards the active shared token for JSON/PDF and blocks
   assert.equal(calls.length,2);
 });
 
-test('shared login retains username contract and switches only on explicit missing email/NISN validation',async()=>{
+test('shared login sends email directly to the school contract',async()=>{
   const calls=[]; class ApiError extends Error { constructor(status,errors){super('Synthetic');this.status=status;this.errors=errors;} }
   const user={id:4,full_name:'Admin Sintetis',email:'admin@example.test',role:'administrator'};
-  const load=loader({'./api':{ApiError,api:{post:async (_path,body)=>{calls.push(body);if('username' in body)throw new ApiError(422,{email:['required']});return {user,token:'synthetic'};}}}});
+  const load=loader({'./api':{ApiError,api:{post:async (_path,body)=>{calls.push(body);return {user,token:'synthetic'};}}}});
   const result=await load('lib/shared-auth.ts').sharedSignIn('admin@example.test','synthetic-password');
-  assert.equal(calls.length,2); assert.equal(calls[1].email,'admin@example.test'); assert.equal(calls[1].username,undefined);
+  assert.equal(calls.length,1); assert.equal(calls[0].email,'admin@example.test'); assert.equal(calls[0].username,undefined);
   assert.equal(result.user.nama_lengkap,'Admin Sintetis');
 });
 
-for(const status of [401,403,429,503]) test(`shared login does not retry HTTP ${status} using another account`,async()=>{
+test('legacy shared BE username validation permits a bounded same-identifier fallback',async()=>{
+  const calls=[];class ApiError extends Error{constructor(){super('Username required');this.status=422;this.errors={username:['required']};}}
+  const {sharedSignIn}=loader({'./api':{ApiError,api:{post:async(_path,body,options)=>{calls.push(body);assert.ok(options.signal);if(calls.length===1)throw new ApiError();return{user:{id:4,username:'admin@example.test',nama_lengkap:'Admin Sintetis',role:'administrator'},token:'synthetic'};}}}})('lib/shared-auth.ts');
+  await sharedSignIn('admin@example.test','synthetic-password');
+  assert.equal(calls.length,2);assert.equal(calls[0].email,'admin@example.test');assert.equal(calls[1].username,'admin@example.test');
+});
+
+test('school NISN login preserves leading zeroes and does not send username or email',async()=>{
+  let input;
+  const {sharedSignIn}=loader({'./api':{ApiError:class extends Error{},api:{post:async(_path,body)=>{input=body;return{user:{id:4,username:'siswa',nama_lengkap:'Siswa Sintetis',role:'siswa'},token:'synthetic'};}}}})('lib/shared-auth.ts');
+  await sharedSignIn('0012345678','synthetic-password');
+  assert.equal(input.nisn,'0012345678');assert.equal(input.username,undefined);assert.equal(input.email,undefined);
+});
+
+test('login does not send an expired stored Bearer and has a bounded request',async()=>{
+  let request;
+  const storage=new Map([['eightracer_token','expired-synthetic']]);
+  const load=loader({}, {window:{localStorage:{getItem:key=>storage.get(key)}},fetch:async(url,init)=>{request=init;return Response.json({user:{id:4,username:'admin',nama_lengkap:'Admin Sintetis',role:'administrator'},token:'fresh-synthetic'});}});
+  await load('lib/shared-auth.ts').sharedSignIn('admin','synthetic-password');
+  assert.equal(request.headers.Authorization,undefined);assert.ok(request.signal);assert.equal(request.signal.aborted,false);
+});
+
+test('invalid frontend API address gives an actionable error before any request is sent',async()=>{
+  let calls=0;
+  const {api}=loader({}, {process:{env:{NEXT_PUBLIC_API_URL:'invalid-api-url'}},fetch:async()=>{calls++;return Response.json({});}})('lib/api.ts');
+  await assert.rejects(()=>api.post('/login',{username:'admin',password:'synthetic-password'}),/Alamat API belum valid/);
+  assert.equal(calls,0);
+});
+
+for(const status of [401,403,422,429,503]) test(`shared login does not retry HTTP ${status} using another account`,async()=>{
   let calls=0;class ApiError extends Error { constructor(){super('Synthetic');this.status=status;this.errors={email:['unavailable']};} }
   const { sharedSignIn }=loader({'./api':{ApiError,api:{post:async()=>{calls++;throw new ApiError();}}}})('lib/shared-auth.ts');
   await assert.rejects(()=>sharedSignIn('admin@example.test','synthetic-password')); assert.equal(calls,1);

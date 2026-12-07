@@ -15,13 +15,15 @@ export function normalizeSharedAuthUser(payload: unknown): AuthUser {
 
 export async function sharedSignIn(username: string, password: string) {
   let payload: { user?: unknown; token?: unknown };
-  try { payload = await api.post("/login", { username:username.trim(), password }); }
+  const identifier = loginIdentifier(username);
+  const body = identifier ?? { username:username.trim() };
+  const signal = AbortSignal.timeout(20_000);
+  try { payload = await api.post("/login", { ...body, password }, { signal }); }
   catch (error) {
-    // Only switch known identifier contracts when BE explicitly requires email/NISN.
-    // Never retry wrong passwords, forbidden accounts, rate limits, or network failures.
-    const identifier = loginIdentifier(username);
-    if (!(error instanceof ApiError) || error.status !== 422 || !identifier || (!error.errors?.email && !error.errors?.nisn)) throw error;
-    payload = await api.post("/login", { ...identifier, password });
+    // Older shared BE may require username instead of the school email/NISN contract.
+    // Only its explicit missing-field validation permits this same-account retry.
+    if (!(error instanceof ApiError) || error.status !== 422 || !identifier || !error.errors?.username) throw error;
+    payload = await api.post("/login", { username:username.trim(), password }, { signal });
   }
   if (typeof payload.token !== "string" || !payload.token) throw new Error("Sesi login belum diterima dari layanan akun.");
   return { token:payload.token, user:normalizeSharedAuthUser(payload) };

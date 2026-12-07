@@ -1,11 +1,14 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { User, Lock, Eye, EyeOff, ArrowLeft } from 'lucide-react';
 import { useUser } from '@/context/UserContext';
+import { ApiError } from '@/lib/api';
+
+const subscribeHydration = () => () => {};
 
 export default function LoginPage() {
   const router = useRouter();
@@ -16,23 +19,35 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const submitting = useRef(false);
+  const ready = useSyncExternalStore(subscribeHydration, () => true, () => false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting.current) return;
     setErrorMessage('');
-
-    if (!username.trim() || !password.trim()) {
+    // Read actual form values as password managers may not dispatch React onChange.
+    const values = new FormData(e.currentTarget as HTMLFormElement);
+    const identifier = String(values.get('username') ?? '').trim();
+    const secret = String(values.get('password') ?? '');
+    if (!identifier || !secret) {
       setErrorMessage('Silakan isi username dan kata sandi Anda.');
       return;
     }
+    setUsername(identifier);
+    setPassword(secret);
 
+    submitting.current = true;
     setIsLoading(true);
     try {
-      await login(username, password);
+      await login(identifier, secret);
       router.push('/');
     } catch (err: unknown) {
-      setErrorMessage(err instanceof Error ? err.message : 'Login gagal. Periksa username dan kata sandi.');
+      setErrorMessage(err instanceof ApiError && err.status >= 500
+        ? `Layanan akun gagal memproses login (HTTP ${err.status}). Coba lagi nanti; jika berulang, sampaikan kode ini kepada pengelola BE.`
+        : err instanceof Error ? err.message : 'Login gagal. Periksa username dan kata sandi.');
     } finally {
+      submitting.current = false;
       setIsLoading(false);
     }
   };
@@ -110,21 +125,27 @@ export default function LoginPage() {
           </div>
 
           {errorMessage && (
-            <div className="mb-6 p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-xl text-[#B91C1C] text-[13px] lg:text-sm text-center font-medium">
+            <div id="login-feedback" role="alert" className="mb-6 p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-xl text-[#B91C1C] text-[13px] lg:text-sm text-center font-medium">
               {errorMessage}
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4 lg:gap-5">
+          {!ready && <p role="status" className="mb-4 text-sm text-slate-600">Menyiapkan formulir login. Jika tidak selesai, muat ulang halaman dan pastikan JavaScript dapat dimuat.</p>}
+          <noscript><p>Login memerlukan JavaScript. Aktifkan JavaScript lalu muat ulang halaman.</p></noscript>
+          <form onSubmit={handleSubmit} onInvalid={() => setErrorMessage('Lengkapi username, email atau NISN dan kata sandi sebelum menekan Masuk.')} aria-busy={isLoading} className="flex flex-col gap-4 lg:gap-5">
 
             <div className="flex items-center bg-[#F8FAFC] border border-slate-200 focus-within:border-[#5B0EA6] focus-within:ring-1 focus-within:ring-[#5B0EA6] rounded-xl px-4 transition-all">
               <User className="w-5 h-5 text-slate-400 shrink-0" />
               <input
                 type="text"
                 required
+                name="username"
+                aria-label="Username, email atau NISN"
+                autoComplete="username"
+                aria-describedby={errorMessage ? 'login-feedback' : undefined}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="Username (NISN)"
+                placeholder="Username, Email atau NISN"
                 className="flex-1 py-3.5 px-3 bg-transparent border-none outline-none text-[#1E293B] text-[15px] w-full placeholder:text-slate-400"
               />
             </div>
@@ -134,23 +155,27 @@ export default function LoginPage() {
               <input
                 type={showPassword ? 'text' : 'password'}
                 required
+                name="password"
+                aria-label="Kata sandi"
+                autoComplete="current-password"
+                aria-describedby={errorMessage ? 'login-feedback' : undefined}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Kata Sandi"
                 className="flex-1 py-3.5 px-3 bg-transparent border-none outline-none text-[#1E293B] text-[15px] w-full placeholder:text-slate-400"
               />
-              <div onClick={() => setShowPassword(!showPassword)} className="cursor-pointer flex items-center p-1.5 hover:bg-slate-200 rounded-md transition-colors">
+              <button type="button" aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)} className="cursor-pointer flex items-center p-1.5 hover:bg-slate-200 rounded-md transition-colors">
                 {showPassword ? <EyeOff className="w-5 h-5 text-slate-500" /> : <Eye className="w-5 h-5 text-slate-500" />}
-              </div>
+              </button>
             </div>
 
             <button
               type="submit"
-              disabled={isLoading}
+              disabled={!ready || isLoading}
               className="w-full mt-2 lg:mt-4 py-4 bg-[#5B0EA6] text-white font-bold text-[15px] rounded-xl border-none cursor-pointer flex justify-center items-center hover:bg-[#4a0b87] active:scale-[0.98] transition-all shadow-md shadow-purple-900/20"
             >
-              {isLoading ? (
-                <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+              {!ready ? 'Menyiapkan Formulir…' : isLoading ? (
+                <><span aria-hidden="true" className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" /><span className="ml-2">Memeriksa akun…</span></>
               ) : (
                 'Masuk Sekarang'
               )}

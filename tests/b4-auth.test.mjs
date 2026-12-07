@@ -51,7 +51,7 @@ test("akses guru biasa, guru BK, dan akun belum terverifikasi dibedakan", () => 
 
 let nextProcess, baseUrl, origin, backend, fixtureUrl, releaseBrowser;
 const browserFinished = new Promise((done) => { releaseBrowser = done; });
-let backendRequests = 0, lastLogin, lastCatalog;
+let backendRequests = 0, loginRequests = 0, lastLogin, lastCatalog;
 const sessions = new Map();
 let counter = 0;
 
@@ -67,6 +67,9 @@ before(async () => {
     res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
     if (req.method === "OPTIONS") { res.writeHead(204); res.end(); return; }
+    if (req.url === "/__test/login-count" && req.method === "GET") {
+      res.writeHead(200,{"Content-Type":"application/json"}); res.end(JSON.stringify({loginRequests})); return;
+    }
     if (req.url === "/__test/finish" && req.method === "POST") {
       res.end("Pemeriksaan browser selesai.");
       releaseBrowser();
@@ -81,13 +84,16 @@ before(async () => {
     const send = (status, data) => { res.writeHead(status, { "Content-Type": "application/json" }); res.end(JSON.stringify(data)); };
     const token = req.headers.authorization?.replace(/^Bearer /, "");
     if (req.url === "/api/login" && req.method === "POST") {
+      loginRequests++;
       let raw = "";
       for await (const chunk of req) raw += chunk;
       lastLogin = JSON.parse(raw);
+      if (process.env.B4_TEST_SCHOOL_AUTH === "1" && "username" in lastLogin) return send(422,{message:"Input tidak valid.",errors:{email:["Email wajib jika NISN tidak diberikan."],nisn:["NISN wajib jika email tidak diberikan."]}});
       const name = (lastLogin.username ?? lastLogin.email)?.split("@")[0] ?? "siswa";
       if (lastLogin.password === "salah") return send(401, { message: "Akun atau kata sandi tidak cocok." });
       if (name === "rate-limit") return send(429, { message: "Tunggu sebelum mencoba lagi." });
       if (name === "unavailable") return send(503, { message: "Detail internal tidak boleh diteruskan." });
+      if (name === "server-error") return send(500, {message:"Permintaan tidak dapat diproses."});
       if (name === "validation") return send(422, { message: "Input tidak valid.", errors: { email: ["Email tidak valid."], internal: ["Privat"] } });
       const user = {
         id: ++counter, full_name: "Akun Uji Sintetis", email: lastLogin.email ?? "siswa@example.test",
