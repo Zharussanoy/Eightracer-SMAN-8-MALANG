@@ -1,7 +1,7 @@
 import type { UserProfile } from "@/types/user";
 import type { HasilPilihan, HitungRequest, ProfilSiswa } from "./calculator";
 
-export type ProfilSendiri = Omit<ProfilSiswa, "id" | "status_eligible"> & { status_eligible: boolean | null };
+export type ProfilSendiri = Omit<ProfilSiswa, "id">;
 export type HitungSendiriRequest = Omit<HitungRequest, "siswa_id">;
 export interface PilihanSiswa {
   ptnId: number;

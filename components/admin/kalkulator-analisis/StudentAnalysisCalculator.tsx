@@ -7,6 +7,8 @@ import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { useUser } from "@/context/UserContext";
 import type { HasilPilihan } from "./calculator";
 import { labelKepercayaan } from "./calculator";
+import { labelPrestasi } from "./profile-api";
+import { useProfilKalkulator } from "./use-student-profile";
 import { CONTOH_HASIL, infoProdi } from "./mock-catalog";
 import { SearchableSelect, type SearchableOption } from "./SearchableSelect";
 import majorsData from "./majors.json";
@@ -84,17 +86,17 @@ function ProfilCard({ profil }: { profil: ProfilSendiri }) {
           <Data label="Kelas terakhir" wide>{profil.kelas || "—"}</Data>
           <Data label="Rata-rata rapor semester 1–5">{format(profil.rata_rapor_semester_1_5)}</Data>
           <Data label="Peringkat eligible">
+            {profil.status_eligible === null ? "Belum ditetapkan" : profil.status_eligible ? "Eligible" : "Tidak eligible"}
             {profil.peringkat_eligible !== null && profil.kuota_eligible !== null
-              ? `${profil.peringkat_eligible} dari kuota ${profil.kuota_eligible}`
-              : profil.status_eligible === false ? "Tidak eligible" : "—"}
+              && ` · ${profil.peringkat_eligible} dari kuota ${profil.kuota_eligible}`}
           </Data>
           {profil.rata_per_semester.map((nilai, i) => <Data label={`Rapor semester ${i + 1}`} key={i}>{format(nilai)}</Data>)}
           <Data label="Nilai TKA">{format(profil.nilai_tka)}</Data>
           <Data label="Prestasi terverifikasi" wide>
             {profil.prestasi_terverifikasi.length ? (
               <ol className="list-outside list-decimal space-y-2 pl-5">
-                {profil.prestasi_terverifikasi.map((item) => (
-                  <li className="list-item pl-1 wrap-break-word" key={`${item.nama_kompetisi}-${item.tahun}`}>{item.peringkat} · {item.nama_kompetisi} · {item.tingkat} · {item.tahun}</li>
+                {profil.prestasi_terverifikasi.map((item, index) => (
+                  <li className="list-item pl-1 wrap-break-word" key={`${item.nama_kompetisi}-${index}`}>{labelPrestasi(item)}</li>
                 ))}
               </ol>
             ) : "Belum ada data prestasi terverifikasi."}
@@ -413,16 +415,30 @@ function StudentView({ profil, demo, historyKey }: { profil: ProfilSendiri; demo
 
 export default function StudentAnalysisCalculator() {
   const { currentUser, isLoggedIn, isLoadingAuth } = useUser();
-  const demo = process.env.NODE_ENV === "development" && currentUser.id === "user-1";
+  const demo = process.env.NODE_ENV === "development" && !process.env.NEXT_PUBLIC_API_URL && currentUser.id === "user-1";
+  const isStudent = bisaBukaKalkulatorSiswa(currentUser, "siswa");
+  const accountId = isStudent && !isLoadingAuth && isLoggedIn && currentUser.id.startsWith("api-")
+    ? currentUser.id
+    : null;
+  const { profile, loading, error, retry } = useProfilKalkulator(accountId);
 
-  if (isLoadingAuth) return <p role="status" className={PANEL}>Memuat profil siswa…</p>;
-  if (!bisaBukaKalkulatorSiswa(currentUser, "siswa") || (!isLoggedIn && !demo)) {
+  if (isLoadingAuth || loading) return <p role="status" className={PANEL}>Memuat profil siswa…</p>;
+  if (!isStudent || (!accountId && !demo)) {
     return <div className={`${PANEL} grid gap-3`}>
       <p>Masuk dengan akun siswa untuk membuka kalkulator.</p>
       <Link href="/login" className={`${BUTTON} justify-self-start`}>Masuk</Link>
     </div>;
   }
 
+  if (error) {
+    return <div className={`${PANEL} grid gap-3`} role="alert">
+      <p>Data siswa gagal diambil dari server.</p>
+      <button type="button" onClick={retry} className={`${BUTTON} justify-self-start`}>Coba lagi</button>
+    </div>;
+  }
+
+  const profil = demo ? profilDariAkun(currentUser, true) : profile;
+  if (!profil) return null;
   return <StudentView key={currentUser.id} demo={demo}
-    profil={profilDariAkun(currentUser, demo)} historyKey={kunciRiwayatContoh(currentUser.id)} />;
+    profil={profil} historyKey={kunciRiwayatContoh(currentUser.id)} />;
 }

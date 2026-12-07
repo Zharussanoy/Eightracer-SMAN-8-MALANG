@@ -11,7 +11,14 @@ export interface SiswaRingkas {
   nama: string;
   nisn: string;
   kelas: string;
-  status_eligible: boolean;
+  status_eligible: boolean | null;
+}
+
+export interface PrestasiSiswa {
+  nama_kompetisi: string;
+  tingkat: string;
+  peringkat: string;
+  tahun: number | null;
 }
 
 export interface ProfilSiswa extends SiswaRingkas {
@@ -20,7 +27,7 @@ export interface ProfilSiswa extends SiswaRingkas {
   nilai_tka: number | null;
   peringkat_eligible: number | null;
   kuota_eligible: number | null;
-  prestasi_terverifikasi: readonly { nama_kompetisi: string; tingkat: string; peringkat: string; tahun: number }[];
+  prestasi_terverifikasi: readonly PrestasiSiswa[];
 }
 
 export interface PerguruanTinggi {

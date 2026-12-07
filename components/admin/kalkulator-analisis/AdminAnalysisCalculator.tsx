@@ -1,9 +1,13 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { ChevronDown } from "lucide-react";
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
-import { labelKepercayaan, type HasilPilihan, type OperatorRole, type ProfilSiswa, type Riwayat, type SnapshotPilihan } from "./calculator";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useUser } from "@/context/UserContext";
+import { labelKepercayaan, type HasilPilihan, type OperatorRole, type ProfilSiswa, type Riwayat, type SiswaRingkas, type SnapshotPilihan } from "./calculator";
+import { cariSiswaKalkulator, labelPrestasi } from "./profile-api";
+import { useProfilKalkulator } from "./use-student-profile";
 import {
   DAFTAR_PTN, DAFTAR_PRODI, KELAS_AKTIF, TAHUN_AKTIF, cariSiswa, hitung,
   infoProdi, listProdi, pilihanTersimpan, profilSiswa, rekapAdmin, riwayatSiswa,
@@ -42,8 +46,10 @@ function Data({ label, children }: { label: string; children: ReactNode }) {
   return <div className="grid min-w-0 gap-2"><dt className="font-semibold">{label}</dt><dd className="min-h-12 rounded-xl bg-[#F1F1F1] px-4 py-3 text-sm text-slate-700">{children}</dd></div>;
 }
 
-function Status({ eligible }: { eligible: boolean }) {
-  return <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${eligible ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-900"}`}>{eligible ? "Eligible" : "Tidak eligible"}</span>;
+function Status({ eligible }: { eligible: boolean | null }) {
+  const tone = eligible === null ? "bg-slate-100 text-slate-700" : eligible ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-900";
+  const label = eligible === null ? "Belum ditetapkan" : eligible ? "Eligible" : "Tidak eligible";
+  return <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${tone}`}>{label}</span>;
 }
 
 function StudentCard({ siswa }: { siswa: ProfilSiswa }) {
@@ -55,8 +61,8 @@ function StudentCard({ siswa }: { siswa: ProfilSiswa }) {
       </div>
       <dl className="grid gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2"><Data label="Nama">{siswa.nama}</Data></div>
-        <Data label="NISN">{siswa.nisn}</Data>
-        <Data label="Kelas terakhir">{siswa.kelas}</Data>
+        <Data label="NISN">{siswa.nisn || "—"}</Data>
+        <Data label="Kelas terakhir">{siswa.kelas || "—"}</Data>
         <Data label="Rata-rata rapor semester 1–5">{format(siswa.rata_rapor_semester_1_5)}</Data>
         <Data label="Peringkat eligible">
           <Status eligible={siswa.status_eligible} />
@@ -70,9 +76,9 @@ function StudentCard({ siswa }: { siswa: ProfilSiswa }) {
           <Data label="Prestasi terverifikasi">
             {siswa.prestasi_terverifikasi.length ? (
               <ol className="list-outside list-decimal space-y-2 pl-5">
-                {siswa.prestasi_terverifikasi.map((prestasi) => (
-                  <li key={`${prestasi.nama_kompetisi}-${prestasi.tahun}`} className="list-item pl-1 wrap-break-word">
-                    {prestasi.peringkat} · {prestasi.nama_kompetisi} · {prestasi.tingkat} · {prestasi.tahun}
+                {siswa.prestasi_terverifikasi.map((prestasi, index) => (
+                  <li key={`${prestasi.nama_kompetisi}-${index}`} className="list-item pl-1 wrap-break-word">
+                    {labelPrestasi(prestasi)}
                   </li>
                 ))}
               </ol>
@@ -85,20 +91,56 @@ function StudentCard({ siswa }: { siswa: ProfilSiswa }) {
   );
 }
 
-function StudentPicker({ selected, onSelect }: { selected: number | null; onSelect: (id: number) => void }) {
-  const [search, setSearch] = useState(() => selected === null ? "" : profilSiswa(selected)?.nama ?? "");
+function StudentPicker({ selected, onSelect, demo }: {
+  selected: SiswaRingkas | null; onSelect: (siswa: SiswaRingkas) => void; demo: boolean;
+}) {
+  const [search, setSearch] = useState(selected?.nama ?? "");
   const [kelas, setKelas] = useState("");
   const [open, setOpen] = useState(false);
+  const [kelasApi, setKelasApi] = useState<string[]>([]);
+  const [lookup, setLookup] = useState<{ key: string; matches: SiswaRingkas[] | null } | null>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const query = search.trim();
-  const firstPage = open && query ? cariSiswa({ search: query, page: 1, kelas }) : null;
-  // The local directory is small. Collect its paged matches without exposing page controls.
-  const matches = firstPage ? [
+  const showMatches = open && query !== "";
+  const key = JSON.stringify([query, kelas]);
+
+  useEffect(() => {
+    if (demo) return;
+    const controller = new AbortController();
+    cariSiswaKalkulator("", "", controller.signal).then((result) => {
+      if (!controller.signal.aborted) setKelasApi(result.kelas);
+    }).catch(() => { /* Search can still run across all classes. */ });
+    return () => controller.abort();
+  }, [demo]);
+
+  useEffect(() => {
+    if (demo || !showMatches) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      cariSiswaKalkulator(query, kelas, controller.signal).then((result) => {
+        if (!controller.signal.aborted) setLookup({ key, matches: result.data });
+      }).catch(() => {
+        if (!controller.signal.aborted) setLookup({ key, matches: null });
+      });
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [demo, showMatches, query, kelas, key]);
+
+  const firstPage = demo && showMatches ? cariSiswa({ search: query, page: 1, kelas }) : null;
+  const mockMatches = firstPage ? [
     ...firstPage.data,
     ...Array.from({ length: firstPage.last_page - 1 }, (_, index) =>
       cariSiswa({ search: query, page: index + 2, kelas }).data
     ).flat(),
   ] : [];
+  const liveMatches = lookup?.key === key ? lookup : null;
+  const matches = demo ? mockMatches : liveMatches?.matches ?? [];
+  const searching = !demo && liveMatches === null;
+  const searchFailed = !demo && liveMatches?.matches === null;
+  const kelasOptions = demo ? KELAS_AKTIF : kelasApi;
 
   return (
     <section className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4">
@@ -106,34 +148,38 @@ function StudentPicker({ selected, onSelect }: { selected: number | null; onSele
         <div className="relative min-w-0"
           onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}
           onKeyDown={(event) => {
-            if (event.key !== "Escape" || !firstPage) return;
+            if (event.key !== "Escape" || !showMatches) return;
             event.preventDefault();
             searchInput.current?.focus();
             setOpen(false);
           }}>
           <label className="grid gap-2 text-sm font-semibold">
             Cari siswa kelas 12
-            <input ref={searchInput} type="search" className={CONTROL} value={search} placeholder="Cari nama atau NISN"
-              autoComplete="off" aria-controls={firstPage ? "kalkulator-hasil-siswa" : undefined}
+            <input ref={searchInput} type="search" maxLength={100} className={CONTROL} value={search} placeholder="Cari nama atau NISN"
+              autoComplete="off" aria-controls={showMatches ? "kalkulator-hasil-siswa" : undefined}
               onFocus={() => setOpen(true)} onChange={(event) => { setSearch(event.target.value); setOpen(true); }} />
           </label>
-          {firstPage && (
+          {showMatches && (
             <div id="kalkulator-hasil-siswa" className="absolute inset-x-0 top-full z-20 mt-2 max-h-60 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
-              {matches.length === 0 ? (
+              {searching ? (
+                <p role="status" className="px-3 py-2 text-sm text-slate-600">Mencari siswa…</p>
+              ) : searchFailed ? (
+                <p role="alert" className="px-3 py-2 text-sm text-red-700">Pencarian gagal. Ketik ulang untuk mencoba lagi.</p>
+              ) : matches.length === 0 ? (
                 <p role="status" className="px-3 py-2 text-sm text-slate-600">Siswa tidak ditemukan.</p>
               ) : (
                 <ul aria-label="Hasil pencarian siswa">
                   {matches.map((siswa) => (
                     <li key={siswa.id}>
-                      <button type="button" aria-pressed={siswa.id === selected}
+                      <button type="button" aria-pressed={siswa.id === selected?.id}
                         className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-purple-50 focus-visible:bg-purple-50"
                         onClick={() => {
-                          onSelect(siswa.id);
+                          onSelect(siswa);
                           setSearch(siswa.nama);
                           searchInput.current?.focus();
                           setOpen(false);
                         }}>
-                        <span><strong className="block">{siswa.nama}</strong><span className="text-xs text-slate-600">{siswa.nisn} · {siswa.kelas}</span></span>
+                        <span><strong className="block">{siswa.nama}</strong><span className="text-xs text-slate-600">{[siswa.nisn, siswa.kelas].filter(Boolean).join(" · ")}</span></span>
                         <Status eligible={siswa.status_eligible} />
                       </button>
                     </li>
@@ -145,7 +191,7 @@ function StudentPicker({ selected, onSelect }: { selected: number | null; onSele
         </div>
         <Select label="Kelas" value={kelas} insetChevron onChange={setKelas}>
           <option value="">Semua kelas 12</option>
-          {KELAS_AKTIF.map((label) => <option key={label}>{label}</option>)}
+          {kelasOptions.map((label) => <option key={label}>{label}</option>)}
         </Select>
       </div>
     </section>
@@ -224,8 +270,8 @@ function pilihanAwal(snapshot?: SnapshotPilihan) {
   return info ? { ptnId: info.perguruan_tinggi.id, prodiId: info.program_studi.id } : EMPTY;
 }
 
-function Simulator({ siswa }: { siswa: ProfilSiswa }) {
-  const snapshot = pilihanTersimpan(siswa.id);
+function Simulator({ siswa, demo }: { siswa: ProfilSiswa; demo: boolean }) {
+  const snapshot = demo ? pilihanTersimpan(siswa.id) : [];
   const [pertama, setPertama] = useState(() => pilihanAwal(snapshot[0]));
   const [kedua, setKedua] = useState(() => pilihanAwal(snapshot[1]));
   const [result, setResult] = useState<Riwayat | null>(null);
@@ -236,7 +282,7 @@ function Simulator({ siswa }: { siswa: ProfilSiswa }) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || !demo) return;
     setResult(null);
     if (!siswa.status_eligible) { setError({ message: "Siswa tidak eligible untuk rasionalisasi SNBP." }); return; }
     if (!pertama.prodiId || !kedua.prodiId) { setError({ message: "Pilih program studi untuk kedua pilihan." }); return; }
@@ -267,14 +313,16 @@ function Simulator({ siswa }: { siswa: ProfilSiswa }) {
   return <>
     <StudentCard siswa={siswa} />
     <form className={`${PANEL} grid gap-6`} onSubmit={submit}>
-      <p className="text-sm text-slate-600">Daya tampung dan peminat berasal dari isian siswa untuk periode {TAHUN_AKTIF}.</p>
+      <p className="text-sm text-slate-600">{demo
+        ? `Daya tampung dan peminat berasal dari isian siswa untuk periode ${TAHUN_AKTIF}.`
+        : "Data pilihan dan perhitungan peluang belum terhubung ke server."}</p>
       <Choice nomor={1} value={pertama} busy={busy} snapshot={pilihan1} setValue={(value) => { setPertama(value); setResult(null); setError(null); }} />
       <Choice nomor={2} value={kedua} busy={busy} snapshot={pilihan2} setValue={(value) => { setKedua(value); setResult(null); setError(null); }} />
       {error && <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">
         <p>{error.message}</p>
         {error.data_kurang?.length ? <ul className="list-disc pl-5">{error.data_kurang.map((item) => <li key={item}>{item}</li>)}</ul> : null}
       </div>}
-      <button className={BUTTON} type="submit" disabled={busy}>{busy ? "Memuat hasil…" : "Hitung Peluang"}</button>
+      <button className={BUTTON} type="submit" disabled={busy || !demo}>{busy ? "Memuat hasil…" : "Hitung Peluang"}</button>
       <div aria-live="polite">{result && <section className="grid gap-4">
         <h3 className="text-xl font-extrabold text-[#5F089E]">Hasil rasionalisasi contoh</h3>
         <ResultGrid hasil={result.hasil} />
@@ -335,11 +383,24 @@ function Rekap() {
 type Tab = "simulator" | "riwayat" | "rekap";
 
 export default function OperatorAnalysisCalculator({ role }: { role: OperatorRole }) {
+  const { currentUser, isLoggedIn, isLoadingAuth } = useUser();
   const [tab, setTab] = useState<Tab>("simulator");
-  const [siswaId, setSiswaId] = useState<number | null>(null);
-  const siswa = siswaId === null ? null : profilSiswa(siswaId);
+  const [selected, setSelected] = useState<SiswaRingkas | null>(null);
+  const realAccount = currentUser.id.startsWith("api-");
+  const demo = !process.env.NEXT_PUBLIC_API_URL && !realAccount;
+  const accountId = !isLoadingAuth && isLoggedIn && realAccount ? currentUser.id : null;
+  const { profile, loading, error, retry } = useProfilKalkulator(selected ? accountId : null, selected?.id);
+  const siswa = demo && selected ? profilSiswa(selected.id) : profile;
   const tabs: Tab[] = role === "admin" ? ["simulator", "riwayat", "rekap"] : ["simulator", "riwayat"];
   const perluSiswa = tab === "simulator" || tab === "riwayat";
+
+  if (!demo && isLoadingAuth) return <p role="status" className={PANEL}>Memuat sesi…</p>;
+  if (!demo && !accountId) {
+    return <section className={`${PANEL} grid gap-3`}>
+      <p>Masuk dengan akun Admin atau Guru untuk membuka data siswa.</p>
+      <Link href="/login" className={`${BUTTON} justify-self-start`}>Masuk</Link>
+    </section>;
+  }
 
   return (
     <section className="grid gap-6" aria-labelledby="kalkulator-analisis-heading">
@@ -354,12 +415,18 @@ export default function OperatorAnalysisCalculator({ role }: { role: OperatorRol
         </div>
       </div>
 
-      {perluSiswa && <StudentPicker selected={siswaId} onSelect={setSiswaId} />}
-      {perluSiswa && !siswa && <p className="rounded-xl bg-purple-50 p-4 text-sm text-slate-700">Pilih siswa kelas 12 untuk melihat {tab === "riwayat" ? "riwayatnya" : "profil dan pilihan prodi"}.</p>}
-      {tab === "simulator" && siswa && <Simulator key={siswa.id} siswa={siswa} />}
+      {perluSiswa && <StudentPicker selected={selected} onSelect={setSelected} demo={demo} />}
+      {perluSiswa && !selected && <p className="rounded-xl bg-purple-50 p-4 text-sm text-slate-700">Pilih siswa kelas 12 untuk melihat {tab === "riwayat" ? "riwayatnya" : "profil dan pilihan prodi"}.</p>}
+      {perluSiswa && loading && <p role="status" className={PANEL}>Memuat Data Siswa…</p>}
+      {perluSiswa && error && <div role="alert" className={`${PANEL} grid gap-3`}>
+        <p>Data siswa gagal diambil dari server.</p>
+        <button type="button" onClick={retry} className={`${BUTTON} justify-self-start`}>Coba lagi</button>
+      </div>}
+      {tab === "simulator" && siswa && <Simulator key={siswa.id} siswa={siswa} demo={demo} />}
       {tab === "riwayat" && siswa && <section className={`${PANEL} grid gap-4`}>
         <h3 className="text-2xl font-extrabold text-[#5F089E]">Riwayat {siswa.nama}</h3>
-        <History rows={riwayatSiswa(siswa.id)} empty="Belum ada riwayat rasionalisasi untuk siswa ini." />
+        {demo ? <History rows={riwayatSiswa(siswa.id)} empty="Belum ada riwayat rasionalisasi untuk siswa ini." />
+          : <p className="text-sm text-slate-600">Riwayat simulasi siswa belum terhubung ke server.</p>}
       </section>}
       {tab === "rekap" && role === "admin" && <Rekap />}
     </section>
