@@ -87,7 +87,7 @@ test("analitik sekolah menjaga cakupan, kode filter, nol dan null", () => {
   assert.equal(result.school.admittedAlumni, 5);
   assert.equal(result.school.admissions, 6);
   assert.equal(result.school.allAid, 4);
-  assert.equal(result.recipients, 2);
+  assert.equal(result.recipients, 4);
   assert.equal(result.kipk, 3);
   assert.equal(result.measuredAlumni, 0);
   assert.equal(result.ukt.minimum, null);

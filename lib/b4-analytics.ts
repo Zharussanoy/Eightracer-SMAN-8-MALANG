@@ -62,7 +62,7 @@ export function parseSchoolAnalytics(payload: unknown): AnalyticsData {
   const filters = row(data.filters);
   return {
     asOf: text(data.as_of),
-    total: count(summary.alumni), recipients: count(summary.scholarship_non_kip), kipk: count(summary.kip),
+    total: count(summary.alumni), recipients: count(summary.all_aid), kipk: count(summary.kip),
     school: { admittedAlumni: count(summary.admitted_alumni), admissions: count(summary.admissions), allAid: count(summary.all_aid) },
     scholarshipOptions: rows(filters.scholarships).map(item => ({ value: label(item.value), label: label(item.label) })),
     distribution: rows(data.scholarships).map(item => ({ id: null, label: label(item.label), count: count(item.count) })),

@@ -53,6 +53,8 @@ export default function AdminAlumniTable({
 
   useEffect(() => {
     if (!viewCertAlumni) {
+      // Clear a previous alumni detail when the certificate modal closes.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setDetailAlumni(null);
       return;
     }
@@ -91,23 +93,6 @@ export default function AdminAlumniTable({
 
     return [{ value: "SEMUA", label: "Pilih Kampus (Semua)" }, ...dynamicOptions];
   }, [alumniList]);
-
-  const handleExportPDF = async () => {
-    try {
-      setIsExporting(true);
-      await exportToPDF(
-        filteredAlumni,
-        filterJalur,
-        "2025/2026",
-        filterKategoriPt
-      );
-    } catch (err) {
-      console.error("Gagal export PDF:", err);
-      alert("Gagal mengunduh laporan PDF. Silakan coba lagi.");
-    } finally {
-      setIsExporting(false);
-    }
-  };
 
   // 2. Logika Pemfilteran Data Alumni
   const filteredAlumni = useMemo(() => {
@@ -160,6 +145,18 @@ export default function AdminAlumniTable({
     filterJalur,
     filterKipk,
   ]);
+
+  const handleExportPDF = async () => {
+    try {
+      setIsExporting(true);
+      await exportToPDF(filteredAlumni, filterJalur, "2025/2026", filterKategoriPt);
+    } catch (err) {
+      console.error("Gagal export PDF:", err);
+      alert("Gagal mengunduh laporan PDF. Silakan coba lagi.");
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   return (
     <section className="space-y-6 animate-in fade-in duration-300">

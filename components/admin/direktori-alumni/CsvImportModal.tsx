@@ -94,8 +94,8 @@ export default function CsvImportModal({
 
       setImportResult(json);
       setImportStep(3);
-    } catch (err: any) {
-      setImportError(err.message || "Import gagal.");
+    } catch (err: unknown) {
+      setImportError(err instanceof Error ? err.message : "Import gagal.");
     } finally {
       setIsProcessing(false);
     }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo } from "react";
 import {
   Search,
   ChevronDown,
@@ -71,31 +71,22 @@ export default function AdminB1TableSection({
     return dynamicKecerdasan.length > 0 ? ["Semua Kecerdasan", ...dynamicKecerdasan] : MULTIPLE_INTELLIGENCES_OPTIONS;
   }, [students]);
 
-  // Auto-reset filter if selected option is no longer present in imported data
-  useEffect(() => {
-    if (filterState.kelas !== "Semua Kelas" && !kelasOptions.includes(filterState.kelas)) {
-      setFilterState((prev) => ({ ...prev, kelas: "Semua Kelas" }));
-    }
-  }, [kelasOptions, filterState.kelas]);
-
-  useEffect(() => {
-    if (filterState.riasec !== "Semua RIASEC" && !riasecOptions.includes(filterState.riasec)) {
-      setFilterState((prev) => ({ ...prev, riasec: "Semua RIASEC" }));
-    }
-  }, [riasecOptions, filterState.riasec]);
-
-  useEffect(() => {
-    if (filterState.kecerdasan !== "Semua Kecerdasan" && !kecerdasanOptions.includes(filterState.kecerdasan)) {
-      setFilterState((prev) => ({ ...prev, kecerdasan: "Semua Kecerdasan" }));
-    }
-  }, [kecerdasanOptions, filterState.kecerdasan]);
+  const effectiveFilterState = useMemo<B1FilterState>(() => ({
+    ...filterState,
+    kelas: filterState.kelas === "Semua Kelas" || kelasOptions.includes(filterState.kelas)
+      ? filterState.kelas : "Semua Kelas",
+    riasec: filterState.riasec === "Semua RIASEC" || riasecOptions.includes(filterState.riasec)
+      ? filterState.riasec : "Semua RIASEC",
+    kecerdasan: filterState.kecerdasan === "Semua Kecerdasan" || kecerdasanOptions.includes(filterState.kecerdasan)
+      ? filterState.kecerdasan : "Semua Kecerdasan",
+  }), [filterState, kelasOptions, riasecOptions, kecerdasanOptions]);
 
   // Filter logic
   const filteredStudents = useMemo(() => {
     return students.filter((item) => {
       // Search check
-      if (filterState.search.trim()) {
-        const query = filterState.search.toLowerCase();
+      if (effectiveFilterState.search.trim()) {
+        const query = effectiveFilterState.search.toLowerCase();
         const matchNisn = item.nisn.toLowerCase().includes(query);
         const matchNama = item.nama.toLowerCase().includes(query);
         const matchKelas = item.kelas.toLowerCase().includes(query);
@@ -105,33 +96,33 @@ export default function AdminB1TableSection({
 
       // Kecerdasan filter
       if (
-        filterState.kecerdasan !== "Semua Kecerdasan" &&
+        effectiveFilterState.kecerdasan !== "Semua Kecerdasan" &&
         !item.kecerdasanMajemuk
           .toLowerCase()
-          .includes(filterState.kecerdasan.toLowerCase())
+          .includes(effectiveFilterState.kecerdasan.toLowerCase())
       ) {
         return false;
       }
 
       // RIASEC filter
       if (
-        filterState.riasec !== "Semua RIASEC" &&
-        item.riasec !== filterState.riasec
+        effectiveFilterState.riasec !== "Semua RIASEC" &&
+        item.riasec !== effectiveFilterState.riasec
       ) {
         return false;
       }
 
       // Kelas filter
       if (
-        filterState.kelas !== "Semua Kelas" &&
-        item.kelas !== filterState.kelas
+        effectiveFilterState.kelas !== "Semua Kelas" &&
+        item.kelas !== effectiveFilterState.kelas
       ) {
         return false;
       }
 
       return true;
     });
-  }, [students, filterState]);
+  }, [students, effectiveFilterState]);
 
   // Pagination calculation
   const totalItems = filteredStudents.length;
@@ -162,7 +153,7 @@ export default function AdminB1TableSection({
             <Search className="w-4 h-4 text-slate-400 shrink-0" />
             <input
               type="text"
-              value={filterState.search}
+              value={effectiveFilterState.search}
               onChange={(e) => {
                 setFilterState((prev) => ({ ...prev, search: e.target.value }));
                 setCurrentPage(1);
@@ -170,7 +161,7 @@ export default function AdminB1TableSection({
               placeholder="Cari NISN, nama, atau kelas..."
               className="w-full bg-transparent text-slate-800 placeholder:text-slate-400 text-sm font-normal outline-none"
             />
-            {filterState.search && (
+            {effectiveFilterState.search && (
               <button
                 type="button"
                 onClick={() => setFilterState((prev) => ({ ...prev, search: "" }))}
@@ -185,13 +176,13 @@ export default function AdminB1TableSection({
         {/* Dropdown: Multiple Intelligences */}
         <div className="sm:col-span-1 lg:col-span-3 relative">
           <select
-            value={filterState.kecerdasan}
+            value={effectiveFilterState.kecerdasan}
             onChange={(e) => {
               setFilterState((prev) => ({ ...prev, kecerdasan: e.target.value }));
               setCurrentPage(1);
             }}
             className={`w-full h-11 appearance-none bg-white border border-slate-200 rounded-xl px-3.5 pr-9 text-xs sm:text-sm font-normal outline-none cursor-pointer transition-colors hover:border-purple-300 focus:border-[#5F089E] ${
-              filterState.kecerdasan === "Semua Kecerdasan"
+              effectiveFilterState.kecerdasan === "Semua Kecerdasan"
                 ? "text-slate-500"
                 : "text-slate-800 font-medium"
             }`}
@@ -208,13 +199,13 @@ export default function AdminB1TableSection({
         {/* Dropdown: RIASEC */}
         <div className="sm:col-span-1 lg:col-span-2 relative">
           <select
-            value={filterState.riasec}
+            value={effectiveFilterState.riasec}
             onChange={(e) => {
               setFilterState((prev) => ({ ...prev, riasec: e.target.value }));
               setCurrentPage(1);
             }}
             className={`w-full h-11 appearance-none bg-white border border-slate-200 rounded-xl px-3.5 pr-8 text-xs sm:text-sm font-normal outline-none cursor-pointer transition-colors hover:border-purple-300 focus:border-[#5F089E] ${
-              filterState.riasec === "Semua RIASEC"
+              effectiveFilterState.riasec === "Semua RIASEC"
                 ? "text-slate-500"
                 : "text-slate-800 font-medium"
             }`}
@@ -231,13 +222,13 @@ export default function AdminB1TableSection({
         {/* Dropdown: Kelas */}
         <div className="sm:col-span-1 lg:col-span-2 relative">
           <select
-            value={filterState.kelas}
+            value={effectiveFilterState.kelas}
             onChange={(e) => {
               setFilterState((prev) => ({ ...prev, kelas: e.target.value }));
               setCurrentPage(1);
             }}
             className={`w-full h-11 appearance-none bg-white border border-slate-200 rounded-xl px-3.5 pr-8 text-xs sm:text-sm font-normal outline-none cursor-pointer transition-colors hover:border-purple-300 focus:border-[#5F089E] ${
-              filterState.kelas === "Semua Kelas"
+              effectiveFilterState.kelas === "Semua Kelas"
                 ? "text-slate-500"
                 : "text-slate-800 font-medium"
             }`}

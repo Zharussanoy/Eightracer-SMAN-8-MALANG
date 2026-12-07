@@ -36,7 +36,7 @@ export default function SiswaB1Navbar({ currentStudent }: SiswaB1NavbarProps) {
   const kelas =
     currentStudent?.kelas ||
     authUser?.profil?.kelas ||
-    (currentUser as any)?.kelas ||
+    currentUser?.kelas ||
     "-";
 
   const initials =
@@ -53,7 +53,7 @@ export default function SiswaB1Navbar({ currentStudent }: SiswaB1NavbarProps) {
   const nisn =
     currentStudent?.nisn ||
     authUser?.profil?.nisn ||
-    (currentUser as any)?.nisn ||
+    currentUser?.nisn ||
     "-";
 
   const roleTag = `Murid ${kelas}`;

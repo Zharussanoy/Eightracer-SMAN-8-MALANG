@@ -189,26 +189,41 @@ interface ProvinceFeatureItem {
 const SVG_WIDTH = 900;
 const SVG_HEIGHT = 550;
 
+interface AlumniProvinceStatistic {
+  provinsi: string;
+  persentase?: number | null;
+  total_alumni?: number | null;
+  kampus?: Array<{
+    perguruan_tinggi_id: number;
+    nama_pt: string;
+    total_alumni: number;
+    prodi_favorit?: string | null;
+  }>;
+}
+
+interface AlumniStatisticsResponse {
+  per_provinsi?: AlumniProvinceStatistic[];
+}
+
 export default function AlumniMapChart() {
   const [selectedProvince, setSelectedProvince] = useState<string | null>(null);
 
     const [persebaranData, setPersebaranData] = useState<Record<string, ProvinsiData>>(dataPersebaran);
-    const [isLoadingStatistik, setIsLoadingStatistik] = useState(false);
+    const [isLoadingStatistik, setIsLoadingStatistik] = useState(Boolean(process.env.NEXT_PUBLIC_API_URL));
 
     useEffect(() => {
         const API_URL = process.env.NEXT_PUBLIC_API_URL;
         if (!API_URL) return;
 
-        setIsLoadingStatistik(true);
         fetch(`${API_URL}/alumni/statistik`, { headers: { Accept: 'application/json' } })
             .then((res) => (res.ok ? res.json() : Promise.reject(res)))
-            .then((json) => {
+            .then((json: AlumniStatisticsResponse) => {
                 const mapped: Record<string, ProvinsiData> = {};
-                (json.per_provinsi || []).forEach((prov: any) => {
+                (json.per_provinsi || []).forEach((prov) => {
                     mapped[prov.provinsi] = {
                         persentase: prov.persentase ?? 0,
                         totalAlumni: prov.total_alumni ?? 0,
-                        kampus: (prov.kampus || []).map((k: any) => ({
+                        kampus: (prov.kampus || []).map((k) => ({
                             id: k.perguruan_tinggi_id,
                             nama: k.nama_pt,
                             alumni: k.total_alumni,

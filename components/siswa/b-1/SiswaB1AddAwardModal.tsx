@@ -30,6 +30,8 @@ export const SiswaB1AddAwardModal: React.FC<SiswaB1AddAwardModalProps> = ({
 
   useEffect(() => {
     if (initialAward) {
+      // Reset the editable form when its selected award or modal visibility changes.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setJudul(initialAward.judul || "");
       setPenyelenggara(initialAward.penyelenggara || "");
       setBulan(initialAward.waktuBulan || "November");

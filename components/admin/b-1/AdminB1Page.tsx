@@ -41,13 +41,11 @@ export default function AdminB1Page() {
   const [hasVisitedWali, setHasVisitedWali] = useState(false);
   const [hasVisitedSubviews, setHasVisitedSubviews] = useState(false);
 
-  useEffect(() => {
-    if (activeTab === "Mengelola Wali Kelas") {
-      setHasVisitedWali(true);
-    } else if (activeTab !== "Pusat Manajemen Data") {
-      setHasVisitedSubviews(true);
-    }
-  }, [activeTab]);
+  const handleTabChange = (tab: B1Tab) => {
+    setActiveTab(tab);
+    if (tab === "Mengelola Wali Kelas") setHasVisitedWali(true);
+    else if (tab !== "Pusat Manajemen Data") setHasVisitedSubviews(true);
+  };
 
   const fetchStudentsFromBackend = async (): Promise<StudentB1[]> => {
     const cached = getB1Cache<StudentB1[]>("admin:students");
@@ -125,6 +123,8 @@ export default function AdminB1Page() {
 
   useEffect(() => {
     if (!ready) return;
+    // Keep this effect: it hydrates the local cache immediately, then refreshes from the API.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void fetchStudentsFromBackend();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
@@ -245,6 +245,7 @@ export default function AdminB1Page() {
         diperbarui?: number;
         berhasil?: number;
         gagal?: number;
+        error_detail?: Array<{ baris: number; pesan: string }>;
       }>("/siswa/import", {
         method: "POST",
         body: formData,
@@ -266,7 +267,7 @@ export default function AdminB1Page() {
           : null
       );
       if (importRes?.gagal && importRes.gagal > 0 && (importRes?.berhasil ?? 0) === 0) {
-        const firstError = (importRes as any)?.error_detail?.[0];
+        const firstError = importRes.error_detail?.[0];
         const errorMsg = firstError?.pesan ? ` Baris ${firstError.baris}: ${firstError.pesan}` : "";
         setToastMessage(`Gagal mengimpor berkas ${uploadedFile.name}.${errorMsg}`);
         return;
@@ -332,7 +333,7 @@ export default function AdminB1Page() {
       <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         <AdminB1Breadcrumb activeTab={activeTab} />
         <AdminB1Header activeTab={activeTab} />
-        <AdminB1Tabs activeTab={activeTab} onTabChange={setActiveTab} />
+        <AdminB1Tabs activeTab={activeTab} onTabChange={handleTabChange} />
 
         <div className={activeTab === "Pusat Manajemen Data" ? "" : "hidden"}>
           <AdminB1UploadSection
@@ -374,7 +375,7 @@ export default function AdminB1Page() {
             <AdminB1Subviews
               activeTab={activeTab}
               students={students}
-              onNavigateToData={() => setActiveTab("Pusat Manajemen Data")}
+              onNavigateToData={() => handleTabChange("Pusat Manajemen Data")}
               onShowToast={(msg) => {
                 setToastMessage(msg);
                 setTimeout(() => setToastMessage(null), 5000);

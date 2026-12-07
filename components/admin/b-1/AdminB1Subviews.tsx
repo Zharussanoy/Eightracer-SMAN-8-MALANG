@@ -220,19 +220,14 @@ export default function AdminB1Subviews({
     };
   }, [activeTab, students]);
 
-  // Pilih siswa pertama secara otomatis untuk pratinjau Surat Rekomendasi jika ada data siswa
-  useEffect(() => {
-    if (effectiveStudents.length > 0) {
-      const exists = effectiveStudents.some((s) => s.id === selectedLetterStudentId);
-      if (!selectedLetterStudentId || !exists) {
-        setSelectedLetterStudentId(effectiveStudents[0].id);
-      }
-    }
-  }, [effectiveStudents, selectedLetterStudentId]);
+  // Derive a safe preview target so removing a student does not require a setState effect.
+  const effectiveLetterStudentId = effectiveStudents.some((s) => s.id === selectedLetterStudentId)
+    ? selectedLetterStudentId
+    : effectiveStudents[0]?.id ?? "";
 
   // Muat detail Surat Rekomendasi siswa terpilih dari backend (/api/admin/validasi-rekomendasi/{id})
   useEffect(() => {
-    if (!selectedLetterStudentId) return;
+    if (!effectiveLetterStudentId) return;
     let active = true;
     (async () => {
       try {
@@ -257,7 +252,7 @@ export default function AdminB1Subviews({
             terkunci_permanen?: boolean;
             tanggal_terbit?: string;
           };
-        }>(`/admin/validasi-rekomendasi/${selectedLetterStudentId}`);
+        }>(`/admin/validasi-rekomendasi/${effectiveLetterStudentId}`);
         if (!active || !res) return;
 
         setIsLocked(Boolean(res.status_validasi?.terkunci_permanen));
@@ -292,7 +287,7 @@ export default function AdminB1Subviews({
     return () => {
       active = false;
     };
-  }, [selectedLetterStudentId, activeTab]);
+  }, [effectiveLetterStudentId, activeTab]);
 
   // Sinkronisasi daftar Guru BK dari backend (/api/admin/guru-bk)
   useEffect(() => {
@@ -334,9 +329,9 @@ export default function AdminB1Subviews({
 
   // ── Validasi handlers ──
   const handleValidateLock = async () => {
-    if (!selectedLetterStudentId) return;
+    if (!effectiveLetterStudentId) return;
     try {
-      await apiRequest(`/admin/validasi-rekomendasi/${selectedLetterStudentId}/validasi-kunci`, {
+      await apiRequest(`/admin/validasi-rekomendasi/${effectiveLetterStudentId}/validasi-kunci`, {
         method: "POST",
         body: {
           nomor_sk: letterData.nomorSurat !== "-" ? letterData.nomorSurat : undefined,
@@ -352,9 +347,9 @@ export default function AdminB1Subviews({
     }
   };
   const handleSaveDraft = async () => {
-    if (!selectedLetterStudentId) return;
+    if (!effectiveLetterStudentId) return;
     try {
-      await apiRequest(`/admin/validasi-rekomendasi/${selectedLetterStudentId}/draft`, {
+      await apiRequest(`/admin/validasi-rekomendasi/${effectiveLetterStudentId}/draft`, {
         method: "PUT",
         body: {
           nomor_sk: letterData.nomorSurat !== "-" ? letterData.nomorSurat : undefined,
@@ -724,7 +719,7 @@ export default function AdminB1Subviews({
             <div className="flex flex-wrap items-center gap-2">
               {effectiveStudents.length > 0 && (
                 <select
-                  value={selectedLetterStudentId}
+                  value={effectiveLetterStudentId}
                   onChange={(e) => setSelectedLetterStudentId(e.target.value)}
                   className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white text-slate-800 border border-purple-200 focus:outline-none focus:border-[#5F089E]"
                 >
@@ -747,9 +742,9 @@ export default function AdminB1Subviews({
 
             <button
               type="button"
-              disabled={isLocked || !selectedLetterStudentId}
+              disabled={isLocked || !effectiveLetterStudentId}
               onClick={() => setShowLetterEditor(true)}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${isLocked || !selectedLetterStudentId
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${isLocked || !effectiveLetterStudentId
                 ? "bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed"
                 : "bg-purple-50 hover:bg-purple-100 text-[#5F089E] border border-purple-200 hover:border-purple-300 shadow-sm"
                 }`}
@@ -759,7 +754,7 @@ export default function AdminB1Subviews({
             </button>
           </div>
 
-          {effectiveStudents.length === 0 && !selectedLetterStudentId ? (
+          {effectiveStudents.length === 0 && !effectiveLetterStudentId ? (
             <div className="py-12 text-center text-sm text-slate-500">
               Belum ada data murid yang diimpor. Silakan unggah berkas Excel murid pada tab Pusat Manajemen Data terlebih dahulu.
             </div>
