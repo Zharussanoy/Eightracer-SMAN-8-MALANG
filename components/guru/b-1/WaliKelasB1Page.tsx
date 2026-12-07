@@ -387,12 +387,10 @@ export default function WaliKelasB1Page() {
               student.profilDetail?.mapelPilihan ||
               [],
             riasec: {
-
               kode:
                 res.minat_dan_bakat?.riasec?.kode_riasec ||
                 res.minat_dan_bakat?.riasec?.label?.split(" ")[0] ||
                 "-",
-
               label:
                 res.minat_dan_bakat?.riasec?.label ||
                 student.profilDetail?.riasec.label ||

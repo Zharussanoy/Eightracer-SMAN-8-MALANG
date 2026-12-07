@@ -51,7 +51,6 @@ export default function AdminB1TableSection({
     const dynamicRiasec = Array.from(
       new Set(
         students
-
           .flatMap((s) =>
             (s.riasec || "")
               .split(",")

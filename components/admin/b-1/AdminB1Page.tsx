@@ -13,7 +13,7 @@ import AdminB1StudentDetailModal from "./AdminB1StudentDetailModal";
 import AdminB1Subviews from "./AdminB1Subviews";
 import AdminB1WaliKelasSection from "./AdminB1WaliKelasSection";
 import { B1Tab, RiasecType, StudentB1, UploadedFileState } from "./types";
-import { CheckCircle2, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, X } from "lucide-react";
 import Footer from "@/components/shared/Footer";
 
 function mapRiasecType(raw?: string | null): string {
@@ -68,6 +68,7 @@ export default function AdminB1Page() {
   const [selectedStudent, setSelectedStudent] = useState<StudentB1 | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toastIsError, setToastIsError] = useState(false);
   const [hasVisitedWali, setHasVisitedWali] = useState(false);
   const [hasVisitedSubviews, setHasVisitedSubviews] = useState(false);
 
@@ -275,17 +276,29 @@ export default function AdminB1Page() {
         diperbarui?: number;
         berhasil?: number;
         gagal?: number;
+        error_detail?: Array<{ baris?: number; nisn?: string; pesan?: string }>;
       }>("/siswa/import", {
         method: "POST",
         body: formData,
       });
 
-      const updatedList = await fetchStudentsFromBackend();
       const importedCount =
         (importRes?.berhasil_baru ?? 0) + (importRes?.diperbarui ?? 0) ||
-        importRes?.berhasil ||
-        updatedList.length;
+        (importRes?.berhasil ?? 0);
 
+      if (importedCount === 0 || (importRes?.gagal && importRes.gagal > 0 && (importRes?.berhasil ?? 0) === 0)) {
+        const firstError = importRes?.error_detail?.[0];
+        const errorMsg = firstError?.pesan
+          ? ` ${firstError.pesan}`
+          : importRes?.message
+            ? ` ${importRes.message}`
+            : " Pastikan format kolom Excel sesuai.";
+        setToastIsError(true);
+        setToastMessage(`Gagal mengimpor berkas ${uploadedFile.name}.${errorMsg}`);
+        return;
+      }
+
+      await fetchStudentsFromBackend();
       setUploadedFile((prev) =>
         prev
           ? {
@@ -295,12 +308,6 @@ export default function AdminB1Page() {
           }
           : null
       );
-      if (importRes?.gagal && importRes.gagal > 0 && (importRes?.berhasil ?? 0) === 0) {
-        const firstError = (importRes as any)?.error_detail?.[0];
-        const errorMsg = firstError?.pesan ? ` Baris ${firstError.baris}: ${firstError.pesan}` : "";
-        setToastMessage(`Gagal mengimpor berkas ${uploadedFile.name}.${errorMsg}`);
-        return;
-      }
 
       const jenisLabel =
         importRes?.jenis_import === "nilai_rapor"
@@ -308,10 +315,12 @@ export default function AdminB1Page() {
           : importRes?.jenis_import === "asesmen"
             ? "Asesmen RIASEC & MI"
             : "Biodata Murid";
+      setToastIsError(false);
       setToastMessage(
         `Sukses! Berkas ${jenisLabel} (${uploadedFile.name} — ${importedCount} baris) berhasil diimpor & diproses oleh RecommendationEngine.`
       );
     } catch (err) {
+      setToastIsError(true);
       setToastMessage(
         getErrorMessage(
           err,
@@ -341,10 +350,24 @@ export default function AdminB1Page() {
     >
       {/* Global Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-24 right-4 z-50 max-w-md bg-white border border-[#E9E9E9] rounded-2xl shadow-xl p-4 flex items-center justify-between gap-3 animate-in slide-in-from-top-4 duration-300">
+        <div
+          className={`fixed top-24 right-4 z-50 max-w-md bg-white border rounded-2xl shadow-xl p-4 flex items-center justify-between gap-3 animate-in slide-in-from-top-4 duration-300 ${
+            toastIsError ? "border-red-200" : "border-[#E9E9E9]"
+          }`}
+        >
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-              <CheckCircle2 className="w-5 h-5" />
+            <div
+              className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                toastIsError
+                  ? "bg-red-50 text-red-600"
+                  : "bg-emerald-50 text-emerald-600"
+              }`}
+            >
+              {toastIsError ? (
+                <AlertCircle className="w-5 h-5" />
+              ) : (
+                <CheckCircle2 className="w-5 h-5" />
+              )}
             </div>
             <p className="text-xs font-medium text-[#1E1E1E]">{toastMessage}</p>
           </div>
@@ -385,6 +408,7 @@ export default function AdminB1Page() {
           <div className={activeTab === "Mengelola Wali Kelas" ? "" : "hidden"}>
             <AdminB1WaliKelasSection
               onShowToast={(msg) => {
+                setToastIsError(msg.toLowerCase().startsWith("gagal"));
                 setToastMessage(msg);
                 setTimeout(() => setToastMessage(null), 5000);
               }}
@@ -406,6 +430,7 @@ export default function AdminB1Page() {
               students={students}
               onNavigateToData={() => setActiveTab("Pusat Manajemen Data")}
               onShowToast={(msg) => {
+                setToastIsError(msg.toLowerCase().startsWith("gagal"));
                 setToastMessage(msg);
                 setTimeout(() => setToastMessage(null), 5000);
               }}
