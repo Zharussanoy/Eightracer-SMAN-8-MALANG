@@ -27,11 +27,12 @@ async function handle(request: NextRequest, context: Context) {
     if (!integer(id) || request.nextUrl.search) throw new AuthError(422, "ID alumni tidak valid.");
     const method = request.method;
     const template = method === "GET" && action.length === 1 && action[0] === "progress-template";
+    const admission = method === "PUT" && action.length === 1 && action[0] === "admission";
     const create = method === "POST" && action.length === 1 && action[0] === "college-progress";
     const edit = ["PUT", "DELETE"].includes(method) && action.length === 2 && action[0] === "college-progress" && integer(action[1]);
     const preview = method === "POST" && action.length === 1 && action[0] === "progress-imports";
     const commit = method === "POST" && action.length === 3 && action[0] === "progress-imports" && uuid(action[1]) && action[2] === "commit";
-    if (!template && !create && !edit && !preview && !commit) throw new AuthError(404, "Operasi alumni tidak ditemukan.");
+    if (!template && !admission && !create && !edit && !preview && !commit) throw new AuthError(404, "Operasi alumni tidak ditemukan.");
     let body: BodyInit | undefined;
     if (preview) {
       const origin = request.headers.get("origin");
@@ -49,7 +50,9 @@ async function handle(request: NextRequest, context: Context) {
       let value: unknown;
       try { value = JSON.parse(new TextDecoder().decode(await bytes(request, 64 * 1024))); } catch (error) { if (error instanceof AuthError) throw error; throw new AuthError(400, "JSON tidak valid."); }
       if (!value || typeof value !== "object" || Array.isArray(value)) throw new AuthError(422, "Isian progres tidak valid.");
-      const keys = commit ? ["commit_digest"] : method === "DELETE" ? [] : ["periode", "semester", "status_pendidikan", "tanggal_update", "ipk_terkini", "penerima_kipk", "nominal_ukt", "nominal_ipi", "beasiswa"];
+      const keys = commit ? ["commit_digest"] : admission
+        ? ["perguruan_tinggi_id", "strata_pendidikan", "program_studi", "jalur_masuk", "sub_jalur_mandiri", "pilihan_ke", "tahun_masuk_pt", "tanggal_masuk_pt", "nilai_rapor_pendaftaran", "skor_utbk", "is_pelamar_kipk"]
+        : method === "DELETE" ? [] : ["periode", "semester", "status_pendidikan", "tanggal_update", "ipk_terkini", "penerima_kipk", "nominal_ukt", "nominal_ipi", "beasiswa"];
       if (Object.keys(value).some((key) => !keys.includes(key))) throw new AuthError(422, "Data rekomendasi belum dapat dibaca. Silakan coba lagi.");
       body = JSON.stringify(value);
     }

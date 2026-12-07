@@ -28,6 +28,10 @@ test('analytics filters stay in tabs and timeline is embedded in alumni detail',
  assert.match(detail,/periodLocked\(editingRow\)/);
  assert.doesNotMatch(detail,/disabled=\{saving \|\| !!form\.id\}/);
  assert.doesNotMatch(detail,/Sinkronkan Data|type="file"|previewAlumniProgress|commitAlumniProgress|downloadProgressTemplate/);
+ assert.match(detail,/Edit Data Penerimaan PT/);
+ assert.match(detail,/saveAlumniAdmission/);
+ assert.match(detail,/getAlumniTimeline/);
+ assert.doesNotMatch(detail,/getAlumniDetail/);
 });
 
 // Guard the video revisions against regressions when teammate updates are merged.

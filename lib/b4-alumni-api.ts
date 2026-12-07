@@ -27,6 +27,9 @@ export function getAlumniTimeline(id: number, signal?: AbortSignal) {
 export function saveAlumniProgress(id: string, progressId: number | null, payload: unknown) {
   return request(`/${id}/college-progress${progressId ? "/"+progressId : ""}`, { method: progressId ? "PUT" : "POST", body: JSON.stringify(payload) });
 }
+export function saveAlumniAdmission(id: string, payload: unknown) {
+  return request(`/${encodeURIComponent(id)}/admission`, { method: "PUT", body: JSON.stringify(payload) });
+}
 export function archiveAlumniProgress(id: string, progressId: number) { return request(`/${id}/college-progress/${progressId}`, { method: "DELETE", body: "{}" }); }
 export interface ImportPreview {
   id: string; status: string; commit_digest: string;

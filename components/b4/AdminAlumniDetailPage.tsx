@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Pencil, Trash2, CircleAlert } from "lucide-react";
 import { useUser } from "@/context/UserContext";
 import { ApiError } from "@/lib/eightracer-api";
-import { archiveAlumniProgress, getAlumniDetail, saveAlumniProgress } from "@/lib/b4-alumni-api";
+import { archiveAlumniProgress, saveAlumniAdmission, saveAlumniProgress } from "@/lib/b4-alumni-api";
 import type { AlumniDetail, AlumniProgressRow } from "@/lib/b4-alumni";
 import { blankProgress, newProgressForAlumni, progressScholarshipOptions, educationStatusLabels, formFromProgress, periodLocked, progressNeedsCompletion, progressPayload, type ProgressForm } from "@/lib/b4-progress";
 import B4Shell, { Avatar } from "./B4Shell";
@@ -15,6 +15,7 @@ import { getAlumniTimeline } from "@/lib/b4-alumni-api";
 import type { AlumniTimelineDetail } from "@/lib/b4-timeline";
 import AlumniAcademicTimeline from "./AlumniAcademicTimeline";
 import { acceptedAwards } from "@/lib/b4-timeline";
+import { admissionFormFor, admissionPayload, admissionPathOptions, degreeOptions, mandiriSubpathOptions, type AdmissionForm } from "@/lib/b4-admission";
 
 const back = "/admin/alumni-perguruan-tinggi", missing = "-";
 const money = (value: number | null) => value === null ? missing : new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(value);
@@ -26,6 +27,7 @@ export default function AdminAlumniDetailPage({ id }: { id?: string }) {
   const allowed = authStatus === "authenticated" && currentUser.schoolStaff === true;
   const [result, setResult] = useState<Result | null>(null), [retry, setRetry] = useState(0);
   const [form, setForm] = useState<ProgressForm>(blankProgress), [saving, setSaving] = useState(false);
+  const [admissionForm, setAdmissionForm] = useState<AdmissionForm | null>(null), [editingAdmission, setEditingAdmission] = useState(false);
   const [message, setMessage] = useState(""), [formError, setFormError] = useState("");
   const [deleting, setDeleting] = useState<AlumniProgressRow | null>(null);
   const confirm = useRef<HTMLDialogElement>(null), editor = useRef<HTMLFormElement>(null);
@@ -37,22 +39,15 @@ export default function AdminAlumniDetailPage({ id }: { id?: string }) {
     if (!allowed || !validId || !id) return;
     let disposed = false;
     void getAlumniTimeline(Number(id)).then(({ data }) => {
-      if (!disposed) setTimelineResult({ id, data });
+      if (!disposed) {
+        setTimelineResult({ id, data }); setResult({ id, data });
+        setForm(newProgressForAlumni(data)); setAdmissionForm(admissionFormFor(data)); setEditingAdmission(false);
+      }
     }).catch(error => {
-      if (!disposed) setTimelineResult({ id, error: explain(error) });
-    });
-    return () => { disposed = true; };
-  }, [allowed, validId, id, retry]);
-
-  useEffect(() => {
-    if (!allowed || !validId || !id) return;
-    let disposed = false;
-    void getAlumniDetail(id).then(({ data }) => {
-      if (!disposed) { setResult({ id, data }); setForm(newProgressForAlumni(data)); }
-    }).catch((error) => {
-      if (disposed) return;
-      if (error instanceof ApiError && error.status === 401) void refreshSession();
-      setResult({ id, error: explain(error) });
+      if (!disposed) {
+        if (error instanceof ApiError && error.status === 401) void refreshSession();
+        const message = explain(error); setTimelineResult({ id, error: message }); setResult({ id, error: message });
+      }
     });
     return () => { disposed = true; };
   }, [allowed, validId, id, retry, refreshSession]);
@@ -69,6 +64,16 @@ export default function AdminAlumniDetailPage({ id }: { id?: string }) {
       setSaving(true); await saveAlumniProgress(id, form.id, payload);
       setMessage(form.id ? "Koreksi progres tersimpan di database; versi sebelumnya tetap dicatat." : "Progres tersimpan di database.");
       refresh();
+    } catch (error) { setFormError(failure(error)); } finally { setSaving(false); }
+  }
+  async function saveAdmission(event: FormEvent) {
+    event.preventDefault();
+    if (!id || !admissionForm || saving) return;
+    setFormError(""); setMessage("");
+    try {
+      const payload = admissionPayload(admissionForm);
+      setSaving(true); await saveAlumniAdmission(id, payload);
+      setEditingAdmission(false); setMessage("Koreksi data penerimaan perguruan tinggi berhasil disimpan."); refresh();
     } catch (error) { setFormError(failure(error)); } finally { setSaving(false); }
   }
   async function archive() {
@@ -109,18 +114,37 @@ export default function AdminAlumniDetailPage({ id }: { id?: string }) {
       </div>}
 
       <div className="bc4-detailLayout">
-        <section className="bc4-panel"><h2 className="bc4-underlined">Data Induk Alumni</h2>
-          <dl className="bc4-infoList">{[ 
+        <section className="bc4-panel"><div className="bc4-panelHeading"><h2 className="bc4-underlined">Data Induk Alumni</h2><button type="button" className="bc4-button" disabled={saving || !admissionForm} onClick={() => { setFormError(""); setMessage(""); setEditingAdmission((value) => !value); if (!editingAdmission) setAdmissionForm(admissionFormFor(alumni)); }}>{editingAdmission ? "Batal Edit Data PT" : "Edit Data Penerimaan PT"}</button></div>
+          {editingAdmission && admissionForm ? <form onSubmit={saveAdmission}>
+            <p className="bc4-formIntro">Perbarui informasi penerimaan berdasarkan data sekolah yang terverifikasi. Status penerimaan dan izin publikasi dikelola terpisah.</p>
+            <div className="bc4-grid2 bc4-progressFields">
+              <label className="bc4-field">Perguruan Tinggi *<select required disabled={saving} value={admissionForm.universityId} onChange={event => setAdmissionForm({...admissionForm, universityId:event.target.value})}>{(alumni.universityOptions.some(option => option.id === alumni.universityId) ? alumni.universityOptions : [{ id: alumni.universityId, name: alumni.university, kind: alumni.universityKind }]).map(option=><option key={option.id} value={option.id}>{option.name}{option.kind ? ` · ${option.kind}` : ""}</option>)}</select></label>
+              <label className="bc4-field">Jenjang Pendidikan *<select required disabled={saving} value={admissionForm.degree} onChange={event => setAdmissionForm({...admissionForm, degree:event.target.value})}><option value="">Pilih Jenjang</option>{[...degreeOptions, ...(degreeOptions.includes(admissionForm.degree as typeof degreeOptions[number]) ? [] : [admissionForm.degree])].map(value=><option key={value} value={value}>{value}{!degreeOptions.includes(value as typeof degreeOptions[number]) ? " (Data Saat Ini)" : ""}</option>)}</select></label>
+              <label className="bc4-field">Program Studi *<input required maxLength={255} disabled={saving} value={admissionForm.studyProgram} onChange={event => setAdmissionForm({...admissionForm, studyProgram:event.target.value})}/></label>
+              <label className="bc4-field">Jalur Masuk *<select required disabled={saving} value={admissionForm.admissionPath} onChange={event => setAdmissionForm({...admissionForm, admissionPath:event.target.value, subpath:event.target.value === "Mandiri" ? admissionForm.subpath : ""})}><option value="">Pilih Jalur Masuk</option>{[...admissionPathOptions, ...(admissionPathOptions.includes(admissionForm.admissionPath as typeof admissionPathOptions[number]) ? [] : [admissionForm.admissionPath])].map(value=><option key={value} value={value}>{value}{!admissionPathOptions.includes(value as typeof admissionPathOptions[number]) ? " (Data Saat Ini)" : ""}</option>)}</select></label>
+              {admissionForm.admissionPath === "Mandiri" && <label className="bc4-field">Subjalur Mandiri<select disabled={saving} value={admissionForm.subpath} onChange={event => setAdmissionForm({...admissionForm, subpath:event.target.value})}><option value="">Tidak Dicatat</option>{mandiriSubpathOptions.map(value=><option key={value} value={value}>{value}</option>)}</select></label>}
+              <label className="bc4-field">Pilihan Jurusan<input type="number" min="1" max="20" step="1" disabled={saving} value={admissionForm.choice} onChange={event => setAdmissionForm({...admissionForm, choice:event.target.value})}/></label>
+              <label className="bc4-field">Tahun Masuk PT<input type="number" min="1900" max="2100" step="1" disabled={saving} value={admissionForm.entryYear} onChange={event => setAdmissionForm({...admissionForm, entryYear:event.target.value})}/></label>
+              <label className="bc4-field">Tanggal Masuk PT<input type="date" disabled={saving} value={admissionForm.entryDate} onChange={event => setAdmissionForm({...admissionForm, entryDate:event.target.value})}/></label>
+              <label className="bc4-field">Nilai Rapor Pendaftaran<input type="number" min="0" max="100" step="0.01" disabled={saving} value={admissionForm.reportScore} onChange={event => setAdmissionForm({...admissionForm, reportScore:event.target.value})}/></label>
+              <label className="bc4-field">Skor UTBK<input type="number" min="0" max="1000" step="0.01" disabled={saving} value={admissionForm.utbkScore} onChange={event => setAdmissionForm({...admissionForm, utbkScore:event.target.value})}/></label>
+              <label className="bc4-field">Status Pelamar KIP-K<select disabled={saving} value={admissionForm.kipApplicant} onChange={event => setAdmissionForm({...admissionForm, kipApplicant:event.target.value})}><option value="">Belum Diketahui</option><option value="true">Pelamar KIP-K</option><option value="false">Bukan Pelamar KIP-K</option></select></label>
+            </div>
+            {formError && <p className="bc4-status" role="alert">{formError}</p>}
+            <div className="bc4-actions bc4-formActions"><button disabled={saving} className="bc4-button bc4-primary" type="submit">{saving ? "Menyimpan…" : "Simpan Data Penerimaan"}</button><button disabled={saving} type="button" className="bc4-button" onClick={() => { setEditingAdmission(false); setAdmissionForm(admissionFormFor(alumni)); setFormError(""); }}>Batal</button></div>
+          </form> : <dl className="bc4-infoList">{[
             ["Nama Lengkap", alumni.name], ["NISN", nisn],
             ["Kelas / Angkatan", `${alumni.classroom ?? missing} / ${alumni.graduationYear ?? missing}`],
+            ["Status Penerimaan", displayTitle(alumni.admissionStatus)], ["Status Pelamar KIP-K", alumni.isKipApplicant === null ? "Belum Diketahui" : alumni.isKipApplicant ? "Pelamar KIP-K" : "Bukan Pelamar KIP-K"],
             ["Status Penerima KIP-K", kipk], ["Beasiswa / Bantuan Tercatat", scholarshipEvidenceLabel(alumni.scholarshipEvidence)], ["Nama Perguruan Tinggi", alumni.university],
             ["Jenis Perguruan Tinggi", alumni.universityKind ?? missing], ["Program Studi", alumni.studyProgram], ["Strata Pendidikan", alumni.degree ?? missing], ["Jalur Masuk", alumni.admissionPath ?? missing],
             ...(alumni.admissionSubpath ? [["Subjalur Mandiri", alumni.admissionSubpath] as [string, string]] : []),
             ["Pilihan Jurusan", alumni.choice === null ? missing : `Pilihan ${alumni.choice}`],
             ["Tahun Masuk PT", alumni.admissionYear ?? missing],
+            ["Tanggal Masuk PT", alumni.admissionDate ?? missing],
             ["Nilai Rapor Pendaftaran", alumni.reportScore ?? missing],
             ["Skor UTBK", alumni.utbkScore ?? missing],
-          ].map(([label, value]) => <div key={label}><dt>{displayTitle(label)}</dt><dd>{displayTitle(value ?? "-")}</dd></div>)}</dl>
+          ].map(([label, value]) => <div key={label}><dt>{displayTitle(label)}</dt><dd>{displayTitle(value ?? "-")}</dd></div>)}</dl>}
         </section>
         <section className="bc4-panel"><h2 className="bc4-underlined">{form.id ? "Edit Progress Kuliah" : "Update Progress Kuliah"}</h2>
           <form ref={editor} onSubmit={save}>

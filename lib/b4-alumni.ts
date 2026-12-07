@@ -18,9 +18,10 @@ export interface AlumniProgressRow {
   scholarships: { id: number; name: string | null; status: string; amount: number | null; durationNote?: string | null }[];
 }
 export interface AlumniDetail extends AlumniRow {
-  scholarshipEvidence: ScholarshipEvidence; hasNisn: boolean; classroom: string | null; degree: string | null; admissionSubpath: string | null;
-  choice: number | null; admissionYear: number | null; reportScore: number | null;
+  scholarshipEvidence: ScholarshipEvidence; hasNisn: boolean; classroom: string | null; degree: string | null; admissionPathRaw: string | null; admissionSubpath: string | null;
+  choice: number | null; admissionYear: number | null; admissionDate: string | null; isKipApplicant: boolean | null; reportScore: number | null;
   utbkScore: number | null; progress: AlumniProgressRow[]; catalogOptions: { id: number; name: string }[];
+  universityOptions: { id: number; name: string; kind: string | null }[];
 }
 function obj(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Data alumni belum dapat dibaca. Silakan coba lagi.");
@@ -67,12 +68,16 @@ export function parseAlumniPage(payload: unknown): AlumniPage {
 }
 export function parseAlumniDetail(payload: unknown): AlumniDetail {
   const data = obj(obj(payload).data);
-  if (typeof data.has_nisn !== "boolean" || !Array.isArray(data.progress)) throw new Error("Data alumni belum dapat dibaca. Silakan coba lagi.");
+  const kipApplicant = data.is_pelamar_kipk ?? null;
+  if (typeof data.has_nisn !== "boolean" || !Array.isArray(data.progress)
+    || (kipApplicant !== null && typeof kipApplicant !== "boolean")) throw new Error("Data alumni belum dapat dibaca. Silakan coba lagi.");
   return { ...row(data), scholarshipEvidence: parseScholarshipEvidence(data.scholarship_summary), hasNisn: data.has_nisn, classroom: maybeText(data.kelas_terakhir), degree: maybeText(data.strata_pendidikan),
-    admissionSubpath: maybeText(data.sub_jalur_mandiri), choice: maybeInteger(data.pilihan_ke),
-    admissionYear: maybeInteger(data.tahun_masuk_pt), reportScore: decimal(data.nilai_rapor_pendaftaran),
+    admissionPathRaw: maybeText(data.jalur_masuk_raw ?? data.jalur_masuk), admissionSubpath: maybeText(data.sub_jalur_mandiri), choice: maybeInteger(data.pilihan_ke),
+    admissionYear: maybeInteger(data.tahun_masuk_pt), admissionDate: maybeText(data.tanggal_masuk_pt), isKipApplicant: kipApplicant,
+    reportScore: decimal(data.nilai_rapor_pendaftaran),
     utbkScore: decimal(data.skor_utbk),
     catalogOptions: (Array.isArray(data.catalog_options) ? data.catalog_options : []).map((value) => { const item = obj(value); return { id: integer(item.id), name: text(item.nama_beasiswa) }; }),
+    universityOptions: (Array.isArray(data.university_options) ? data.university_options : []).map((value) => { const item = obj(value); return { id: integer(item.id), name: text(item.nama_pt), kind: maybeText(item.jenis_pt) }; }),
     progress: data.progress.map((value) => {
       const item = obj(value);
       if ((item.penerima_kipk !== null && typeof item.penerima_kipk !== "boolean") || !Array.isArray(item.beasiswa)) throw new Error("Data alumni belum dapat dibaca. Silakan coba lagi.");

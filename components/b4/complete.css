@@ -104,6 +104,8 @@
 .bc4-tag { display: inline-block; margin-right: 8px; padding: 3px 13px; border: 1px solid var(--b4-gold); border-radius: 5px; color: #171717; background: var(--b4-gold); font-size: 13px; }
 .bc4-filterRow { display: grid; grid-template-columns: 1.3fr .85fr .85fr 1.1fr; gap: 12px; margin-bottom: 20px; }
 .bc4-infoList { display: grid; gap: 13px; margin: 0; }
+.bc4-panelHeading { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:18px; }
+.bc4-panelHeading .bc4-underlined { margin:0; flex:1; }
 .bc4-infoList > div { display: grid; grid-template-columns: .85fr 1.15fr; gap: 18px; font-size: 14px; }
 .bc4-infoList dt { color: #555; }
 .bc4-infoList dd { margin: 0; }
