@@ -2,7 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useState, useEffect, ReactNode } from "react";
 import { UserProfile } from "@/types/user";
-import { api, ApiError, getToken, setToken } from "@/lib/api";
+import { getToken, setToken } from "@/lib/api";
 import { useB4Session } from "@/lib/useB4Session";
 import { normalizeSharedAuthUser, sharedSignIn } from "@/lib/shared-auth";
 
@@ -187,7 +187,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
     const [authUser, setAuthUser] = useState<AuthUser | null>(null);
     const [authReady, setAuthReady] = useState<boolean>(false);
 
-    const applyAuthUser = useCallback((user: AuthUser, refreshExpiry = false) => {
+    const applyAuthUser = useCallback((user: AuthUser, expiresAt?: string | null) => {
         setAuthUser(user);
         setCurrentPreset(presetForAuthUser(user));
         setCurrentUser(toUserProfile(user));
@@ -196,9 +196,9 @@ export function UserProvider({ children }: { children: ReactNode }) {
             localStorage.setItem(IS_LOGGED_IN_KEY, "true");
             localStorage.setItem(AUTH_USER_KEY, JSON.stringify(user));
             localStorage.setItem(ROLE_PRESET_KEY, presetForAuthUser(user));
-            if (refreshExpiry || !localStorage.getItem(SESSION_EXPIRES_AT_KEY)) {
-                localStorage.setItem(SESSION_EXPIRES_AT_KEY, String(Date.now() + SESSION_EXPIRY_MS));
-            }
+            const serverExpiry = expiresAt ? Date.parse(expiresAt) : NaN;
+            if (Number.isFinite(serverExpiry)) localStorage.setItem(SESSION_EXPIRES_AT_KEY, String(serverExpiry));
+            else if (!localStorage.getItem(SESSION_EXPIRES_AT_KEY)) localStorage.setItem(SESSION_EXPIRES_AT_KEY, String(Date.now() + SESSION_EXPIRY_MS));
         } catch {
             // Ignore
         }
@@ -234,24 +234,12 @@ export function UserProvider({ children }: { children: ReactNode }) {
 
         queueMicrotask(() => {
             if (cancelled) return;
-        // 1. Periksa masa kedaluwarsa sesi terlebih dahulu
+        // Identitas di localStorage hanya untuk pemulihan tampilan. Sesi resmi
+        // tetap diverifikasi lewat cookie HttpOnly pada endpoint same-origin.
         try {
-            const expiresAtStr = localStorage.getItem(SESSION_EXPIRES_AT_KEY);
-            if (expiresAtStr) {
-                const expiresAt = Number(expiresAtStr);
-                if (Date.now() > expiresAt) {
-                    // Sesi telah kedaluwarsa setelah durasi yang ditentukan (12 jam)
-                    clearAuth();
-                    setAuthReady(true);
-                    return;
-                }
-            }
-
-            // 2. Pulihkan sesi pengguna secara sinkron dari localStorage agar tidak terlogout saat refresh
+            // Pulihkan identitas cache agar navbar tidak berkedip saat sesi diverifikasi.
             const savedUserStr = localStorage.getItem(AUTH_USER_KEY);
-            const token = getToken();
-
-            if (savedUserStr && token) {
+            if (savedUserStr) {
                 const parsedUser = normalizeSharedAuthUser(JSON.parse(savedUserStr));
                 setAuthUser(parsedUser);
                 setCurrentPreset(presetForAuthUser(parsedUser));
@@ -274,22 +262,18 @@ export function UserProvider({ children }: { children: ReactNode }) {
 
         setAuthReady(true);
 
-        // 3. Verifikasi latar belakang ke backend endpoint /me
-        // Sesi HANYA dihapus jika backend memberikan 401 Unauthorized secara eksplisit.
-        // Jika ada kendala jaringan atau server sesaat, sesi lokal tetap dipertahankan.
-        if (getToken()) {
-            api.get<unknown>("/me")
-                .then((res) => {
-                    if (!cancelled) {
-                        applyAuthUser(normalizeSharedAuthUser(res), false);
-                    }
-                })
-                .catch((err: unknown) => {
-                    if (err instanceof ApiError && err.status === 401 && !cancelled) {
-                        clearAuth();
-                    }
-                });
-        }
+        // Pulihkan sesi dari cookie HttpOnly, termasuk saat cache profil lokal kosong.
+        void fetch("/api/auth/me", { cache: "no-store", credentials: "same-origin", signal: AbortSignal.timeout(20_000) })
+            .then(async (response) => {
+                if (cancelled) return;
+                if (response.status === 401) {
+                    if (localStorage.getItem(AUTH_USER_KEY)) clearAuth();
+                    return;
+                }
+                const payload: unknown = await response.json().catch(() => null);
+                if (response.ok) applyAuthUser(normalizeSharedAuthUser(payload));
+            })
+            .catch(() => undefined);
 
         });
 
@@ -317,16 +301,16 @@ export function UserProvider({ children }: { children: ReactNode }) {
 
     const signIn = async (username: string, password: string): Promise<AuthUser> => {
         const res = await sharedSignIn(username, password);
-        setToken(res.token);
-        applyAuthUser(res.user, true);
+        setToken(null);
+        applyAuthUser(res.user, res.expiresAt);
         return res.user;
     };
 
     const signOut = async (): Promise<void> => {
         try {
-            if (getToken()) await api.post("/logout");
+            await fetch("/api/auth/logout", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", signal: AbortSignal.timeout(10_000) });
         } catch {
-            // Token mungkin sudah kedaluwarsa; tetap bersihkan sesi lokal
+            // Sesi lokal tetap dibersihkan meskipun server tidak dapat dijangkau.
         }
         clearAuth();
     };
@@ -356,10 +340,8 @@ export function UserProvider({ children }: { children: ReactNode }) {
     }) as ((username: string, password: string) => Promise<AuthUser>) & ((preset?: PresetKey) => void);
 
     const logout = () => {
-        // Cabut token backend (jika ada) lalu bersihkan sesi lokal
-        if (getToken()) {
-            void api.post("/logout").catch(() => undefined);
-        }
+        // Logout selalu melalui endpoint same-origin agar token HttpOnly dicabut di BE.
+        void fetch("/api/auth/logout", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", signal: AbortSignal.timeout(10_000) }).catch(() => undefined);
         clearAuth();
     };
 

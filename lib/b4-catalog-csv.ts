@@ -25,25 +25,40 @@ export const CRITERIA_FIELDS: Record<string, string> = {
   "jumlah prestasi": "jumlah_prestasi",
   "jumlah_prestasi": "jumlah_prestasi",
   "prestasi": "jumlah_prestasi",
-  "skor prestasi": "skor_prestasi",
-  "skor_prestasi": "skor_prestasi",
-  "bantuan sosial sesuai": "bantuan_sosial_sesuai",
-  "bantuan_sosial_sesuai": "bantuan_sosial_sesuai",
   "jumlah organisasi": "jumlah_organisasi",
   "jumlah_organisasi": "jumlah_organisasi",
   "organisasi": "jumlah_organisasi",
   "poin karakter": "poin_karakter",
   "poin_karakter": "poin_karakter",
-  "ipk": "ipk",
-  "semester kuliah": "semester_kuliah",
-  "semester_kuliah": "semester_kuliah",
-  "status eligible": "status_eligible",
-  "status_eligible": "status_eligible",
+};
+
+export const CRITERIA_LABELS: Record<string, string> = {
+  nilai_tka: "Nilai TKA",
+  rata_rapor: "Rata-rata Rapor Semester 1–5",
+  rata_rapor_kelas_12: "Rata-rata Rapor Kelas 12",
+  penghasilan_orang_tua: "Penghasilan Orang Tua (Rupiah)",
+  persentase_kehadiran: "Persentase Kehadiran",
+  jumlah_prestasi: "Jumlah Prestasi Terverifikasi",
+  jumlah_organisasi: "Jumlah Organisasi",
+  poin_karakter: "Poin Karakter",
 };
 
 export function normalizeCriteriaType(val: string): string | undefined {
   const key = val.trim().toLowerCase();
   return Object.hasOwn(CRITERIA_FIELDS, key) ? CRITERIA_FIELDS[key] : undefined;
+}
+
+function criteriaValueIsValid(field: string, raw: string): boolean {
+  if (!/^-?\d+(?:\.\d+)?$/.test(raw) || !Number.isFinite(Number(raw))) return false;
+  const value = Number(raw);
+  const bounds: Record<string, [number, number]> = {
+    nilai_tka: [0, 100], rata_rapor: [0, 100], rata_rapor_kelas_12: [0, 100],
+    persentase_kehadiran: [0, 100],
+    poin_karakter: [-1_000_000, 1_000_000], jumlah_prestasi: [0, 9_999_999_999_999],
+    jumlah_organisasi: [0, 9_999_999_999_999], penghasilan_orang_tua: [0, 9_999_999_999_999],
+  };
+  const [minimum, maximum] = bounds[field] ?? [0, 0];
+  return value >= minimum && value <= maximum;
 }
 
 export function normalizeKey(k: string): string | null {
@@ -110,12 +125,8 @@ export function catalogCsvTemplate() {
     "nama_beasiswa", "jenjang", "durasi", "satuan_durasi", "periode_apply", "penyelenggara", "deskripsi", "tanggal_buka", "tanggal_tutup", "link_pendaftaran",
     "nama_kriteria", "tipe_kriteria", "operator", "nilai_kriteria", "bobot"
   ];
-  const values = [
-    "CONTOH UJI - ganti sebelum disimpan", "SMA", "1", "tahun", "Juli - Agustus", "Penyelenggara Uji", "Program uji katalog", "", "", "",
-    "Nilai TKA minimum", "nilai_tka", ">=", "85", ""
-  ];
-  const quote = (value: string) => `"${value.replaceAll('"', '""')}"`;
-  return `\uFEFF${headers.join(",")}\r\n${values.map(quote).join(",")}\r\n`;
+  // Keep the downloadable template blank so nobody accidentally imports sample facts.
+  return `\uFEFF${headers.join(",")}\r\n`;
 }
 
 function dateValid(value: string) { return /^\d{4}-\d{2}-\d{2}$/.test(value) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value; }
@@ -158,17 +169,17 @@ export function parseCatalogCsvRows(values: Record<string, unknown>[]): CatalogC
     if (row.kriteria_json) {
       try {
         const parsed: unknown = JSON.parse(row.kriteria_json);
-        if (!Array.isArray(parsed) || !parsed.length || parsed.length > 100) throw new Error();
+        if (!Array.isArray(parsed) || parsed.length > 30) throw new Error();
         for (const value of parsed) {
           if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error();
           const entry = value as Record<string, unknown>;
           if (Object.keys(entry).some((k) => !["nama_kriteria", "tipe_kriteria", "operator", "nilai_kriteria", "bobot"].includes(k))
             || !["nama_kriteria", "tipe_kriteria", "operator", "nilai_kriteria"].every((k) => typeof entry[k] === "string" && !!String(entry[k]).trim())
-            || (entry.bobot !== undefined && (typeof entry.bobot !== "number" || !Number.isFinite(entry.bobot) || entry.bobot < 0))) {
+            || (entry.bobot !== undefined && (typeof entry.bobot !== "number" || !Number.isFinite(entry.bobot) || entry.bobot < 0.01 || entry.bobot > 999.99))) {
             throw new Error();
           }
-          const field = normalizeCriteriaType(String(entry.tipe_kriteria)) ?? (typeof entry.tipe_kriteria === "string" ? entry.tipe_kriteria : undefined);
-          if (!field) throw new Error();
+          const field = normalizeCriteriaType(String(entry.tipe_kriteria));
+          if (!field || ![">=", "<=", "=", "!=", ">", "<"].includes(String(entry.operator)) || !criteriaValueIsValid(field, String(entry.nilai_kriteria))) throw new Error();
           criteria.push({
             nama_kriteria: String(entry.nama_kriteria).trim(),
             tipe_kriteria: field,
@@ -183,7 +194,7 @@ export function parseCatalogCsvRows(values: Record<string, unknown>[]): CatalogC
     }
 
     // Flat combined criteria columns
-    for (let i = 1; i <= 10; i++) {
+    for (let i = 1; i <= 30; i++) {
       const suffix = i === 1 ? "" : `_${i}`;
       const cName = row[`nama_kriteria${suffix}`] ?? "";
       const cType = row[`tipe_kriteria${suffix}`] ?? "";
@@ -198,7 +209,7 @@ export function parseCatalogCsvRows(values: Record<string, unknown>[]): CatalogC
       const field = normalizeCriteriaType(cType);
       if (!field) errors.push(`${prefix}: jenis kriteria '${cType}' tidak valid.`);
       if (![">=", "<=", "=", "!=", ">", "<"].includes(cOp)) errors.push(`${prefix}: operator tidak valid.`);
-      if (!cVal || !/^-?\d+(?:\.\d+)?$/.test(cVal) || !Number.isFinite(Number(cVal))) errors.push(`${prefix}: nilai syarat harus angka, gunakan titik untuk desimal.`);
+      if (!cVal || !field || !criteriaValueIsValid(field, cVal)) errors.push(`${prefix}: nilai syarat di luar rentang atau format komponen. Periksa nilai dan satuannya.`);
       let weightNum: number | undefined = undefined;
       if (cWeight) {
         weightNum = Number(cWeight);
@@ -217,9 +228,6 @@ export function parseCatalogCsvRows(values: Record<string, unknown>[]): CatalogC
       }
     }
 
-    if (!row.kriteria_json && !criteria.length) {
-      errors.push("Isi minimal satu kriteria kelayakan beasiswa.");
-    }
     if (criteria.length > 30) {
       errors.push("Maksimal 30 kriteria per beasiswa.");
     }

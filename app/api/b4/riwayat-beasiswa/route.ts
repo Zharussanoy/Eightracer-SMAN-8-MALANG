@@ -43,6 +43,6 @@ export async function GET(request: NextRequest) {
     try {
       const page = payload as Record<string, unknown>;
       return authResponse({ ...parseSchoolScholarshipPage(page), summary: parseSchoolScholarshipSummary({ data: page.school_summary }) });
-    } catch { throw new AuthError(502, "Respons data sekolah belum dapat dibaca. Hubungi pengelola."); }
+    } catch { throw new AuthError(502, "Data sekolah belum dapat ditampilkan. Silakan coba lagi beberapa saat."); }
   } catch (error) { return authFailure(error); }
 }

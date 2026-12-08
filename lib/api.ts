@@ -5,15 +5,18 @@
  *   NEXT_PUBLIC_API_URL=http://localhost:8000/api
  */
 
-export const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api"
+const BACKEND_API_BASE_URL = (
+  process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000/api"
 ).replace(/\/+$/, "");
 
+/** Browser requests stay on the app origin; the Next route forwards them to Laravel. */
+export const API_BASE_URL = "/api/backend";
+
 /** Origin backend (tanpa /api) — dipakai untuk URL file storage bila backend mengembalikan path relatif. */
-export const API_ORIGIN = API_BASE_URL.replace(/\/api$/, "");
+export const API_ORIGIN = BACKEND_API_BASE_URL.replace(/\/api$/, "");
 
 export { getToken, setToken } from "./shared-token";
-import { getToken, setToken } from "./shared-token";
+import { setToken } from "./shared-token";
 
 export class ApiError extends Error {
   status: number;
@@ -42,10 +45,11 @@ export interface RequestOptions {
 function buildUrl(path: string, query?: Query): string {
   let url: URL;
   try {
-    url = new URL(`${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`);
+    const appOrigin = typeof window !== "undefined" ? window.location.origin : "http://localhost";
+    url = new URL(`${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`, appOrigin);
     if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw new Error("Invalid API URL");
   } catch {
-    throw new ApiError("Alamat API belum valid. Periksa konfigurasi FE lalu jalankan ulang server FE.", 0);
+    throw new ApiError("Layanan belum siap. Silakan coba lagi beberapa saat.", 0);
   }
   if (query) {
     for (const [key, value] of Object.entries(query)) {
@@ -63,8 +67,6 @@ async function request<T>(
   options: RequestOptions = {}
 ): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
-  const token = path === "/login" ? null : getToken(path);
-  if (token) headers.Authorization = `Bearer ${token}`;
 
   let body: BodyInit | undefined;
   if (options.body instanceof FormData) {
@@ -80,13 +82,15 @@ async function request<T>(
       method,
       headers,
       body,
+      credentials: "same-origin",
+      cache: "no-store",
       signal: options.signal,
     });
   } catch (err) {
     if (err instanceof ApiError) throw err;
     if ((err as Error)?.name === "AbortError") throw err;
     throw new ApiError(
-      (err as Error)?.name === "TimeoutError" ? "Layanan terlalu lama merespons. Periksa koneksi BE lalu coba lagi." : "Tidak dapat terhubung ke layanan. Periksa alamat API dan pastikan server Laravel menyala.",
+      "Layanan belum dapat dihubungi. Silakan coba lagi beberapa saat.",
       0
     );
   }
@@ -107,8 +111,8 @@ async function request<T>(
       errors?: Record<string, string[]>;
     };
 
-    if (response.status === 401 && token) {
-      // Token kedaluwarsa / tidak valid -> bersihkan sesi
+    if (response.status === 401) {
+      // Sesi cookie kedaluwarsa / tidak valid.
       setToken(null);
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("eightracer:unauthorized"));
@@ -117,7 +121,7 @@ async function request<T>(
 
     const firstFieldError = payload.errors ? Object.values(payload.errors)[0]?.[0] : undefined;
     throw new ApiError(
-      firstFieldError ?? payload.message ?? `Permintaan gagal (HTTP ${response.status}).`,
+      firstFieldError ?? payload.message ?? "Permintaan belum berhasil. Silakan coba lagi.",
       response.status,
       payload.errors,
       data
@@ -167,20 +171,28 @@ export function clearToken(): void {
 }
 
 export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const token = getToken(path);
-  const res = await fetch(buildUrl(path), {
-    ...options,
-    headers: {
-      Accept: "application/json",
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(options.headers || {}),
-    },
-  });
+  let res: Response;
+  try {
+    res = await fetch(buildUrl(path), {
+      ...options,
+      credentials: "same-origin",
+      headers: (() => {
+        const headers = new Headers(options.headers);
+        headers.set("Accept", headers.get("Accept") || "application/json");
+        if (options.body !== undefined && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
+          headers.set("Content-Type", "application/json");
+        }
+        return headers;
+      })(),
+    });
+  } catch (err) {
+    if ((err as Error)?.name === "AbortError") throw err;
+    throw new ApiError("Layanan belum dapat dihubungi. Silakan coba lagi beberapa saat.", 0);
+  }
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error((err as { message?: string }).message || `Request failed: ${res.status}`);
+    throw new Error((err as { message?: string }).message || "Permintaan belum berhasil. Silakan coba lagi.");
   }
 
   return res.json();

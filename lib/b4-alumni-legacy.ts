@@ -77,7 +77,7 @@ export function parseAlumniPage(payload: unknown): AlumniPage {
   const data = root.data.map((value): AlumniAdmission => {
     const row = record(value), student = relation(row.siswa);
     const name = text(student.nama_lengkap) ?? text(row.nama_lengkap);
-    if (!name) throw new Error("Nama alumni belum dikirim oleh BE.");
+    if (!name) throw new Error("Nama alumni belum tersedia. Silakan muat ulang data.");
     return { id: id(row.id), studentId: id(row.siswa_id ?? student.id), name,
       university: university(row), universityId: number(row.perguruan_tinggi_id ?? relation(row.perguruan_tinggi).id), program: text(row.program_studi), admission: text(row.jalur_masuk),
       status: text(row.status_penerimaan), entryYear: year(row.tahun_masuk_pt) };
@@ -91,7 +91,7 @@ export function parseAlumniTimeline(payload: unknown): AlumniTimeline {
   const source = outer.data ?? outer;
   const root = relation(source);
   const collection = Array.isArray(source) ? source : root.timeline ?? root.progress ?? root.progres ?? root.riwayat_progress;
-  if (!Array.isArray(collection)) throw new Error("Struktur timeline perlu dicocokkan dengan respons BE; data contoh tidak digunakan.");
+  if (!Array.isArray(collection)) throw new Error("Riwayat pendidikan belum dapat ditampilkan. Silakan muat ulang data.");
   // Respons BE asli mengelompokkan kejadian per penerimaan PT:
   // data: [{ study_tracer_id, events: [{ type, date, year, label, ... }] }].
   const rows = collection.flatMap((value) => {

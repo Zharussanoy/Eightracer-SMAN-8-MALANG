@@ -107,23 +107,24 @@ export default function CatalogCsvImport({ onSaved }: { onSaved: () => void }) {
     <button type="button" className="bc4-button" onClick={() => dialog.current?.showModal()}>Impor Beasiswa</button>
     <dialog className="bc4-dialog" ref={dialog} aria-labelledby="bc4-csv-title" onCancel={(e) => { if (busy) e.preventDefault(); }}>
       <div className="bc4-dialogTitle"><h2 id="bc4-csv-title">Impor Informasi Beasiswa</h2></div><div className="bc4-dialogBody bc4-fields">
-        <p>Unduh template CSV atau Excel, isi data beasiswa dan kriteria yang telah digabung dalam satu tabel, lalu unggah kembali. Maksimal 20 beasiswa per file; data yang disimpan langsung masuk ke database.</p>
+        <p>Unduh template CSV atau Excel, isi informasi program yang diketahui, lalu unggah untuk diperiksa sebelum disimpan ke katalog database. Maksimal 20 beasiswa per file.</p>
         <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginBottom: "0.5rem" }}>
           <button className="bc4-button bc4-downloadTemplate" type="button" disabled={busy} onClick={downloadCsvTemplate}>Unduh Template CSV</button>
           <button className="bc4-button" type="button" disabled={busy} onClick={downloadExcelTemplate}>Unduh Template Excel</button>
         </div>
         <details className="bc4-templateGuide">
           <summary>Panduan Pengisian CSV / Excel</summary>
-          <p>Isi satu program per baris. Masukkan informasi dan persyaratan beasiswa pada kolom yang tersedia.</p>
-          <p>Pilihan Jenis Kriteria: Nilai TKA, Rata-rata Rapor, Rapor Kelas 12, Penghasilan Orang Tua, Kehadiran (%), Jumlah Prestasi, Jumlah Organisasi, Poin Karakter, IPK, Semester Kuliah.</p>
-          <p>Operator yang didukung: &gt;=, &lt;=, =, !=, &gt;, &lt;. Kolom syarat tambahan (nama_kriteria_2, tipe_kriteria_2, dsb) dapat ditambahkan langsung pada baris yang sama bila beasiswa memiliki lebih dari satu kriteria.</p>
+          <p>Nama Beasiswa dan Jenjang wajib diisi. Durasi, periode, penyelenggara, deskripsi, tanggal, dan tautan boleh kosong jika belum diketahui. Isian kosong tetap kosong, tidak dianggap nol.</p>
+          <p>CSV: satu baris per program dan satu set kriteria tersedia di template. Excel: isi tab Beasiswa satu baris per program dan tab Kriteria satu baris per syarat; ulangi Nama Beasiswa serta Jenjang dengan persis jika ada beberapa syarat.</p>
+          <p>Komponen yang didukung dan dapat dicocokkan dengan profil siswa SMA: Nilai TKA, Rata-rata Rapor Semester 1–5, Rata-rata Rapor Kelas 12, Penghasilan Orang Tua, Persentase Kehadiran, Jumlah Prestasi Terverifikasi, Jumlah Organisasi, dan Poin Karakter.</p>
+          <p>Kriteria boleh dikosongkan jika ketentuan resminya belum diketahui. Jika diisi, gunakan syarat resmi yang sesuai komponen data tersebut. Operator: &gt;= (minimal), &lt;= (maksimal), =, !=, &gt;, atau &lt;. Bobot bersifat opsional.</p>
         </details>
         <label className="bc4-field">File Excel atau CSV<input type="file" accept=".xlsx,.csv" disabled={busy} onChange={(e) => void read(e.target.files?.[0])} /></label>
         {name && <p>{displayTitle(name)}</p>}{busy && <p role="status">Sedang memproses…</p>}
         {!!rows.length && <div className="b4-tableScroll"><table className="bc4-progressTable"><thead><tr><th>Baris</th><th>Nama Beasiswa</th><th>Jenjang</th><th>Durasi</th><th>Hasil Pemeriksaan</th></tr></thead><tbody>{rows.map((row) => <tr key={row.line}><td>{row.line}</td><td>{row.input?.nama_beasiswa ?? "Periksa Isian"}</td><td>{row.input?.jenjang ?? "–"}</td><td>{row.input ? (row.input.durasi ? `${row.input.durasi} ${row.input.satuan_durasi}` : "–") : "–"}</td><td>{states[row.line] ?? (row.errors.length ? row.errors.join(" ") : "Siap ditambahkan")}</td></tr>)}</tbody></table></div>}
         {!!rows.length && !finished && <label><input type="checkbox" checked={confirmed} disabled={busy || rows.some((row) => row.errors.length)} onChange={(e) => setConfirmed(e.target.checked)} /> Saya sudah memeriksa seluruh baris dan menyetujui penambahan beasiswa baru berstatus aktif ke database.</label>}
         {message && <p role="status" className="bc4-status">{message}</p>}
-        <p className="bc4-demoNote">Impor bersifat all-or-nothing: bila satu baris ditolak, tidak ada baris yang disimpan. Nama dan jenjang yang sudah ada di katalog juga ditolak agar data tidak ganda.</p>
+        <p className="bc4-demoNote">Periksa pratinjau sebelum menyimpan. Impor bersifat all-or-nothing: bila satu baris gagal divalidasi atau nama dan jenjang sudah tercatat, tidak ada baris yang disimpan. Program baru akan berstatus aktif.</p>
         <div className="bc4-actions"><button className="bc4-button" disabled={busy} onClick={() => dialog.current?.close()}>Tutup</button><button type="button" className="bc4-button bc4-primary" disabled={busy || finished || !confirmed || !rows.length || rows.some((row) => row.errors.length)} onClick={() => void save()}>Tambah {rows.length || ""} Beasiswa ke Database</button></div>
       </div>
     </dialog>

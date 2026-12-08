@@ -30,7 +30,7 @@ export default function AdminTimelineView({ data, profile, embedded = false }: {
     <section className="bc4-section"><h2 className="bc4-sectionHeading">Perjalanan Pendidikan SMA</h2>{school.length ? <ol className="bc4-schoolTimeline">{school.map((item) => {
       const icon = /masuk.*sma/i.test(item.kind) ? "school" : /perguruan|masuk.*pt/i.test(item.kind) ? "university" : "graduate";
       return <li key={item.id}><span className="bc4-stageIcon"><FigmaIcon name={icon} size={36} /></span><h3>{item.kind.replaceAll("_", " ").replace(/^./u, (letter) => letter.toLocaleUpperCase("id-ID"))}</h3><strong>{item.date ?? item.year ?? "Waktu belum tercatat"}</strong>{item.university && <p>{item.university}</p>}</li>;
-    })}</ol> : <p className="bc4-empty">Belum ada riwayat sekolah yang dikirim BE.</p>}</section>
+    })}</ol> : <p className="bc4-empty">Belum ada riwayat pendidikan yang tercatat.</p>}</section>
     <section className="bc4-section"><h2 className="bc4-sectionHeading">Perjalanan Pendidikan Perguruan Tinggi</h2><div className="bc4-semesterScroll"><ol className="bc4-semesterTimeline">{semesters.map((semester) => {
       const records = progress.filter((item) => item.semester === semester);
       const record = records.find((item) => item.id === event?.id) ?? records.find((item) => item.current !== false) ?? records[0];
@@ -40,6 +40,6 @@ export default function AdminTimelineView({ data, profile, embedded = false }: {
       {progress.filter((item) => item.semester === event.semester).length > 1 && <label className="bc4-field">Catatan semester<select value={event.id} onChange={(e) => setSelected(e.target.value)}>{progress.filter((item) => item.semester === event.semester).map((item, index) => <option value={item.id} key={item.id}>{item.period ?? `Catatan ${index + 1}`} · {item.date ?? item.year ?? "Waktu belum tercatat"}{item.current === false ? " · Revisi terdahulu" : ""}</option>)}</select></label>}
       <div className="bc4-detailMetrics">{[["IP-Kumulatif", known(event.ipk)], ["Beasiswa", scholarships(event)], ["Biaya UKT", money(event.ukt)], ["Status KIP-K", kipk(event.kipk)]].map(([label, value]) => <div className="bc4-yellowCard" key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
       <aside className="bc4-note"><div><h3>Catatan Semester {event.semester}</h3><p>Periode: {known(event.period)}. Status pendidikan: {known(event.status)}. Waktu pencatatan: {event.date ?? event.year ?? "Belum tercatat"}.{event.current === false && " Catatan ini merupakan revisi terdahulu."}</p></div></aside>
-    </div></section> : <p className="bc4-empty">Belum ada progres semester yang dikirim BE.</p>}
+    </div></section> : <p className="bc4-empty">Belum ada progres semester yang tercatat.</p>}
   </div>;
 }

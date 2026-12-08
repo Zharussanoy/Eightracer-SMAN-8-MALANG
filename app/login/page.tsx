@@ -31,7 +31,7 @@ export default function LoginPage() {
     const identifier = String(values.get('username') ?? '').trim();
     const secret = String(values.get('password') ?? '');
     if (!identifier || !secret) {
-      setErrorMessage('Silakan isi username dan kata sandi Anda.');
+      setErrorMessage('Silakan isi email atau NISN dan kata sandi Anda.');
       return;
     }
     setUsername(identifier);
@@ -43,9 +43,9 @@ export default function LoginPage() {
       await login(identifier, secret);
       router.push('/');
     } catch (err: unknown) {
-      setErrorMessage(err instanceof ApiError && err.status >= 500
-        ? `Layanan akun gagal memproses login (HTTP ${err.status}). Coba lagi nanti; jika berulang, sampaikan kode ini kepada pengelola BE.`
-        : err instanceof Error ? err.message : 'Login gagal. Periksa username dan kata sandi.');
+      setErrorMessage(err instanceof ApiError && (err.status === 0 || err.status >= 500)
+        ? 'Login belum dapat diproses saat ini. Silakan coba lagi beberapa saat.'
+        : err instanceof Error ? err.message : 'Login gagal. Periksa kembali email atau NISN dan kata sandi.');
     } finally {
       submitting.current = false;
       setIsLoading(false);
@@ -132,7 +132,7 @@ export default function LoginPage() {
 
           {!ready && <p role="status" className="mb-4 text-sm text-slate-600">Menyiapkan formulir login. Jika tidak selesai, muat ulang halaman dan pastikan JavaScript dapat dimuat.</p>}
           <noscript><p>Login memerlukan JavaScript. Aktifkan JavaScript lalu muat ulang halaman.</p></noscript>
-          <form onSubmit={handleSubmit} onInvalid={() => setErrorMessage('Lengkapi username, email atau NISN dan kata sandi sebelum menekan Masuk.')} aria-busy={isLoading} className="flex flex-col gap-4 lg:gap-5">
+          <form onSubmit={handleSubmit} onInvalid={() => setErrorMessage('Lengkapi email atau NISN dan kata sandi sebelum menekan Masuk.')} aria-busy={isLoading} className="flex flex-col gap-4 lg:gap-5">
 
             <div className="flex items-center bg-[#F8FAFC] border border-slate-200 focus-within:border-[#5B0EA6] focus-within:ring-1 focus-within:ring-[#5B0EA6] rounded-xl px-4 transition-all">
               <User className="w-5 h-5 text-slate-400 shrink-0" />
@@ -140,12 +140,12 @@ export default function LoginPage() {
                 type="text"
                 required
                 name="username"
-                aria-label="Username, email atau NISN"
+                aria-label="Email atau NISN"
                 autoComplete="username"
                 aria-describedby={errorMessage ? 'login-feedback' : undefined}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="Username, Email atau NISN"
+                placeholder="Email atau NISN"
                 className="flex-1 py-3.5 px-3 bg-transparent border-none outline-none text-[#1E293B] text-[15px] w-full placeholder:text-slate-400"
               />
             </div>

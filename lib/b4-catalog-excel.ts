@@ -11,7 +11,6 @@ export const CRITERIA_FIELDS: Record<string, string> = {
   "Nilai TKA": "nilai_tka", "Rata-rata Rapor": "rata_rapor", "Rapor Kelas 12": "rata_rapor_kelas_12",
   "Penghasilan Orang Tua": "penghasilan_orang_tua", "Kehadiran (%)": "persentase_kehadiran",
   "Jumlah Prestasi": "jumlah_prestasi", "Jumlah Organisasi": "jumlah_organisasi", "Poin Karakter": "poin_karakter",
-  IPK: "ipk", "Semester Kuliah": "semester_kuliah",
 };
 type Row = Record<string, unknown>;
 const text = (v: unknown) => v === null || v === undefined ? "" : String(v).trim();
@@ -51,7 +50,7 @@ export function parseCatalogExcelRows(programRows: Row[], criteriaRows: Row[]): 
     return { nama_beasiswa: text(r["Nama Beasiswa"]), jenjang: text(r.Jenjang), durasi: text(r.Durasi), satuan_durasi: text(r["Satuan Durasi"]), periode_apply: text(r["Periode Pendaftaran"]), penyelenggara: text(r.Penyelenggara), deskripsi: text(r.Deskripsi), tanggal_buka: text(r["Tanggal Buka"]), tanggal_tutup: text(r["Tanggal Tutup"]), link_pendaftaran: text(r["Link Pendaftaran"]), kriteria_json: JSON.stringify(rules) };
   });
   return parseCatalogCsvRows(mapped).map((result, i) => {
-    const errors = [...result.errors.map((error) => error.startsWith("kriteria_json") ? "Isi minimal satu syarat lengkap pada tab Kriteria." : error), ...extraErrors[i]];
+    const errors = [...result.errors, ...extraErrors[i]];
     return { line: line(programs[i], i), errors, ...(!errors.length && result.input ? { input: result.input } : {}) };
   });
 }

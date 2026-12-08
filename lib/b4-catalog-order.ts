@@ -8,7 +8,7 @@ export function compareCatalogRows(a: ScholarshipRow, b: ScholarshipRow) {
 /** Read every filtered page before ordering. Never sort an incomplete page as a full catalogue. */
 export async function loadOrderedCatalog(readPage: (page: number) => Promise<ScholarshipPage>): Promise<ScholarshipPage> {
   const first = await readPage(1);
-  if (first.total > 1000 || first.lastPage > 50) throw new Error("Katalog terlalu besar untuk diurutkan di FE. Tim BE perlu menyediakan pengurutan katalog sebelum pagination.");
+  if (first.total > 1000 || first.lastPage > 50) throw new Error("Katalog belum dapat ditampilkan sekaligus. Gunakan pencarian atau filter untuk menemukan beasiswa.");
   if (first.currentPage !== 1 || first.lastPage !== Math.max(1, Math.ceil(first.total / first.perPage))) throw new Error("Pagination katalog belum konsisten. Muat ulang katalog.");
   const records = [...first.data];
   for (let start = 2; start <= first.lastPage; start += 3) {

@@ -27,11 +27,11 @@ export function parseStudentRecommendations(payload: unknown): StudentRecommenda
       const row = record(value);
       if (!Array.isArray(row.beasiswa) || typeof row.status !== "string" || row.status.trim().toLowerCase() !== "terpublikasi" || (row.target_jenjang !== "SMA" && row.target_jenjang !== "Kuliah")) throw new Error("Status atau struktur kelompok rekomendasi belum sesuai kontrak publikasi.");
       // Actual BE currently returns an empty scholarship array. Do not invent a nested-item contract.
-      if (row.beasiswa.length) throw new Error("Rincian beasiswa dalam kelompok perlu dicocokkan dengan struktur BE terbaru.");
+      if (row.beasiswa.length) throw new Error("Rincian rekomendasi belum dapat ditampilkan. Silakan muat ulang halaman.");
       return { id: integer(row.id, 1), level: row.target_jenjang as "SMA" | "Kuliah", status: "terpublikasi" as const, scholarshipCount: 0 };
     });
     const total = integer(meta.total, 0), perPage = integer(meta.per_page, 1), currentPage = integer(meta.current_page, 1), lastPage = integer(meta.last_page, 1);
-    if (groups.length > total || groups.length > perPage || new Set(groups.map(item => item.id)).size !== groups.length || lastPage !== Math.max(1, Math.ceil(total / perPage))) throw new Error("Pagination kelompok rekomendasi belum sesuai BE.");
+    if (groups.length > total || groups.length > perPage || new Set(groups.map(item => item.id)).size !== groups.length || lastPage !== Math.max(1, Math.ceil(total / perPage))) throw new Error("Daftar rekomendasi belum lengkap. Silakan muat ulang halaman.");
     return { data: [], groups, total, perPage, currentPage, lastPage };
   }
   const data = root.data.map(value => {
@@ -39,7 +39,7 @@ export function parseStudentRecommendations(payload: unknown): StudentRecommenda
     if (row.status_review !== undefined && row.status_review !== "disetujui") throw new Error("Respons rekomendasi memuat hasil yang belum disetujui.");
     const snapshot = record(row.beasiswa);
     const name = text(snapshot.nama_beasiswa);
-    if (!name) throw new Error("Snapshot nama beasiswa belum tersedia pada respons BE.");
+    if (!name) throw new Error("Nama beasiswa belum tersedia. Silakan muat ulang halaman.");
     let score: number | null = null;
     if (row.skor_kecocokan !== null && row.skor_kecocokan !== undefined) {
       if (typeof row.skor_kecocokan !== "number" && !(typeof row.skor_kecocokan === "string" && /^\d+(?:\.\d+)?$/.test(row.skor_kecocokan))) throw new Error("Skor rekomendasi belum sesuai kontrak.");
@@ -61,6 +61,6 @@ export function parseStudentRecommendations(payload: unknown): StudentRecommenda
     return { id: integer(row.id, 1), scholarshipId, name, provider: text(snapshot.penyelenggara), level: text(snapshot.jenjang), funding: text(snapshot.tipe_pendanaan), period: text(snapshot.periode_apply), score, reason: text(row.alasan), preparation, checklist };
   });
   const total = integer(meta.total, 0), perPage = integer(meta.per_page, 1), currentPage = integer(meta.current_page, 1), lastPage = integer(meta.last_page, 1);
-  if (data.length > perPage || data.length > total || new Set(data.map(item => item.id)).size !== data.length || lastPage !== Math.max(1, Math.ceil(total / perPage))) throw new Error("Jumlah rekomendasi belum sesuai pagination BE.");
+  if (data.length > perPage || data.length > total || new Set(data.map(item => item.id)).size !== data.length || lastPage !== Math.max(1, Math.ceil(total / perPage))) throw new Error("Daftar rekomendasi belum lengkap. Silakan muat ulang halaman.");
   return { data, groups: [], total, perPage, currentPage, lastPage };
 }

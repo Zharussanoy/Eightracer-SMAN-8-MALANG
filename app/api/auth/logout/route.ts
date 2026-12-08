@@ -9,6 +9,6 @@ export async function POST(request: NextRequest) {
     return clearSession(authResponse({ message: "Kamu sudah keluar." }), request);
   } catch (error) {
     if (error instanceof AuthError && error.status === 401) return clearSession(authResponse({ message: "Sesi sudah berakhir." }), request);
-    return clearSession(authResponse({ message: "Sesi di browser sudah ditutup, tetapi token belum dapat dicabut di backend. Periksa koneksi ke BE.", local_session_cleared: true }, 503), request);
+    return clearSession(authResponse({ message: "Anda sudah keluar. Jika mengalami kendala saat masuk kembali, silakan coba lagi beberapa saat.", local_session_cleared: true }, 503), request);
   }
 }

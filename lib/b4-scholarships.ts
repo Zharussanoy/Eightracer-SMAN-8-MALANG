@@ -19,7 +19,7 @@ export interface ScholarshipCriterion {
 
 export interface ScholarshipInput {
   nama_beasiswa: string;
-  jenjang: ScholarshipLevel;
+  jenjang: ScholarshipLevel | "";
   durasi?: number | null;
   satuan_durasi?: string | null;
   periode_apply?: string | null;

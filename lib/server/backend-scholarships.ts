@@ -54,7 +54,7 @@ export function scholarshipInput(value: unknown) {
   const fields = ["nama_beasiswa", "jenjang", "durasi", "satuan_durasi", "periode_apply", "is_active", "penyelenggara", "deskripsi", "link_pendaftaran", "tanggal_buka", "tanggal_tutup", "program_eligibilitas_id", "kriteria"];
   if (Object.keys(data).some((key) => !fields.includes(key)) || typeof data.nama_beasiswa !== "string" || !data.nama_beasiswa.trim()
     || !["SMA", "Kuliah", "Keduanya"].includes(String(data.jenjang)) || typeof data.is_active !== "boolean"
-    || !Array.isArray(data.kriteria) || data.kriteria.length > 100) throw new AuthError(422, "Isi nama, jenjang, status, dan kriteria beasiswa dengan benar.");
+    || !Array.isArray(data.kriteria) || data.kriteria.length > 30) throw new AuthError(422, "Isi nama, jenjang, status, dan maksimal 30 kriteria beasiswa dengan benar.");
   for (const criterion of data.kriteria) {
     if (!criterion || typeof criterion !== "object" || Array.isArray(criterion)
       || Object.keys(criterion).some((key) => !["nama_kriteria", "tipe_kriteria", "operator", "nilai_kriteria", "bobot"].includes(key))

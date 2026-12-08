@@ -1,4 +1,4 @@
-import { api, ApiError } from "./api";
+import { ApiError } from "./api";
 import { loginIdentifier } from "./auth";
 import type { AuthUser } from "@/context/UserContext";
 
@@ -14,17 +14,32 @@ export function normalizeSharedAuthUser(payload: unknown): AuthUser {
 }
 
 export async function sharedSignIn(username: string, password: string) {
-  let payload: { user?: unknown; token?: unknown };
   const identifier = loginIdentifier(username);
-  const body = identifier ?? { username:username.trim() };
-  const signal = AbortSignal.timeout(20_000);
-  try { payload = await api.post("/login", { ...body, password }, { signal }); }
-  catch (error) {
-    // Older shared BE may require username instead of the school email/NISN contract.
-    // Only its explicit missing-field validation permits this same-account retry.
-    if (!(error instanceof ApiError) || error.status !== 422 || !identifier || !error.errors?.username) throw error;
-    payload = await api.post("/login", { username:username.trim(), password }, { signal });
+  if (!identifier) throw new ApiError("Masukkan email yang valid atau NISN 10 digit.", 422);
+
+  let response: Response;
+  try {
+    response = await fetch("/api/auth/login", {
+      method: "POST", credentials: "same-origin", cache: "no-store",
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify({ ...identifier, password }),
+      signal: AbortSignal.timeout(20_000),
+    });
+  } catch (error) {
+    throw new ApiError("Login belum dapat diproses saat ini. Silakan coba lagi beberapa saat.", 0);
   }
-  if (typeof payload.token !== "string" || !payload.token) throw new Error("Sesi login belum diterima dari layanan akun.");
-  return { token:payload.token, user:normalizeSharedAuthUser(payload) };
+
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    const outer = payload && typeof payload === "object" ? payload as Record<string, unknown> : {};
+    const errors = outer.errors && typeof outer.errors === "object" ? outer.errors as Record<string, string[]> : undefined;
+    const firstFieldError = errors ? Object.values(errors)[0]?.[0] : undefined;
+    const message = response.status >= 500
+      ? "Login belum dapat diproses saat ini. Silakan coba lagi beberapa saat."
+      : firstFieldError ?? (typeof outer.message === "string" ? outer.message : "Login gagal. Periksa kembali email atau NISN dan kata sandi.");
+    throw new ApiError(message, response.status, errors, payload);
+  }
+  const outer = payload && typeof payload === "object" ? payload as Record<string, unknown> : {};
+  if (!outer.user) throw new ApiError("Layanan akun mengembalikan data pengguna yang tidak valid.", 502, undefined, payload);
+  return { user:normalizeSharedAuthUser(payload), expiresAt:typeof outer.expires_at === "string" ? outer.expires_at : null };
 }

@@ -47,7 +47,7 @@ function validatePayload(input) {
   if (!input.nama_beasiswa?.trim()) errors.push('nama_beasiswa wajib diisi');
   if (!VALID_JENJANG.includes(input.jenjang)) errors.push(`jenjang '${input.jenjang}' tidak valid, harus: ${VALID_JENJANG.join(', ')}`);
   if (typeof input.is_active !== 'boolean') errors.push('is_active harus boolean');
-  if (!Array.isArray(input.kriteria) || input.kriteria.length < 1) errors.push('kriteria wajib min 1');
+  if (!Array.isArray(input.kriteria)) errors.push('kriteria harus berupa daftar');
   if (Array.isArray(input.kriteria) && input.kriteria.length > 30) errors.push('kriteria max 30');
   if (input.durasi !== null && input.durasi !== undefined) {
     if (!Number.isFinite(input.durasi) || input.durasi <= 0 || input.durasi > 100) errors.push('durasi harus 1-100');
@@ -140,7 +140,6 @@ test('semua pilihan Jenis Kriteria di template terpetakan ke kode backend yang v
     'Nilai TKA', 'Rata-rata Rapor', 'Rapor Kelas 12',
     'Penghasilan Orang Tua', 'Kehadiran (%)',
     'Jumlah Prestasi', 'Jumlah Organisasi', 'Poin Karakter',
-    'IPK', 'Semester Kuliah',
   ];
   for (const label of templateDropdowns) {
     const code = normalizeCriteriaType(label);
@@ -188,10 +187,10 @@ test('satuan_durasi dari template dikirim lowercase dan diterima backend', () =>
       jenjang: 'Kuliah',
       durasi: '4',
       satuan_durasi: 'tahun',
-      nama_kriteria: 'IPK minimum',
-      tipe_kriteria: 'ipk',
+      nama_kriteria: 'Rata-rata rapor minimum',
+      tipe_kriteria: 'rata_rapor',
       operator: '>=',
-      nilai_kriteria: '3.0',
+      nilai_kriteria: '80',
     },
   ];
   const results = parseCatalogCsvRows(csvRows);
@@ -238,9 +237,10 @@ test('data invalid dari guru ditolak di lapisan parse sebelum ke backend', () =>
   }]);
   assert.ok(wrongValue[0].errors.length > 0, 'Nilai kriteria bukan angka harus ditolak');
 
-  // Kriteria kosong
+  // Kriteria kosong diperbolehkan saat persyaratan resmi belum tercatat.
   const noCriteria = parseCatalogCsvRows([{ nama_beasiswa: 'Test', jenjang: 'SMA' }]);
-  assert.ok(noCriteria[0].errors.length > 0, 'Tanpa kriteria harus ditolak');
+  assert.equal(noCriteria[0].errors.length, 0, 'Data umum tanpa kriteria tetap bisa diimpor tanpa mengarang syarat');
+  assert.equal(noCriteria[0].input.kriteria.length, 0);
 
   // Nama beasiswa duplikat
   const dupRow = { nama_beasiswa: 'Duplikat', jenjang: 'SMA', nama_kriteria: 'Rapor', tipe_kriteria: 'rata_rapor', operator: '>=', nilai_kriteria: '80' };
@@ -285,10 +285,10 @@ test('jenjang Kuliah dan Keduanya diterima parser dan backend', () => {
     const rows = parseCatalogCsvRows([{
       nama_beasiswa: `Test ${jenjang}`,
       jenjang,
-      nama_kriteria: 'IPK minimum',
-      tipe_kriteria: 'ipk',
+      nama_kriteria: 'Rata-rata rapor minimum',
+      tipe_kriteria: 'rata_rapor',
       operator: '>=',
-      nilai_kriteria: '3.0',
+      nilai_kriteria: '80',
     }]);
     assert.equal(rows[0].errors.length, 0, `Jenjang '${jenjang}' ditolak parser: ${rows[0].errors.join(', ')}`);
     const errors = validatePayload(rows[0].input);

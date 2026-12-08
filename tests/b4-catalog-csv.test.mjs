@@ -7,13 +7,17 @@ import * as XLSX from "xlsx";
 const compiled = ts.transpileModule(await readFile(new URL("../lib/b4-catalog-csv.ts", import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
 const api = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString("base64")}`);
 function templateRows() { const book = XLSX.read(api.catalogCsvTemplate(), { type: "string", raw: true, cellFormula: false }); return XLSX.utils.sheet_to_json(book.Sheets[book.SheetNames[0]], { defval: "", raw: true }); }
-function validRow() { return { ...templateRows()[0], nama_beasiswa: "Beasiswa Prestasi Akademik" }; }
+function validRow() { return { nama_beasiswa: "Beasiswa Prestasi Akademik", jenjang: "SMA", durasi: "1", satuan_durasi: "tahun", periode_apply: "", penyelenggara: "", deskripsi: "", tanggal_buka: "", tanggal_tutup: "", link_pendaftaran: "", nama_kriteria: "Nilai TKA minimum", tipe_kriteria: "nilai_tka", operator: ">=", nilai_kriteria: "85", bobot: "" }; }
 
-test("template CSV UTF-8 berisi baris contoh yang wajib diganti sebelum diimpor", () => {
+test("template CSV UTF-8 kosong agar contoh tidak tersimpan sebagai data beasiswa", () => {
   assert.equal(api.catalogCsvTemplate().charCodeAt(0), 0xfeff);
-  const placeholder = api.parseCatalogCsvRows(templateRows())[0];
-  assert.ok(placeholder.errors.some((error) => error.includes("Ganti baris contoh template")));
-  assert.equal(placeholder.input, undefined);
+  assert.match(api.catalogCsvTemplate(), /^\uFEFFnama_beasiswa,jenjang/);
+  assert.equal(api.catalogCsvTemplate().split("\r\n").filter(Boolean).length, 1);
+});
+
+test("file CSV yang diunduh memiliki header sama dengan tombol unduh", async () => {
+  const file = await readFile(new URL("../public/templates/template-katalog-beasiswa.csv", import.meta.url), "utf8");
+  assert.equal(file.replace(/^\uFEFF/, "").trim(), api.catalogCsvTemplate().replace(/^\uFEFF/, "").trim());
 });
 
 test("baris template yang sudah diisi terbaca dengan JSON kriteria berisi koma dan tanda kutip", () => {
@@ -23,6 +27,14 @@ test("baris template yang sudah diisi terbaca dengan JSON kriteria berisi koma d
   assert.equal(rows[0].input.durasi, 1);
   assert.equal(rows[0].input.is_active, true);
   assert.equal(rows[0].input.tanggal_buka, null);
+});
+
+test("program dapat diimpor tanpa kriteria ketika ketentuan resmi belum tersedia", () => {
+  const { nama_kriteria, tipe_kriteria, operator, nilai_kriteria, bobot, ...program } = validRow();
+  const result = api.parseCatalogCsvRows([program])[0];
+  assert.equal(result.errors.length, 0);
+  assert.deepEqual(result.input.kriteria, []);
+  assert.equal(result.input.durasi, 1);
 });
 
 test("CSV siswa/alumni, ID dan field tambahan tidak menjadi payload katalog", () => {
@@ -36,7 +48,7 @@ test("CSV siswa/alumni, ID dan field tambahan tidak menjadi payload katalog", ()
 
 test("CSV menolak kriteria cacat, tanggal terbalik dan tautan berbahaya", () => {
   const source = validRow();
-  for (const patch of [{ kriteria_json: "bukan JSON" }, { kriteria_json: "[]" }, { tanggal_buka: "2026-11-10", tanggal_tutup: "2026-11-01" }, { tanggal_buka: "2026-02-30" }, { link_pendaftaran: "javascript:alert(1)" }, { durasi: "1.5" }, { jenjang: "Admin" }]) assert.ok(api.parseCatalogCsvRows([{ ...source, ...patch }])[0].errors.length);
+  for (const patch of [{ kriteria_json: "bukan JSON" }, { tanggal_buka: "2026-11-10", tanggal_tutup: "2026-11-01" }, { tanggal_buka: "2026-02-30" }, { link_pendaftaran: "javascript:alert(1)" }, { durasi: "1.5" }, { jenjang: "Admin" }]) assert.ok(api.parseCatalogCsvRows([{ ...source, ...patch }])[0].errors.length);
 });
 
 test("CSV kosong, terlalu banyak dan nama/jenjang duplikat ditolak", () => {
