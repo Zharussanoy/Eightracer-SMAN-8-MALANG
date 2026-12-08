@@ -30,6 +30,16 @@ test('information questions do not request calculations; explicit personalized r
  for(const q of ['Beasiswa apa yang cocok buat aku?','Aku cocok beasiswa apa?','Hitung rekomendasi saya','Tolong carikan beasiswa','Rekomendasi beasiswa'])assert.equal(isRecommendationRequest(q),true,q);
  for(const q of ['Apa saja persyaratannya?','Apa yang perlu aku persiapkan?','Apa itu rekomendasi beasiswa?','Kenapa beasiswa ini direkomendasikan?','Apa bedanya KIP dengan beasiswa?'])assert.equal(isRecommendationRequest(q),false,q);
 });
+test('follow-up questions match the current scholarship context and never claim fit without results',()=>{
+ const {scholarshipFollowups}=harness()('lib/b4-recommendation-copy.ts');
+ const empty=scholarshipFollowups();
+ assert.doesNotMatch(empty.join(' '),/sesuai untuk saya|cocok untuk saya|skor kecocokan/i);
+ assert.match(empty.join(' '),/tersedia untuk jenjang|persyaratan umum|profil/i);
+ const selected=scholarshipFollowups({programSelected:true,hasRecipients:false});
+ assert.match(selected.join(' '),/persyaratan beasiswa ini|cara mendaftar/i);
+ assert.doesNotMatch(selected.join(' '),/penerima|cocok untukku/i);
+ assert.match(scholarshipFollowups({hasRecommendations:true}).join(' '),/masuk rekomendasi|direkomendasikan/i);
+});
 test('first visit shows an invitation without scores, cards, or example recommendations',()=>{
  const load=harness(),View=load('components/b4/StudentRecommendationsApi.tsx').default;
  const html=renderToStaticMarkup(React.createElement(View));
@@ -42,6 +52,7 @@ test('stored detail shows evaluation and information before reasoning, with a cl
  assert.ok(html.indexOf('Alasan Rekomendasi')>html.indexOf('Informasi Beasiswa'));
  assert.ok(html.indexOf('Alasan Rekomendasi')>html.indexOf('Referensi dari Jejak Alumni'));
  assert.match(html,/Bahas Beasiswa Ini/);assert.doesNotMatch(html,/percakapan demo|Skor Kecocokan \(contoh\)/);
+ assert.match(html,/bc4-studentRecResultHeader/);
 });
 test('GET reads existing state while explicit POST is self-scoped and validates origin and identity',async()=>{
  const calls=[],load=harness(undefined,async(url,init)=>{calls.push({url,init});return Response.json(generated);});
@@ -89,6 +100,7 @@ test('general detail displays the actual program, provider and recipient without
  const load=harness(undefined,undefined,{'./useStudentScholarshipCatalog':{useStudentScholarshipCatalog:()=>({data:{data:general}})}});
  const Page=load('components/b4/StudentRecommendationsPage.tsx').StudentRecommendationDetail,html=renderToStaticMarkup(React.createElement(Page,{id:'catalog-4'}));
  for(const text of ['Penyelenggara Resmi','Alumni Terdaftar','Persyaratan Umum','chat?beasiswa=4','/siswa/jejak-alumni/591'])assert.match(html,new RegExp(text.replace(/[?]/g,'\\?')));
+ assert.match(html,/bc4-scholarshipDetailHeader/);
  assert.doesNotMatch(html,/Skor Kecocokan|Alasan Rekomendasi|Evaluasi Kriteria Siswa|Dian Permata/);
 });
 test('general scholarship projection strips private fields and rejects unsafe recipient identifiers',()=>{

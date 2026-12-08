@@ -10,10 +10,10 @@ import {useStudentRecommendations} from "./useStudentRecommendations";
 import ChatMessageText from "./ChatMessageText";
 import type {GeneralScholarship} from "@/lib/b4-general-scholarships";
 import {useStudentScholarshipCatalog} from "./useStudentScholarshipCatalog";
-import {isRecommendationRequest} from "@/lib/b4-recommendation-copy";
+import {isRecommendationRequest,scholarshipFollowups} from "@/lib/b4-recommendation-copy";
 import { displayTitle } from "@/lib/display-copy";
 
-type Message={role:"user"|"bot";text:string;recommendationId?:string};
+type Message={role:"user"|"bot";text:string;recommendationId?:string;followups?:string[]};
 const suggestions=["Beasiswa apa yang cocok buat aku?","Bagaimana cara memilih beasiswa?","Apa saja persyaratannya?","Apa yang perlu aku persiapkan?"];
 export default function ScholarshipChatApi({recommendationId,targetLevel}:{recommendationId?:string;targetLevel?:string}){
  const {currentUser}=useUser();
@@ -30,7 +30,7 @@ export default function ScholarshipChatApi({recommendationId,targetLevel}:{recom
  const programInfo=useStudentScholarshipCatalog<{data:GeneralScholarship}>(selected?"/api/b4/student-scholarships/"+selected:null);
  const context=programInfo.data?.data??recommendations.find(item=>item.scholarshipId===selected);
  const contextReady=!selected||!!programInfo.data;
- const questions=selected?["Apa saja persyaratan beasiswa ini?","Siapa saja penerima beasiswa ini?","Bagaimana cara mendaftar?","Apakah beasiswa ini cocok untukku?"]:suggestions;
+ const questions=selected?scholarshipFollowups({programSelected:true,hasRecipients:(programInfo.data?.data.recipients?.total??0)>0}):suggestions;
  async function send(question:string){
   if(lock.current||!contextReady||cooldown>0||!question.trim()||currentUser.role!=="siswa")return;
   lock.current=true;setBusy(true);setInput("");setMessages(v=>[...v,{role:"user",text:question.trim()}]);
@@ -41,7 +41,7 @@ export default function ScholarshipChatApi({recommendationId,targetLevel}:{recom
     const generated=await recommendationRequest<({data:StudentRecommendation[];state:"ready"}|(ScholarshipChatReply&{state:"general_information"}))>("/api/b4/recommendations/generate",{method:"POST",body:(targetLevel??(context&&["SMA","Kuliah"].includes(context.level??"")?context.level:undefined))?{target_jenjang:targetLevel??context?.level}:{}});
     if(generated.state==="general_information"){
      const reply=focused?await recommendationRequest<ScholarshipChatReply>("/api/b4/recommendations/chat",{method:"POST",body:{message:question.trim(),beasiswa_id:focused,...(targetLevel?{target_jenjang:targetLevel}:{})}}):generated;
-     setMessages(v=>[...v,{role:"bot",text:reply.answer}]);
+     setMessages(v=>[...v,{role:"bot",text:reply.answer,followups:scholarshipFollowups({programSelected:!!focused,hasRecipients:(programInfo.data?.data.recipients?.total??0)>0})}]);
      conversation.current={userId:String(currentUser.id),scholarshipId:reply.scholarshipId??focused};
      setMode("Informasi umum beasiswa. Kecocokan pribadi belum dihitung.");
      return;
@@ -51,7 +51,7 @@ export default function ScholarshipChatApi({recommendationId,targetLevel}:{recom
     const first=focusedItems[0];
     conversation.current={userId:String(currentUser.id),scholarshipId:focused??first?.scholarshipId};
     const list=focusedItems.slice(0,3).map(item=>"- **"+item.name+"**: "+(item.complete&&item.score!==null?"skor kecocokan "+item.score+"/100":"sebagian kriteria belum dapat dinilai")).join("\n");
-    setMessages(v=>[...v,{role:"bot",text:focusedItems.length?"Rekomendasimu sudah siap! 🎓\n\n**Pilihan Berdasarkan Profilmu:**\n"+list+"\n\nBuka hasil untuk melihat evaluasi kriteria dan alasan rekomendasinya. Hasil ini bukan jaminan penerimaan beasiswa.":"Program ini belum tersedia dalam hasil perhitungan saat ini. Kamu tetap bisa mempelajari informasi dan jadwalnya, atau menanyakan pilihan beasiswa lain.",recommendationId:first?.key}]);
+    setMessages(v=>[...v,{role:"bot",text:focusedItems.length?"Rekomendasimu sudah siap! 🎓\n\n**Pilihan Berdasarkan Profilmu:**\n"+list+"\n\nBuka hasil untuk melihat evaluasi kriteria dan alasan rekomendasinya. Hasil ini bukan jaminan penerimaan beasiswa.":"Belum ada program yang dapat direkomendasikan dari data dan kriteria yang tersedia. Kamu tetap dapat melihat katalog atau melengkapi data profil agar sistem dapat menilai lebih banyak kriteria.",recommendationId:first?.key,followups:scholarshipFollowups({programSelected:!!focused,hasRecommendations:focusedItems.length>0})}]);
     setMode("Hasil dihitung dari profil dan kriteria beasiswa, lalu disimpan untukmu.");
     return;
    }
@@ -61,7 +61,10 @@ export default function ScholarshipChatApi({recommendationId,targetLevel}:{recom
    conversation.current={userId:String(currentUser.id),scholarshipId:reply.scholarshipId??undefined};
    const choices=reply.suggestions.length?"\n\n**Program yang bisa kamu bahas:**\n"+reply.suggestions.map(v=>"- "+v.name).join("\n")+"\n\nKetik nama program yang ingin kamu pelajari, ya.":"";
    const linked=recommendations.find(item=>item.scholarshipId===reply.scholarshipId);
-   setMessages(v=>[...v,{role:"bot",text:reply.answer+choices,recommendationId:linked?.key}]);
+   const hasProgramContext=!!(selected||reply.scholarshipId);
+   const hasRecipients=selected?((programInfo.data?.data.recipients?.total??0)>0):recommendations.some(item=>item.scholarshipId===reply.scholarshipId);
+   const hasSelectedRecommendation=!!recommendations.find(item=>item.scholarshipId===reply.scholarshipId&&item.scholarshipId===programId);
+   setMessages(v=>[...v,{role:"bot",text:reply.answer+choices,recommendationId:linked?.key,followups:scholarshipFollowups({programSelected:hasProgramContext,hasRecommendations:hasSelectedRecommendation,hasRecipients})}]);
    setMode(reply.llmUsed?"Jawaban berdasarkan informasi program dan data siswa yang tersedia.":"Jawaban faktual berdasarkan data dan aturan yang tersedia.");
   }catch(error){
    if(error&&typeof error==="object"&&"status" in error&&error.status===429){
@@ -72,7 +75,7 @@ export default function ScholarshipChatApi({recommendationId,targetLevel}:{recom
   }
   finally{lock.current=false;setBusy(false);}
  }
- return <B4Shell student showDemoProfile={false} title="AI Rekomendasi Beasiswa" description="Pelajari informasi dan alasan kecocokan beasiswa yang direkomendasikan untukmu." dataNote="">
+ return <B4Shell student showDemoProfile={false} title="AI Rekomendasi Beasiswa" description="Tanyakan informasi beasiswa atau minta rekomendasi berdasarkan profilmu." dataNote="">
   {selected&&programInfo.error&&<p role="alert">Informasi beasiswa ini belum dapat dimuat. <button type="button" className="bc4-button" onClick={programInfo.retry}>Coba Lagi</button></p>}
   {selected&&!contextReady&&!programInfo.error&&<p role="status" aria-live="polite">Memuat informasi beasiswa yang kamu pilih. Kolom pertanyaan akan aktif setelah informasi tersedia.</p>}
   <section className="bc4-chat"><header className="bc4-chatHeader"><FigmaIcon name="bot" size={36}/><div><h2>Eightracer AI</h2><p>Asisten Informasi Beasiswa</p></div></header>
@@ -83,8 +86,7 @@ export default function ScholarshipChatApi({recommendationId,targetLevel}:{recom
     })}
     {busy&&<div className="bc4-chatLine"><span className="bc4-botAvatar"><FigmaIcon name="botAvatar" size={30}/></span><div className="bc4-bubble"><p role="status">Sedang menyiapkan jawaban berdasarkan informasi beasiswa yang tersedia. Tunggu sebentar.</p></div></div>}<div ref={end}/>
    </div>
-   {messages.some(message=>message.role==="bot")&&<div className="bc4-chatFollowups"><h3>Pertanyaan Lanjutan</h3><div className="bc4-chatSuggestions">{["Kenapa beasiswa ini sesuai untuk saya?","Apa yang perlu aku persiapkan?","Apa saja persyaratannya?"].map(question=><button type="button" key={question} disabled={busy||!contextReady||cooldown>0||currentUser.role!=="siswa"} onClick={()=>void send(question)}>{question}</button>)}</div></div>}
-   {messages.some(message=>message.role==="bot")&&<div className="bc4-chatFollowups">{recommendations.length?<Link className="bc4-button" href="/siswa/rekomendasi-beasiswa?hasil=1">Lihat Hasil Rekomendasi</Link>:<button type="button" className="bc4-button" disabled={busy||!contextReady||cooldown>0||currentUser.role!=="siswa"} onClick={()=>void send("Beasiswa apa yang cocok buat aku?")}>Hitung Rekomendasi Saya</button>}</div>}
+   {messages.at(-1)?.role==="bot"&&messages.at(-1)?.followups?.length? <div className="bc4-chatFollowups"><h3>Pertanyaan Berikutnya</h3><p>Pilih topik yang masih berkaitan atau tulis pertanyaanmu sendiri.</p><div className="bc4-chatSuggestions">{messages.at(-1)!.followups!.map(question=><button type="button" key={question} disabled={busy||!contextReady||cooldown>0||currentUser.role!=="siswa"} onClick={()=>void send(question)}>{question}</button>)}</div></div>:null}
    <form className="bc4-chatInput" onSubmit={e=>{e.preventDefault();void send(input);}}><label className="b4-srOnly" htmlFor="b4-chat-question">Pertanyaan Tentang Beasiswa</label><input id="b4-chat-question" placeholder="Tulis pertanyaanmu tentang beasiswa…" value={input} maxLength={1000} disabled={busy||!contextReady||currentUser.role!=="siswa"} onChange={e=>setInput(e.target.value)}/><button type="submit" disabled={busy||!contextReady||cooldown>0||input.trim().length<3||currentUser.role!=="siswa"} aria-label={cooldown>0?"Tunggu "+cooldown+" detik":"Kirim pertanyaan"}><FigmaIcon name="send" size={30}/></button><small>{cooldown>0?"Tunggu "+cooldown+" detik. Pertanyaanmu tetap ada di kolom pesan.":mode??"Jawaban berdasarkan informasi yang tersedia."}</small></form>
   </section>
  </B4Shell>;
