@@ -25,14 +25,7 @@ function ScholarshipChatSession({recommendationId,targetLevel}:{recommendationId
  const [cooldown,setCooldown]=useState(0);
  useEffect(()=>{if(cooldown<=0)return;const timer=setTimeout(()=>setCooldown(value=>Math.max(0,value-1)),1000);return()=>clearTimeout(timer);},[cooldown]);
  const [mode,setMode]=useState<string|null>(null),lock=useRef(false),end=useRef<HTMLDivElement>(null);
- const requestSequence=useRef(0),ownerRef=useRef(String(currentUser.id));
- ownerRef.current=String(currentUser.id);
  const conversation=useRef<{userId:string;scholarshipId:number|undefined}>({userId:String(currentUser.id),scholarshipId:selected});
- useEffect(()=>{
-  // Do not carry a previous student's chat or calculated result into a new session.
-  requestSequence.current+=1;lock.current=false;conversation.current={userId:String(currentUser.id),scholarshipId:selected};
-  setMessages([]);setCalculated(null);setInput("");setMode(null);setBusy(false);
- },[currentUser.id,selected]);
  useEffect(()=>{if(messages.length)end.current?.scrollIntoView({behavior:"smooth",block:"nearest"});},[messages,busy]);
  const programInfo=useStudentScholarshipCatalog<{data:GeneralScholarship}>(selected?"/api/b4/student-scholarships/"+selected:null);
  const context=programInfo.data?.data??recommendations.find(item=>item.scholarshipId===selected);
@@ -42,17 +35,13 @@ function ScholarshipChatSession({recommendationId,targetLevel}:{recommendationId
  async function send(question:string){
   if(lock.current||!contextReady||cooldown>0||!question.trim()||currentUser.role!=="siswa")return;
   lock.current=true;setBusy(true);setInput("");setMessages(v=>[...v,{role:"user",text:question.trim()}]);
-  const requestOwner=String(currentUser.id),requestId=requestSequence.current;
-  const isCurrentRequest=()=>requestSequence.current===requestId&&ownerRef.current===requestOwner;
   try{
    const overview=isRecommendationRequest(question);
    const focused=conversation.current.userId===String(currentUser.id)?conversation.current.scholarshipId:selected;
    if(overview && !selected){
     const generated=await recommendationRequest<({data:StudentRecommendation[];state:"ready"}|(ScholarshipChatReply&{state:"general_information"}))>("/api/b4/recommendations/generate",{method:"POST",body:(targetLevel??(context&&["SMA","Kuliah"].includes(context.level??"")?context.level:undefined))?{target_jenjang:targetLevel??context?.level}:{}});
-    if(!isCurrentRequest())return;
     if(generated.state==="general_information"){
      const reply=focused?await recommendationRequest<ScholarshipChatReply>("/api/b4/recommendations/chat",{method:"POST",body:{message:question.trim(),beasiswa_id:focused,...(targetLevel?{target_jenjang:targetLevel}:{})}}):generated;
-     if(!isCurrentRequest())return;
      setMessages(v=>[...v,{role:"bot",text:reply.answer,followups:scholarshipFollowups({programSelected:!!focused,hasRecipients:(programInfo.data?.data.recipients?.total??0)>0})}]);
      conversation.current={userId:String(currentUser.id),scholarshipId:reply.scholarshipId??focused};
      setMode("Jawaban ini memakai informasi program yang tercatat. Rekomendasi pribadi belum dihitung.");
@@ -70,7 +59,6 @@ function ScholarshipChatSession({recommendationId,targetLevel}:{recommendationId
    const remembered=conversation.current.userId===String(currentUser.id)?conversation.current.scholarshipId:undefined;
    const programId=selected ? (remembered??selected) : overview ? undefined : remembered;
    const reply=await recommendationRequest<ScholarshipChatReply>("/api/b4/recommendations/chat",{method:"POST",body:{message:question.trim(),...(targetLevel?{target_jenjang:targetLevel}:{}),...(programId?{beasiswa_id:programId}:{})}});
-   if(!isCurrentRequest())return;
    conversation.current={userId:String(currentUser.id),scholarshipId:reply.scholarshipId??undefined};
    const choices=reply.suggestions.length?"\n\n**Program yang bisa kamu tanyakan:**\n"+reply.suggestions.map(v=>"- "+v.name).join("\n")+"\n\nTulis nama program yang ingin kamu pelajari.":"";
    const linked=recommendations.find(item=>item.scholarshipId===reply.scholarshipId);
@@ -80,7 +68,6 @@ function ScholarshipChatSession({recommendationId,targetLevel}:{recommendationId
    setMessages(v=>[...v,{role:"bot",text:reply.answer+choices,recommendationId:linked?.key,followups:scholarshipFollowups({programSelected:hasProgramContext,hasRecommendations:hasSelectedRecommendation,hasRecipients})}]);
    setMode(reply.llmUsed?"Jawaban disusun dari informasi program dan data yang tersedia.":"Jawaban memakai informasi program dan ketentuan yang tercatat.");
   }catch(error){
-   if(!isCurrentRequest())return;
    if(error&&typeof error==="object"&&"status" in error&&error.status===429){
     const seconds="retryAfter" in error&&typeof error.retryAfter==="number"?error.retryAfter:60;
     setCooldown(Math.max(1,Math.min(300,Math.ceil(seconds))));setInput(question.trim());
@@ -88,7 +75,7 @@ function ScholarshipChatSession({recommendationId,targetLevel}:{recommendationId
    const failed=error&&typeof error==="object"&&"status" in error?Number(error.status):0;
    setMessages(v=>[...v,{role:"bot",text:failed===429?"Pertanyaanmu belum bisa diproses karena batas penggunaan sementara tercapai. Tunggu sebentar, lalu kirim lagi.":"Maaf, jawaban belum dapat dimuat. Periksa koneksi lalu coba lagi."}]);
   }
-  finally{if(isCurrentRequest()){lock.current=false;setBusy(false);}}
+  finally{lock.current=false;setBusy(false);}
  }
  return <B4Shell student showDemoProfile={false} title="AI Beasiswa" description="Tanyakan informasi beasiswa atau minta rekomendasi berdasarkan profilmu." dataNote="">
   <section className={`bc4-chat${showProgramNotice?" bc4-chatWithNotice":""}`}><header className="bc4-chatHeader"><FigmaIcon name="bot" size={36}/><div><h2>Eightracer AI</h2><p>Asisten Informasi Beasiswa</p></div></header>
