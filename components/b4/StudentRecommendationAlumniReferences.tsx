@@ -15,22 +15,22 @@ export default function StudentRecommendationAlumniReferences({ scholarshipId }:
   const failed = !valid || !!catalog.error || (!!program && (!matches || !recipients));
 
   return <section className="bc4-panel">
-    <h2>Referensi dari Jejak Alumni</h2>
-    {failed ? <div role="alert"><p>Referensi alumni belum dapat dimuat.</p>{valid && <button type="button" className="bc4-button" onClick={catalog.retry}>Coba Lagi</button>}</div>
-      : !recipients ? <p role="status">Memuat penerima beasiswa yang tercatat. Tunggu sebentar.</p>
+    <h2>Penerima Beasiswa dari SMA 8</h2>
+    {failed ? <div role="alert"><p>Data penerima belum dapat dimuat. Coba muat ulang.</p>{valid && <button type="button" className="bc4-button" onClick={catalog.retry}>Muat Ulang</button>}</div>
+      : !recipients ? <p role="status">Sedang memuat penerima beasiswa yang tercatat.</p>
       : recipients.data.length ? <>
         <div className="bc4-recipientList">{recipients.data.map(alumni => <article className="bc4-yellowCard bc4-referenceAlumni" key={alumni.admissionId}>
           <div className="bc4-profile" style={{ padding: 0, border: 0 }}>
             <Avatar name={alumni.name} example={false} />
             <div><h3>{displayTitle(alumni.name)}</h3>
               <p>{displayTitle(alumni.university ?? "-")} · {displayTitle(alumni.program ?? "-")}</p>
-              {alumni.cohort && <span className="bc4-tag">Angkatan {alumni.cohort}</span>}
+              {alumni.cohort && <span className="bc4-tag">Lulus SMA {alumni.cohort}</span>}
               <span className="bc4-tag">{displayTitle(program!.name)}</span>
             </div>
           </div>
           <Link className="bc4-button" href={`/siswa/jejak-alumni/${alumni.admissionId}`}>Lihat Jejak Alumni</Link>
         </article>)}</div>
-        {recipients.total > recipients.data.length && <p>Menampilkan {recipients.data.length} dari {recipients.total} penerima yang tersedia.</p>}
-      </> : <p>Belum ada referensi alumni penerima beasiswa ini.</p>}
+        {recipients.total > recipients.data.length && <p>Menampilkan {recipients.data.length} dari {recipients.total} penerima yang tercatat.</p>}
+      </> : <p>Belum ada alumni SMA 8 yang tercatat sebagai penerima beasiswa ini.</p>}
   </section>;
 }

@@ -7,6 +7,7 @@ import {recommendationRequest,type StudentRecommendation} from "@/lib/b4-recomme
 export function useStudentRecommendations(){
  const {currentUser,refreshSession}=useUser(),router=useRouter();
  const [result,setResult]=useState<{data?:StudentRecommendation[];error?:string;state?:string;generatedAt?:string|null;owner?:string}>();
+ const [retry,setRetry]=useState(0);
  useEffect(()=>{
   if(currentUser.role!=="siswa")return;
   // Let read-only requests settle; browser request tracers can leave rejected abort promises.
@@ -25,8 +26,8 @@ export function useStudentRecommendations(){
   }
   const visible=()=>{if(document.visibilityState==="visible")void refresh();};
   void refresh();window.addEventListener("focus",visible);document.addEventListener("visibilitychange",visible);
-  const timer=window.setInterval(visible,20_000);
-  return()=>{disposed=true;window.clearInterval(timer);window.removeEventListener("focus",visible);document.removeEventListener("visibilitychange",visible);};
- },[currentUser.id,currentUser.role,refreshSession,router]);
- return {result:result?.owner===String(currentUser.id)?result:undefined,allowed:currentUser.role==="siswa"};
+  return()=>{disposed=true;window.removeEventListener("focus",visible);document.removeEventListener("visibilitychange",visible);};
+ },[currentUser.id,currentUser.role,refreshSession,router,retry]);
+ const retryRequest=()=>{setResult(undefined);setRetry(value=>value+1);};
+ return {result:result?.owner===String(currentUser.id)?result:undefined,allowed:currentUser.role==="siswa",retry:retryRequest};
 }

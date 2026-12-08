@@ -48,8 +48,7 @@ function useAlumni<T>(path: string) {
     }
     const visible = () => { if (document.visibilityState === "visible") void load(); };
     void load(); window.addEventListener("focus", visible); document.addEventListener("visibilitychange", visible);
-    const timer = window.setInterval(visible, 20_000);
-    return () => { disposed = true; window.clearInterval(timer); window.removeEventListener("focus", visible); document.removeEventListener("visibilitychange", visible); };
+    return () => { disposed = true; window.removeEventListener("focus", visible); document.removeEventListener("visibilitychange", visible); };
   }, [path, key, permitted, refreshSession]);
   const current = result?.key === key ? result : null;
   return { data: current?.data, signedOut: authStatus === "anonymous", error: authStatus === "loading" ? undefined : !permitted ? "Masuk dengan akun siswa untuk membaca Jejak Alumni." : current?.error, retry: () => setRetry((value) => value + 1) };
@@ -62,7 +61,7 @@ export default function StudentAlumniApi() {
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState({ university: "", program: "", admission: "" });
   const [debouncedSearch,setDebouncedSearch]=useState("");
-  useEffect(()=>{const timer=setTimeout(()=>setDebouncedSearch(search.trim()),300);return()=>clearTimeout(timer);},[search]);
+  useEffect(()=>{const timer=setTimeout(()=>setDebouncedSearch(search.trim()),180);return()=>clearTimeout(timer);},[search]);
   const query=new URLSearchParams({page:String(page),include_filters:"1"});
   if(debouncedSearch)query.set("search",debouncedSearch);
   if(filters.university)query.set("perguruan_tinggi_id",filters.university);
@@ -71,13 +70,15 @@ export default function StudentAlumniApi() {
   const result = useAlumni<StudentAlumniPage>(`/api/b4/student-alumni?${query}`);
   const data = result.data;
   const rows = data?.data ?? [];
+  const searchPending = search.trim() !== debouncedSearch;
   const changePage = (value:number)=>setPage(value);
   const options={university:data?.filters?.universities??[],program:(data?.filters?.programs??[]).map(value=>({value,label:value})),admission:(data?.filters?.paths??[]).map(value=>({value,label:value}))};
   return <Frame preview={data?.preview}><div className="bc4-studentAlumniLive">
-    <div className="b4-filters"><label className="b4-searchField"><span className="b4-srOnly">Cari nama alumni</span><input placeholder="Cari nama alumni" maxLength={100} value={search} onChange={(event) => {setSearch(event.target.value);setPage(1);}} /></label>{([['university', 'Perguruan Tinggi'], ['program', 'Program Studi'], ['admission', 'Jalur Masuk']] as const).map(([key, label]) => <label className="b4-selectField" key={key}><span className="b4-srOnly">{displayTitle(label)}</span><select aria-label={String(label)} value={filters[key]} onChange={(event) => {setFilters({ ...filters, [key]: event.target.value });setPage(1);}}><option value="">{displayTitle(label)}</option>{options[key].map(({value,label}) => <option key={value} value={value}>{displayTitle(label)}</option>)}</select></label>)}</div>
+    <div className="b4-filters"><label className="b4-searchField"><span className="b4-srOnly">Cari nama alumni</span><input type="search" autoComplete="off" aria-label="Cari nama alumni" placeholder="Cari nama alumni" maxLength={100} value={search} onChange={(event) => {setSearch(event.target.value);setPage(1);}} /></label>{([['university', 'Perguruan Tinggi'], ['program', 'Program Studi'], ['admission', 'Jalur Masuk']] as const).map(([key, label]) => <label className="b4-selectField" key={key}><span className="b4-srOnly">{displayTitle(label)}</span><select aria-label={String(label)} value={filters[key]} onChange={(event) => {setFilters({ ...filters, [key]: event.target.value });setPage(1);}}><option value="">{displayTitle(label)}</option>{options[key].map(({value,label}) => <option key={value} value={value}>{displayTitle(label)}</option>)}</select></label>)}</div>
+    {searchPending && <p className="bc4-alumniSearchStatus" role="status" aria-live="polite">Memperbarui hasil pencarian…</p>}
 
     {!data ? <Notice error={result.error} retry={result.retry} signedOut={result.signedOut} /> : <>
-      <div className="b4-scholarshipsFrame"><div className="b4-tableScroll" role="region" aria-label="Daftar jejak alumni, geser ke samping pada layar kecil" tabIndex={0}><table className="bc4-studentDirectoryTable">
+      <div className="b4-scholarshipsFrame"><div className="b4-tableScroll" role="region" aria-label="Daftar jejak alumni, geser ke samping pada layar kecil" tabIndex={0}><table className="bc4-studentDirectoryTable" aria-busy={searchPending}>
         <caption className="b4-srOnly">Daftar alumni yang dipublikasikan sekolah</caption>
         <thead><tr>{["Nama Alumni", "Perguruan Tinggi", "Program Studi", "Jalur Masuk", "Status Terakhir", "Aksi"].map(label=><th key={label} scope="col">{label}</th>)}</tr></thead>
         <tbody>{!rows.length?<tr><td colSpan={6} className="b4-scholarshipsEmpty">{data.total === 0 ? "Belum ada jejak alumni yang tersedia untuk siswa." : "Tidak ada alumni sesuai pencarian dan filter."}</td></tr>:rows.map(alumni=><tr key={alumni.id}>
@@ -122,7 +123,7 @@ function PublishedTimeline({ events, alumni }: { events: StudentAlumniEvent[]; a
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const selected = progress.find((event) => event.key === selectedKey) ?? progress.at(-1);
   return <>
-    <section className="bc4-section"><h2 className="bc4-sectionHeading">Perjalanan Pendidikan SMA</h2>{school.length ? <ol className="bc4-schoolTimeline">{school.map((event) => <li key={event.key}><span className="bc4-stageIcon"><FigmaIcon name="graduate" size={39} /></span><h3>{displayTitle(event.label)}</h3><strong>{display(event.date ?? event.year)}</strong></li>)}</ol> : <div className="bc4-sectionBody"><p className="bc4-empty">-</p></div>}</section>
+    <section className="bc4-section"><h2 className="bc4-sectionHeading">Perjalanan Pendidikan SMA</h2>{school.length ? <ol className="bc4-schoolTimeline">{school.map((event) => <li key={event.key}><span className="bc4-stageIcon"><FigmaIcon name="graduate" size={39} /></span><h3>{displayTitle(event.label)}</h3><strong>{display(event.date ?? event.year)}</strong></li>)}</ol> : <div className="bc4-sectionBody"><p className="bc4-empty">Data perjalanan pendidikan SMA belum tercatat.</p></div>}</section>
     <section className="bc4-section"><h2 className="bc4-sectionHeading">Perjalanan Pendidikan Perguruan Tinggi</h2><div className="bc4-sectionBody">
       <h3>Penerimaan Perguruan Tinggi</h3>
       <Info rows={([[ "Perguruan Tinggi", alumni.university ], [ "Program Studi", alumni.program ], [ "Jalur Masuk", alumni.admission ], [ "Tahun Masuk", alumni.entryYear ]] as [string, string | null][]).filter(([, value]) => value !== null)} />

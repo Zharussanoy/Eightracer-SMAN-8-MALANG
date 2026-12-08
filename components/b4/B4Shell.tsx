@@ -11,6 +11,7 @@ import "./complete.css";
 import "./repo-b4-additions.css";
 import { displayTitle } from "@/lib/display-copy";
 import "./capstone.css";
+import "./student-catalog.css";
 import "./admin-ui.css";
 import "./feedback.css";
 

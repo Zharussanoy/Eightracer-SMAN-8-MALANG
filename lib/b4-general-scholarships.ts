@@ -1,5 +1,5 @@
 export interface GeneralScholarship {
- id:number;name:string;provider:string|null;description:string|null;level:string;opens:string|null;closes:string|null;period:string|null;duration:number|null;durationUnit:string|null;registrationUrl:string|null;
+ id:number;name:string;provider:string|null;description:string|null;level:string;opens:string|null;closes:string|null;period:string|null;duration:number|null;durationUnit:string|null;registrationUrl:string|null;officialSources?:{label:string;url:string}[];
  criteria?:{name:string;operator:string;required:string}[];
  recipients?:{data:{admissionId:number;name:string;university:string|null;program:string|null;cohort:string|null;evidence:string}[];total:number};
 }
@@ -11,7 +11,8 @@ export function parseGeneralScholarship(value:unknown,detail=false):GeneralSchol
  const r=object(value),id=number(r.id),name=text(r.name),level=text(r.level);
  if(id<1||!name||!["SMA","Kuliah","Keduanya"].includes(level??""))throw Error("Program beasiswa tidak valid.");
  let registrationUrl=null;try{const u=new URL(String(r.registrationUrl));if(["https:","http:"].includes(u.protocol)&&!u.username&&!u.password)registrationUrl=u.href;}catch{}
- const item:GeneralScholarship={id,name,level:level!,provider:text(r.provider),description:text(r.description),opens:text(r.opens),closes:text(r.closes),period:text(r.period),duration:typeof r.duration==="number"&&Number.isFinite(r.duration)&&r.duration>0?r.duration:null,durationUnit:text(r.durationUnit),registrationUrl};
+ const officialSources=Array.isArray(r.officialSources)?r.officialSources.flatMap(value=>{try{const source=object(value),url=new URL(String(source.url));if(!["https:","http:"].includes(url.protocol)||url.username||url.password)return[];return[{label:text(source.label)??"Sumber resmi penyelenggara",url:url.href}];}catch{return[];}}):[];
+ const item:GeneralScholarship={id,name,level:level!,provider:text(r.provider),description:text(r.description),opens:text(r.opens),closes:text(r.closes),period:text(r.period),duration:typeof r.duration==="number"&&Number.isFinite(r.duration)&&r.duration>0?r.duration:null,durationUnit:text(r.durationUnit),registrationUrl,officialSources};
  if(detail){
   const recipients=object(r.recipients);if(!Array.isArray(r.criteria)||!Array.isArray(recipients.data))throw Error("Detail beasiswa belum lengkap.");
   item.criteria=r.criteria.map(v=>{const c=object(v);return {name:text(c.name)??"Persyaratan",operator:text(c.operator)??"",required:text(c.required)??""};});

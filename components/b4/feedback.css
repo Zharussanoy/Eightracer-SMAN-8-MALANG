@@ -12,7 +12,13 @@
   transition:background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
 }
 .b4-page :is(button,a,input,select,textarea,summary):focus-visible { outline:3px solid #8b4ec7; outline-offset:3px; }
+.b4-page .bc4-studentAlumniLive .b4-searchField:focus-within { outline:2px solid #6500ad; outline-offset:2px; box-shadow:none; }
+.b4-page .bc4-studentAlumniLive .b4-searchField input:focus,
+.b4-page .bc4-studentAlumniLive .b4-searchField input:focus-visible { border:0; outline:0; box-shadow:none; }
+.b4-page .bc4-studentAlumniLive :is(.bc4-button,.b4-searchField,.b4-selectField,.b4-pagination button) { transition:background-color 120ms ease,border-color 120ms ease,box-shadow 120ms ease; }
+.b4-page .bc4-studentAlumniLive .bc4-alumniSearchStatus { margin:8px 4px 12px; color:#5b5361; font-size:13px; line-height:1.5; }
 .b4-page :is(.bc4-button,.b4-detailButton,.b4-addScholarship,.b4-editScholarship,.bc4-iconButton,.b4-pagination button,.b4-scholarshipActions button):active:not(:disabled):not([aria-disabled="true"]) { transform:translateY(1px); }
+.b4-page .bc4-studentAlumniLive :is(.bc4-button,.b4-pagination button):active:not(:disabled):not([aria-disabled="true"]) { transform:none; }
 @media (hover:hover) and (prefers-reduced-motion:no-preference) {
   .b4-page :is(.bc4-button,.b4-detailButton,.b4-addScholarship,.b4-editScholarship):hover:not(:disabled):not([aria-disabled="true"]) { transform:translateY(-1px); box-shadow:0 4px 12px #5f089e18; }
 }

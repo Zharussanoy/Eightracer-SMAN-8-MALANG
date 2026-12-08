@@ -19,8 +19,8 @@ export function isRecommendationRequest(message:string):boolean {
 
 /** Keep suggested questions aligned with what the latest answer actually established. */
 export function scholarshipFollowups(options:{programSelected?:boolean;hasRecommendations?:boolean;hasRecipients?:boolean}={}):string[] {
- if(options.programSelected&&options.hasRecommendations)return ["Apa alasan beasiswa ini masuk rekomendasiku?","Kriteria apa yang sudah terpenuhi?","Apa yang perlu aku persiapkan?"];
- if(options.programSelected)return ["Apa saja persyaratan beasiswa ini?",...(options.hasRecipients?["Siapa saja penerima beasiswa ini?"]:[]),"Bagaimana cara mendaftar?"];
- if(options.hasRecommendations)return ["Apa alasan beasiswa ini direkomendasikan?","Kriteria apa yang sudah terpenuhi?","Apa yang perlu aku persiapkan?"];
- return ["Beasiswa apa yang tersedia untuk jenjangku?","Apa persyaratan umum pendaftaran beasiswa?","Data profil apa yang perlu dilengkapi?"];
+ if(options.programSelected&&options.hasRecommendations)return ["Mengapa program ini masuk rekomendasi?","Kriteria mana yang sudah terpenuhi?","Dokumen apa yang perlu disiapkan?"];
+ if(options.programSelected)return ["Apa persyaratan program ini?",...(options.hasRecipients?["Siapa alumni SMA 8 yang tercatat sebagai penerima?"]:[]),"Bagaimana cara mendaftar?"];
+ if(options.hasRecommendations)return ["Mengapa program ini direkomendasikan?","Kriteria mana yang sudah terpenuhi?","Dokumen apa yang perlu disiapkan?"];
+ return ["Beasiswa apa yang tersedia untuk jenjangku?","Apa persyaratan pendaftaran beasiswa?","Informasi profil apa yang perlu dilengkapi?"];
 }

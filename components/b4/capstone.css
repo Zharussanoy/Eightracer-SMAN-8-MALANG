@@ -33,8 +33,8 @@
 .b4-page .bc4-recommendationHeader h2 { margin: 0 0 8px; font-size: 21px; line-height: 1.4; font-weight: 700; }
 .b4-page .bc4-note h2 { font-size: 18px; font-weight: 700; }
 .b4-page .b4-breadcrumb > :last-child { color: var(--b4-purple); font-weight: 400; }
-.b4-page .b4-hero h1 { margin-bottom: 9px; font-size: 24px; font-weight: 700; line-height: 1.2; letter-spacing: 0; }
-.b4-page .b4-hero p { font-size: 12px; line-height: 1.5; }
+.b4-page .b4-hero h1 { margin-bottom: 10px; font-size: 32px; font-weight: 700; line-height: 1.3; letter-spacing: 0; }
+.b4-page .b4-hero p { font-size: 16px; line-height: 1.6; }
 .b4-page .b4-tabs { padding-top: 26px; gap: 38px; min-height: 76px; align-items: start; scrollbar-width: thin; }
 .b4-page .b4-tabs > a { display: inline-flex; align-items: center; gap: 2px; padding-bottom: 10px; font-size: 16px; font-weight: 600; line-height: 1.2; }
 .b4-page .b4-tabs > a:hover { color: var(--b4-purple); border-bottom-color: #c5a7db; }
@@ -296,6 +296,12 @@
 .b4-page:not(.bc4-adminShell) .bc4-generalDetail > div + div > .bc4-panel { padding: clamp(18px, 2vw, 26px); border-radius: 18px; }
 .b4-page:not(.bc4-adminShell) .bc4-generalDetail .bc4-facts { gap: 10px; }
 .b4-page:not(.bc4-adminShell) .bc4-generalDetail .bc4-facts > div { padding: 12px 14px; border-radius: 12px; }
+.b4-page:not(.bc4-adminShell) .bc4-generalScholarshipInfo > .bc4-officialSite { display: inline-flex; margin-top: 14px; }
+.b4-page:not(.bc4-adminShell) .bc4-officialSources { display: grid; justify-items: start; gap: 10px; margin-top: 18px; padding-top: 16px; border-top: 1px solid #eee7f3; }
+.b4-page:not(.bc4-adminShell) .bc4-officialSources h3,
+.b4-page:not(.bc4-adminShell) .bc4-officialSources p { margin: 0; }
+.b4-page:not(.bc4-adminShell) .bc4-officialSources p { color: var(--b4-muted); font-size: 14px; line-height: 1.5; }
+.b4-page:not(.bc4-adminShell) .bc4-officialSources .bc4-button { max-width: 100%; white-space: normal; text-align: left; }
 .b4-page:not(.bc4-adminShell) .bc4-generalDetail .bc4-aiCta { padding: 22px; border-radius: 18px; }
 .b4-page:not(.bc4-adminShell) .bc4-generalDetail .bc4-aiCta h2 { margin-top: 0; font-size: 20px; }
 .b4-page:not(.bc4-adminShell) .bc4-generalDetail .bc4-aiCta p { font-size: 14px; }
@@ -427,8 +433,9 @@
   .b4-page .bc4-profileRow:has(.bc4-metrics > div:nth-child(5)) { grid-template-columns: 1fr; }
 }
 @media (max-width: 600px) {
-  .b4-page .b4-hero { min-height: 130px; padding: 18px 0; }
-  .b4-page .b4-hero h1 { font-size: 22px; }
+  .b4-page .b4-hero { min-height: 130px; padding: 20px 0 24px; }
+  .b4-page .b4-hero h1 { margin-bottom: 12px; font-size: 25px; line-height: 1.3; }
+  .b4-page .b4-hero p { font-size: 14px; line-height: 1.7; }
   .b4-page .b4-breadcrumb { font-size: 10px; gap: 3px; }
   .b4-page .b4-tabs { min-height: 70px; padding-top: 22px; }
   .b4-page .b4-tabs > a { font-size: 13px; }
