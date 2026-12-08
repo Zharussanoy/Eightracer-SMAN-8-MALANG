@@ -207,6 +207,13 @@
 .b4-page .bc4-tuitionValues > p { margin-top: 8px; font-size: 12px; color: #777; }
 .b4-page .bc4-rangeMore { display: flex; align-items: center; justify-content: space-between; padding: 0 29px 24px; gap: 15px; font-size: 12px; color: #777; }
 .b4-page .bc4-chat { border: 1px solid var(--b4-border); border-radius: 30px; box-shadow: 0 16px 24px -8px #00000024; }
+.b4-page:not(.bc4-adminShell) .bc4-chatNotice { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:20px; margin:20px 28px 0; padding:16px 20px; border:1px solid var(--b4-border); border-radius:16px; background:#faf7fd; color:#28232d; }
+.b4-page:not(.bc4-adminShell) .bc4-chatNotice strong { display:block; margin:0 0 4px; color:#4f087f; font-size:14px; line-height:1.45; }
+.b4-page:not(.bc4-adminShell) .bc4-chatNotice p { margin:0; color:#5d5664; font-size:13px; line-height:1.6; }
+.b4-page:not(.bc4-adminShell) .bc4-chatNoticeError { border-color:#e7b9b9; background:#fff8f7; }
+.b4-page:not(.bc4-adminShell) .bc4-chatNoticeError strong { color:#8f2828; }
+.b4-page:not(.bc4-adminShell) .bc4-chatNotice .bc4-button { flex:0 0 auto; }
+.b4-page:not(.bc4-adminShell) .bc4-chatWithNotice .bc4-chatMessages { padding-top:24px; }
 .b4-page .bc4-chatHeader { padding: 18px 28px; gap: 14px; min-height: 64px; color: #0b0b0b; background: var(--b4-gradient); }
 .b4-page .bc4-chatHeader h2 { font-size: 24px; }
 .b4-page .bc4-chatHeader > div { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; }
@@ -308,6 +315,9 @@
 .b4-page:not(.bc4-adminShell) .bc4-recipientList .bc4-yellowCard { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; border-radius: 14px; }
 .b4-page:not(.bc4-adminShell) .bc4-recipientList .bc4-yellowCard .bc4-profile { flex: 1 1 280px; min-width: 0; }
 .b4-page:not(.bc4-adminShell) .bc4-recipientList .bc4-yellowCard .bc4-button { margin: 0 0 0 auto; }
+.b4-page:not(.bc4-adminShell) .bc4-recipientCount { margin: 18px 0 8px; color: var(--b4-muted); font-size: 14px; text-align: center; }
+.b4-page:not(.bc4-adminShell) .bc4-recipientPagination { display: flex; justify-content: center; padding-top: 8px; }
+.b4-page:not(.bc4-adminShell) .bc4-recipientPagination .b4-pagination { position: static; transform: none; }
 .b4-page:not(.bc4-adminShell) .bc4-studentRecDetailGrid { grid-template-columns: minmax(0, 1.5fr) minmax(280px, .85fr); align-items: start; gap: 18px; }
 .b4-page:not(.bc4-adminShell) .bc4-studentRecDetailGrid > :nth-child(1) { grid-column: 2; grid-row: 1; }
 .b4-page:not(.bc4-adminShell) .bc4-studentRecDetailGrid > :nth-child(2) { grid-column: 1; grid-row: 1; }
@@ -375,6 +385,9 @@
 .b4-page .bc4-chatInput input { min-height: 45px; border-radius: 30px; padding: 12px 30px; font-size: 14px; }
 .b4-page .bc4-chatInput button { min-width: 72px; height: 45px; padding: 10px 20px; border-radius: 30px; }
 .b4-page .bc4-chatScholar { border-color: var(--b4-border); border-radius: 20px; box-shadow: var(--b4-card-shadow); }
+.b4-page .bc4-chatScholar .bc4-chatScholarActions { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 14px; width: 100%; margin-top: 18px; }
+.b4-page .bc4-chatScholar .bc4-chatScholarActions > strong { display: block; margin: 0; line-height: 1.5; }
+.b4-page .bc4-chatScholar .bc4-chatScholarActions > .bc4-button { width: max-content; max-width: 100%; min-width: 200px; justify-content: center; margin: 0; }
 .b4-page .bc4-aiCta { border-radius: 30px; }
 .b4-page .bc4-aiCta .bc4-button { color: var(--b4-purple); background: #fff; }
 .b4-page .bc4-empty { border: 1px dashed var(--b4-border); border-radius: 20px; background: #fcfaff; }
@@ -464,6 +477,8 @@
   .b4-page .bc4-studentDirectoryFilters { grid-template-columns: 1fr; }
   .b4-page .bc4-recommendationFacts { grid-template-columns: 1fr; }
   .b4-page .bc4-rangeMore { flex-direction: column; align-items: flex-end; }
+  .b4-page:not(.bc4-adminShell) .bc4-chatNotice { grid-template-columns:minmax(0,1fr); gap:12px; margin:14px 14px 0; padding:14px 16px; }
+  .b4-page:not(.bc4-adminShell) .bc4-chatNotice .bc4-button { justify-self:start; }
   .b4-page .bc4-chatHeader { padding: 18px; }
   .b4-page .bc4-chatHeader h2 { font-size: 20px; }
   .b4-page .bc4-chatMessages { padding: 24px 14px; min-height: 430px; }

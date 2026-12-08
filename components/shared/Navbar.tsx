@@ -12,10 +12,12 @@ export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [servicesDropdownOpen, setServicesDropdownOpen] = useState(false);
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const pathname = usePathname();
-  const { isLoggedIn, currentUser, logout } = useUser();
+  const { isLoggedIn, currentUser, logout, authStatus } = useUser();
+  const sessionResolved = hydrated && authStatus !== "loading";
   const b4Href = getB4HomeHref(pathname, currentUser.role, currentUser.schoolStaff);
 
   const isHome = pathname === "/";
@@ -23,6 +25,10 @@ export default function Navbar() {
   const isProfile = pathname === "/profile";
 
   // Menutup dropdown profile saat klik di luar area
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
+
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
@@ -146,7 +152,9 @@ export default function Navbar() {
           </nav>
 
           {/* Sudut Kanan Atas: Hanya Menampilkan Foto/Inisial Saja */}
-          {isLoggedIn ? (
+          {!sessionResolved ? (
+            <div className="hidden md:flex items-center" aria-hidden="true"><span className="w-10 h-10 rounded-full border border-slate-200 bg-slate-50" /></div>
+          ) : isLoggedIn ? (
             <div className="hidden md:flex items-center gap-3 relative" ref={dropdownRef}>
               <button
                 onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
@@ -235,7 +243,7 @@ export default function Navbar() {
       {/* Menu Mobile */}
       {mobileMenuOpen && (
         <div className="md:hidden border-t border-purple-100 bg-white px-4 pt-4 pb-6 space-y-4 animate-in slide-in-from-top-2 duration-150">
-          {isLoggedIn && (
+          {sessionResolved && isLoggedIn && (
             <div className="p-3 bg-purple-50/70 rounded-2xl border border-purple-100 space-y-3">
               <div className="flex items-center gap-3">
                 <div className="relative w-10 h-10 rounded-full overflow-hidden border border-purple-300 shrink-0 flex items-center justify-center bg-white">
@@ -319,7 +327,7 @@ export default function Navbar() {
             </Link>
           </div>
 
-          {!isLoggedIn && (
+          {sessionResolved && !isLoggedIn && (
             <div className="pt-4 border-t border-purple-100 flex flex-col gap-2">
               <Link
                 href="/login"
