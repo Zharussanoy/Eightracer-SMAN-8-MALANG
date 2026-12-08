@@ -6,10 +6,10 @@ export async function alumniBackend(request: NextRequest, path: string, options:
   const token = sessionToken(request);
   if (!token) throw new AuthError(401, "Silakan masuk untuk mengakses data alumni sekolah.");
   const configured = process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_API_BASE_URL;
-  if (!configured) throw new AuthError(503, "Alamat API alumni belum dikonfigurasi.");
+  if (!configured) throw new AuthError(503, "Layanan alumni belum tersedia. Silakan coba lagi beberapa saat.");
   let base: URL;
-  try { base = new URL(configured); } catch { throw new AuthError(503, "Alamat API alumni tidak valid."); }
-  if (!["http:", "https:"].includes(base.protocol) || base.username || base.password || base.search || base.hash) throw new AuthError(503, "Alamat API alumni tidak valid.");
+  try { base = new URL(configured); } catch { throw new AuthError(503, "Layanan alumni belum tersedia. Silakan coba lagi beberapa saat."); }
+  if (!["http:", "https:"].includes(base.protocol) || base.username || base.password || base.search || base.hash) throw new AuthError(503, "Layanan alumni belum tersedia. Silakan coba lagi beberapa saat.");
   const headers = new Headers({ Accept: "application/json", Authorization: `Bearer ${token}` });
   if (typeof options.body === "string") headers.set("Content-Type", "application/json");
   let response: Response;

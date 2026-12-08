@@ -5,6 +5,6 @@ import { authFailure, authResponse, checkMutation, clearSession } from "@/lib/se
 export async function DELETE(request: NextRequest) {
   try {
     checkMutation(request);
-    return clearSession(authResponse({ message: "Sesi lokal B4 ditutup." }), request);
+    return clearSession(authResponse({ message: "Sesi telah ditutup." }), request);
   } catch (error) { return authFailure(error); }
 }

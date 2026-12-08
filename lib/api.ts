@@ -119,11 +119,18 @@ async function request<T>(
       }
     }
 
-    const firstFieldError = payload.errors ? Object.values(payload.errors)[0]?.[0] : undefined;
+    // Jangan tampilkan detail server, kode status, atau konfigurasi internal
+    // kepada pengguna pada kegagalan layanan.
+    const serviceUnavailable = response.status >= 500;
+    const firstFieldError = !serviceUnavailable && payload.errors
+      ? Object.values(payload.errors)[0]?.[0]
+      : undefined;
     throw new ApiError(
-      firstFieldError ?? payload.message ?? "Permintaan belum berhasil. Silakan coba lagi.",
+      serviceUnavailable
+        ? "Layanan belum dapat memproses permintaan. Silakan coba lagi beberapa saat."
+        : firstFieldError ?? payload.message ?? "Permintaan belum berhasil. Silakan coba lagi.",
       response.status,
-      payload.errors,
+      serviceUnavailable ? undefined : payload.errors,
       data
     );
   }
@@ -192,7 +199,10 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error((err as { message?: string }).message || "Permintaan belum berhasil. Silakan coba lagi.");
+    const message = res.status >= 500
+      ? "Layanan belum dapat memproses permintaan. Silakan coba lagi beberapa saat."
+      : (err as { message?: string }).message || "Permintaan belum berhasil. Silakan coba lagi.";
+    throw new ApiError(message, res.status);
   }
 
   return res.json();
