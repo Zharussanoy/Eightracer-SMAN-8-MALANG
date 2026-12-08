@@ -33,7 +33,7 @@ test('personal detail displays actual recipients of the requested scholarship wi
  assert.equal(result.nodes.find(n=>n.type==='avatar').props.example,false);
 });
 test('a manually added program without recipients never receives a substitute alumni reference',()=>{
- const result=render({data:program()});assert.match(result.text,/Belum ada referensi alumni/);
+ const result=render({data:program()});assert.match(result.text,/Belum ada alumni SMA 8 yang tercatat sebagai penerima beasiswa ini/);
  assert.equal(result.nodes.filter(n=>n.type==='a'||n.type==='avatar').length,0);
  assert.ok(!result.text.includes('Nadia Putri'));
 });
@@ -42,7 +42,7 @@ test('a response for another scholarship cannot display its recipient',()=>{
  const result=render({data:value});assert.match(result.text,/belum dapat dimuat/);assert.ok(!result.text.includes(recipient.name));
 });
 test('loading, errors, and invalid IDs do not produce fictitious references',()=>{
- assert.match(render({}).text,/Memuat penerima beasiswa/);
+ assert.match(render({}).text,/Sedang memuat penerima beasiswa yang tercatat/);
  const error=render({error:'Unavailable'});assert.match(error.text,/belum dapat dimuat/);
  error.nodes.find(n=>n.type==='button').props.onClick();assert.equal(error.retried(),true);
  const invalid=render({},0);assert.equal(invalid.requested,null);assert.match(invalid.text,/belum dapat dimuat/);

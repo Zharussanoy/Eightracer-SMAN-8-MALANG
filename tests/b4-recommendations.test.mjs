@@ -174,7 +174,7 @@ test("automatic student results retain unknown and unmet criteria without a publ
 
 test("student proxy reads automatic calculations from the authenticated own-profile endpoint",async()=>{
  let forwarded;
- const automatic={automatic:true,data:{target_jenjang:"SMA",llm_used:true,kandidat:[{beasiswa_id:4,beasiswa:info,evaluasi:evaluation,alasan:"Penjelasan sesuai kriteria.",persiapan:[]}]}};
+ const automatic={automatic:true,state:"ready",profile_data_ready:true,data:{target_jenjang:"SMA",llm_used:true,kandidat:[{beasiswa_id:4,beasiswa:info,evaluasi:evaluation,alasan:"Penjelasan sesuai kriteria.",persiapan:[]}]},generated_at:"2026-12-08T00:00:00+07:00"};
  const route=harness(async(url,init)=>{forwarded={url,init};return Response.json(automatic);})("app/api/b4/rekomendasi/route.ts");
  const r=await route.GET(new NextRequest("http://localhost:3000/api/b4/rekomendasi?role=siswa",{headers:{Cookie:"eightracer_session=test-only-token"}}));
  assert.equal(r.status,200);const p=await r.json();assert.equal(p.data[0].key,"auto-SMA-4");assert.equal(p.data[0].llmUsed,true);

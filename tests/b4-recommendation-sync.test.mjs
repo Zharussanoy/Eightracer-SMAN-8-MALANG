@@ -5,7 +5,7 @@ import vm from "node:vm";
 import ts from "typescript";
 import {setImmediate as tick} from "node:timers/promises";
 
-test("student views refresh on focus and while visible, withdraw old data, and clean up polling",async()=>{
+test("student recommendations refresh on focus and when visible, withdraw old data, and clean up listeners",async()=>{
  const events=new Map(),state={value:undefined},intervals=new Map();let effect,calls=0;
  const listeners={addEventListener:(event,fn)=>events.set(event,fn),removeEventListener:(event,fn)=>{if(events.get(event)===fn)events.delete(event);}};
  const document={...listeners,visibilityState:"visible"},window={...listeners,setInterval:fn=>{intervals.set(1,fn);return 1;},clearInterval:id=>intervals.delete(id)};
@@ -21,8 +21,8 @@ test("student views refresh on focus and while visible, withdraw old data, and c
  testModule.exports.useStudentRecommendations();const cleanup=effect();await tick();
  assert.equal(state.value.data[0].key,"7-4");
  await events.get("focus")();await tick();assert.equal(state.value.data.length,0);
- document.visibilityState="hidden";intervals.get(1)();await tick();assert.equal(calls,2);
- document.visibilityState="visible";intervals.get(1)();await tick();assert.equal(state.value.data,undefined);assert.equal(state.value.error,"Koneksi terputus");
+ document.visibilityState="hidden";events.get("visibilitychange")();await tick();assert.equal(calls,2);
+ document.visibilityState="visible";events.get("visibilitychange")();await tick();assert.equal(state.value.data,undefined);assert.equal(state.value.error,"Koneksi terputus");
  cleanup();assert.equal(intervals.size,0);assert.equal(events.size,0);
 });
 

@@ -18,7 +18,14 @@ export function isRecommendationRequest(message:string):boolean {
 }
 
 /** Keep suggested questions aligned with what the latest answer actually established. */
-export function scholarshipFollowups(options:{programSelected?:boolean;hasRecommendations?:boolean;hasRecipients?:boolean}={}):string[] {
+export function scholarshipFollowups(options:{programSelected?:boolean;hasRecommendations?:boolean;hasRecipients?:boolean;question?:string}={}):string[] {
+ const q=(options.question??"").toLocaleLowerCase("id-ID");
+ if(/tersedia|jenjangku|program apa|beasiswa apa/.test(q))return ["Apa persyaratan beasiswa yang tersedia?","Program mana yang sedang dibuka?","Apa yang perlu disiapkan sebelum mendaftar?"];
+ if(/persyaratan|syarat|kriteria/.test(q))return ["Program mana yang sedang dibuka?","Informasi profil apa yang perlu dilengkapi?","Dokumen apa yang harus disiapkan?"];
+ if(/profil|dilengkapi|data apa/.test(q))return ["Bagaimana cara memperbarui data profil?","Beasiswa apa yang tersedia untuk jenjangku?","Apa persyaratan pendaftaran beasiswa?"];
+ if(/jadwal|kapan|tenggat|dibuka|deadline/.test(q))return ["Apa persyaratan program yang sedang dibuka?","Bagaimana cara mendaftar?","Dokumen apa yang perlu disiapkan?"];
+ if(/dokumen|siapkan|persiap/.test(q))return ["Apa persyaratan resmi program ini?","Program mana yang sedang dibuka?","Informasi profil apa yang perlu dilengkapi?"];
+ if(/mengapa|kenapa|rekomendasi|terpenuhi|dipenuhi/.test(q))return ["Kriteria mana yang belum dapat dinilai?","Apa yang perlu disiapkan untuk program ini?","Kapan jadwal pendaftarannya?"];
  if(options.programSelected&&options.hasRecommendations)return ["Mengapa program ini masuk rekomendasi?","Kriteria mana yang sudah terpenuhi?","Dokumen apa yang perlu disiapkan?"];
  if(options.programSelected)return ["Apa persyaratan program ini?",...(options.hasRecipients?["Siapa alumni SMA 8 yang tercatat sebagai penerima?"]:[]),"Bagaimana cara mendaftar?"];
  if(options.hasRecommendations)return ["Mengapa program ini direkomendasikan?","Kriteria mana yang sudah terpenuhi?","Dokumen apa yang perlu disiapkan?"];

@@ -16,7 +16,10 @@ export function useStudentRecommendations(){
    if(running||disposed)return;
    running=true;
    try{
-    const value=await recommendationRequest<{data:StudentRecommendation[];state?:string;generatedAt?:string|null}>("/api/b4/rekomendasi?role=siswa",{signal:AbortSignal.timeout(20_000)});
+    // The Next proxy allows up to 30 seconds for the authenticated Laravel read.
+    // Keep the browser deadline above that budget so a slow database response
+    // does not get aborted just before the proxy can return it.
+    const value=await recommendationRequest<{data:StudentRecommendation[];state?:string;generatedAt?:string|null}>("/api/b4/rekomendasi?role=siswa",{signal:AbortSignal.timeout(35_000)});
     if(!disposed)setResult({...value,owner:String(currentUser.id)});
    }catch(error){
     if(disposed)return;
