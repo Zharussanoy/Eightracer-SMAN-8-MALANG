@@ -14,6 +14,8 @@ import {
 } from "lucide-react";
 import { useUser } from "@/context/UserContext";
 import UserNavProfileDropdown from "@/components/shared/UserNavProfileDropdown";
+import { clearIntendedRedirect } from "@/lib/authRedirect";
+import { useLoginHref } from "@/lib/useLoginHref";
 import { StudentB1Account } from "./types";
 
 interface SiswaB1NavbarProps {
@@ -23,6 +25,7 @@ interface SiswaB1NavbarProps {
 export default function SiswaB1Navbar({ currentStudent }: SiswaB1NavbarProps) {
   const router = useRouter();
   const { authUser, currentUser, signOut, logout, isLoggedIn } = useUser();
+  const { loginHref, rememberCurrentPath } = useLoginHref();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [servicesDropdownOpen, setServicesDropdownOpen] = useState(false);
 
@@ -147,7 +150,7 @@ export default function SiswaB1Navbar({ currentStudent }: SiswaB1NavbarProps) {
                     </Link>
 
                     <Link
-                      href="/alumni?tab=direktori"
+                      href="/direktori-alumni"
                       onClick={() => setServicesDropdownOpen(false)}
                       className="flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-purple-50 text-slate-700 hover:text-[#5F089E] text-xs font-semibold transition-colors"
                     >
@@ -245,6 +248,7 @@ export default function SiswaB1Navbar({ currentStudent }: SiswaB1NavbarProps) {
                     setMobileMenuOpen(false);
                     if (logout) logout();
                     if (signOut) await signOut();
+                    clearIntendedRedirect();
                     router.push("/login");
                   }}
                   className="flex items-center justify-center gap-1.5 py-2 px-3 bg-white rounded-xl border border-red-200 text-xs font-bold text-red-600 shadow-2xs hover:bg-red-50 transition-colors cursor-pointer"
@@ -290,8 +294,11 @@ export default function SiswaB1Navbar({ currentStudent }: SiswaB1NavbarProps) {
           {!userLoggedIn && (
             <div className="pt-4 border-t border-purple-100 flex flex-col gap-2">
               <Link
-                href="/login"
-                onClick={() => setMobileMenuOpen(false)}
+                href={loginHref}
+                onClick={() => {
+                  rememberCurrentPath();
+                  setMobileMenuOpen(false);
+                }}
                 className="w-full text-center py-2.5 rounded-full font-semibold text-white bg-[#5F089E] hover:bg-[#4d0680] transition-colors shadow-md shadow-purple-900/20"
               >
                 Masuk

@@ -28,6 +28,8 @@ import {
   Search,
   RotateCcw,
 } from "lucide-react";
+import { useUser } from "@/context/UserContext";
+import { API_BASE_URL, getToken } from "@/lib/api";
 
 export interface KampusItem {
   id: number;
@@ -42,95 +44,6 @@ export interface ProvinsiData {
   kampus: KampusItem[];
 }
 
-export const dataPersebaran: Record<string, ProvinsiData> = {
-  "Jawa Timur": {
-    persentase: 95.8,
-    totalAlumni: 798,
-    kampus: [
-      { id: 1, nama: "Universitas Brawijaya (UB)", alumni: 429, favorit: "Kedokteran, Teknik Informatika, Hukum, Manajemen" },
-      { id: 2, nama: "Universitas Negeri Malang (UM)", alumni: 177, favorit: "Pendidikan, Psikologi, Teknik, Ekonomi" },
-      { id: 3, nama: "Politeknik Negeri Malang (Polinema)", alumni: 83, favorit: "Teknik Mesin, Teknik Elektro, Akuntansi" },
-      { id: 4, nama: "ITS Surabaya", alumni: 29, favorit: "Teknik Informatika, Sistem Informasi, Teknik Industri" },
-      { id: 5, nama: "Universitas Airlangga (UNAIR)", alumni: 24, favorit: "Kedokteran, Farmasi, Manajemen, Psikologi" },
-      { id: 6, nama: "UIN Maulana Malik Ibrahim", alumni: 19, favorit: "Farmasi, Teknik Informatika, Psikologi" },
-      { id: 7, nama: "Universitas Jember (UNEJ)", alumni: 12, favorit: "Kedokteran Gigi, Pertanian, Hukum" },
-      { id: 8, nama: "Poltekkes Kemenkes Malang", alumni: 12, favorit: "Keperawatan, Kebidanan, Gizi" },
-      { id: 9, nama: "Universitas Negeri Surabaya (UNESA)", alumni: 9, favorit: "Pendidikan Olahraga, PGSD, Seni Rupa" },
-      { id: 10, nama: "UPN Veteran Jawa Timur", alumni: 2, favorit: "Ilmu Komunikasi, Teknik Kimia" },
-      { id: 11, nama: "PENS Surabaya", alumni: 1, favorit: "Teknik Mekatronika" },
-      { id: 12, nama: "Universitas Terbuka", alumni: 1, favorit: "Ilmu Hukum" }
-    ]
-  },
-  "DI Yogyakarta": {
-    persentase: 1.8,
-    totalAlumni: 15,
-    kampus: [
-      { id: 13, nama: "Universitas Gadjah Mada (UGM)", alumni: 13, favorit: "Kedokteran, Hubungan Internasional, Kehutanan, FEB" },
-      { id: 14, nama: "UPN Veteran Yogyakarta", alumni: 1, favorit: "Teknik Pertambangan" },
-      { id: 15, nama: "Poltekkes Yogyakarta", alumni: 1, favorit: "Kesehatan Lingkungan" }
-    ]
-  },
-  "Jawa Barat": {
-    persentase: 1.2,
-    totalAlumni: 10,
-    kampus: [
-      { id: 16, nama: "Institut Pertanian Bogor (IPB)", alumni: 4, favorit: "Ilmu Komputer, Bisnis, Agronomi" },
-      { id: 17, nama: "Universitas Padjajaran (UNPAD)", alumni: 3, favorit: "Psikologi, Kedokteran Gigi, HI" },
-      { id: 18, nama: "ITB Bandung", alumni: 2, favorit: "STEI, FTTM, SBM" },
-      { id: 19, nama: "Universitas Pendidikan Indonesia", alumni: 1, favorit: "Pendidikan Bahasa Inggris" }
-    ]
-  },
-  "DKI Jakarta": {
-    persentase: 0.1,
-    totalAlumni: 1,
-    kampus: [
-      { id: 20, nama: "Universitas Indonesia (UI)", alumni: 1, favorit: "Ilmu Komputer" }
-    ]
-  },
-  "Jawa Tengah": {
-    persentase: 0.1,
-    totalAlumni: 1,
-    kampus: [
-      { id: 21, nama: "Universitas Diponegoro (UNDIP)", alumni: 1, favorit: "Teknik Sipil" }
-    ]
-  },
-  "Bali": {
-    persentase: 0.1,
-    totalAlumni: 1,
-    kampus: [
-      { id: 22, nama: "Universitas Udayana", alumni: 1, favorit: "Kedokteran Hewan" }
-    ]
-  },
-  "Sumatera Utara": {
-    persentase: 0.1,
-    totalAlumni: 1,
-    kampus: [
-      { id: 23, nama: "Universitas Sumatera Utara (USU)", alumni: 1, favorit: "Kedokteran" }
-    ]
-  },
-  "Kalimantan Barat": {
-    persentase: 0.1,
-    totalAlumni: 1,
-    kampus: [
-      { id: 24, nama: "Universitas Tanjungpura", alumni: 1, favorit: "Teknik Lingkungan" }
-    ]
-  },
-  "Kalimantan Timur": {
-    persentase: 0.1,
-    totalAlumni: 1,
-    kampus: [
-      { id: 25, nama: "Universitas Mulawarman", alumni: 1, favorit: "Farmasi" }
-    ]
-  },
-  "Nusa Tenggara Barat": {
-    persentase: 0.1,
-    totalAlumni: 1,
-    kampus: [
-      { id: 26, nama: "Universitas Mataram", alumni: 1, favorit: "Teknik Mesin" }
-    ]
-  }
-};
-
 const PROVINCE_CENTROIDS: Record<string, [number, number]> = {
   "Jawa Timur": [112.75, -7.7],
   "DI Yogyakarta": [110.37, -7.88],
@@ -138,6 +51,7 @@ const PROVINCE_CENTROIDS: Record<string, [number, number]> = {
   "DKI Jakarta": [106.84, -6.2],
   "Jawa Tengah": [110.15, -7.15],
   "Bali": [115.18, -8.4],
+  "Sulawesi Tengah": [121.44, -1.43],
   "Sumatera Utara": [99.07, 2.11],
   "Kalimantan Barat": [110.5, 0.0],
   "Kalimantan Timur": [116.4, 0.5],
@@ -175,6 +89,16 @@ const getProvinceFillColor = (persentase: number): string => {
   return "#A855F7";
 };
 
+interface BaseProvinceFeatureItem {
+  feature: GeoJSON.Feature<Geometry, { provinsi: string }>;
+  rawName: string;
+  normalizedName: string;
+  pathD: string;
+  centroidLon: number;
+  centroidCoords: [number, number];
+  centerXY: [number, number];
+}
+
 interface ProvinceFeatureItem {
   feature: GeoJSON.Feature<Geometry, { provinsi: string }>;
   name: string;
@@ -186,41 +110,79 @@ interface ProvinceFeatureItem {
   centerXY: [number, number];
 }
 
+interface ApiStatistikKampus {
+  perguruan_tinggi_id: number;
+  nama_pt: string;
+  total_alumni: number;
+  prodi_favorit?: string | null;
+}
+
+interface ApiStatistikProvinsi {
+  provinsi: string;
+  persentase?: number;
+  total_alumni?: number;
+  kampus?: ApiStatistikKampus[];
+}
+
+interface ApiStatistikResponse {
+  per_provinsi?: ApiStatistikProvinsi[];
+}
+
 const SVG_WIDTH = 900;
 const SVG_HEIGHT = 550;
 
 export default function AlumniMapChart() {
+  const { authReady } = useUser();
   const [selectedProvince, setSelectedProvince] = useState<string | null>(null);
+  const [persebaranData, setPersebaranData] = useState<Record<string, ProvinsiData>>({});
+  const [isLoadingStatistik, setIsLoadingStatistik] = useState(true);
 
-    const [persebaranData, setPersebaranData] = useState<Record<string, ProvinsiData>>(dataPersebaran);
-    const [isLoadingStatistik, setIsLoadingStatistik] = useState(false);
+  useEffect(() => {
+    if (!authReady) return;
 
-    useEffect(() => {
-        const API_URL = process.env.NEXT_PUBLIC_API_URL;
-        if (!API_URL) return;
+    const controller = new AbortController();
+    const token = getToken();
+    const headers: Record<string, string> = { Accept: "application/json" };
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
 
-        setIsLoadingStatistik(true);
-        fetch(`${API_URL}/alumni/statistik`, { headers: { Accept: 'application/json' } })
-            .then((res) => (res.ok ? res.json() : Promise.reject(res)))
-            .then((json) => {
-                const mapped: Record<string, ProvinsiData> = {};
-                (json.per_provinsi || []).forEach((prov: any) => {
-                    mapped[prov.provinsi] = {
-                        persentase: prov.persentase ?? 0,
-                        totalAlumni: prov.total_alumni ?? 0,
-                        kampus: (prov.kampus || []).map((k: any) => ({
-                            id: k.perguruan_tinggi_id,
-                            nama: k.nama_pt,
-                            alumni: k.total_alumni,
-                            favorit: k.prodi_favorit || '-',
-                        })),
-                    };
-                });
-                setPersebaranData(Object.keys(mapped).length > 0 ? mapped : dataPersebaran);
-            })
-            .catch(() => setPersebaranData(dataPersebaran))
-            .finally(() => setIsLoadingStatistik(false));
-    }, []);
+    fetch(`${API_BASE_URL}/alumni/statistik`, {
+      headers,
+      signal: controller.signal,
+    })
+      .then((res) => (res.ok ? res.json() : Promise.reject(res)))
+      .then((json: ApiStatistikResponse) => {
+        const mapped: Record<string, ProvinsiData> = {};
+        (json.per_provinsi || []).forEach((prov) => {
+          if (!prov.provinsi) return;
+          mapped[prov.provinsi] = {
+            persentase: prov.persentase ?? 0,
+            totalAlumni: prov.total_alumni ?? 0,
+            kampus: (prov.kampus || []).map((k) => ({
+              id: k.perguruan_tinggi_id,
+              nama: k.nama_pt,
+              alumni: k.total_alumni,
+              favorit: k.prodi_favorit || "-",
+            })),
+          };
+        });
+        setPersebaranData(mapped);
+      })
+      .catch((err) => {
+        if ((err as Error)?.name === "AbortError") return;
+        setPersebaranData({});
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setIsLoadingStatistik(false);
+        }
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [authReady]);
   const [selectedKampus, setSelectedKampus] = useState<KampusItem | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
 
@@ -233,7 +195,7 @@ export default function AlumniMapChart() {
 
   const [tooltipPos, setTooltipPos] = useState<{ x: number; y: number } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const [featuresList, setFeaturesList] = useState<ProvinceFeatureItem[]>([]);
+  const [baseFeatures, setBaseFeatures] = useState<BaseProvinceFeatureItem[]>([]);
   const [isOutlineDrawn, setIsOutlineDrawn] = useState(false);
   const [outlineKey, setOutlineKey] = useState(0);
 
@@ -259,27 +221,25 @@ export default function AlumniMapChart() {
           topoData.objects.provinces
         ) as FeatureCollection<Geometry, { provinsi: string }>;
 
-        const mapped: ProvinceFeatureItem[] = fc.features.map((feat) => {
+        const mapped: BaseProvinceFeatureItem[] = fc.features.map((feat) => {
           const rawName = feat.properties?.provinsi || "";
-          const match = getProvinceData(rawName, persebaranData);
           const c = geoCentroid(feat);
           const centerPixel = projection(c) || [SVG_WIDTH / 2, SVG_HEIGHT / 2];
           const pathD = pathGenerator(feat) || "";
 
           return {
             feature: feat,
-            name: match ? match.provinceKey : normalizeProvinceName(rawName) || rawName,
+            rawName,
+            normalizedName: normalizeProvinceName(rawName) || rawName,
             pathD,
-            hasData: !!match,
-            persentase: match ? match.data.persentase : 0,
-            totalAlumni: match ? match.data.totalAlumni : 0,
             centroidLon: c[0] || 0,
+            centroidCoords: [c[0] || 0, c[1] || 0],
             centerXY: centerPixel as [number, number],
           };
         });
 
         mapped.sort((a, b) => a.centroidLon - b.centroidLon);
-        setFeaturesList(mapped);
+        setBaseFeatures(mapped);
       })
       .catch((err) => {
         console.error("Gagal memuat peta indonesia-topo.json:", err);
@@ -289,6 +249,31 @@ export default function AlumniMapChart() {
       isMounted = false;
     };
   }, [projection, pathGenerator]);
+
+  const featuresList = useMemo<ProvinceFeatureItem[]>(() => {
+    return baseFeatures.map((base) => {
+      const match = getProvinceData(base.rawName, persebaranData);
+      return {
+        feature: base.feature,
+        name: match ? match.provinceKey : base.normalizedName,
+        pathD: base.pathD,
+        hasData: !!match,
+        persentase: match ? match.data.persentase : 0,
+        totalAlumni: match ? match.data.totalAlumni : 0,
+        centroidLon: base.centroidLon,
+        centerXY: base.centerXY,
+      };
+    });
+  }, [baseFeatures, persebaranData]);
+
+  const fallbackCentroids = useMemo<Record<string, [number, number]>>(() => {
+    const map: Record<string, [number, number]> = {};
+    baseFeatures.forEach((base) => {
+      map[base.normalizedName] = base.centroidCoords;
+      map[base.rawName] = base.centroidCoords;
+    });
+    return map;
+  }, [baseFeatures]);
 
   const targetScale = useMotionValue(1);
   const targetCenterX = useMotionValue(SVG_WIDTH / 2);
@@ -641,6 +626,20 @@ export default function AlumniMapChart() {
       </div>
 
       <div className="relative w-full flex-1 flex items-center justify-center overflow-hidden">
+        {isLoadingStatistik && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none"
+          >
+            <div className="flex items-center gap-2.5 rounded-2xl bg-white/90 backdrop-blur-md px-4 py-2.5 border border-[#5F089E]/20 shadow-md">
+              <div className="w-4 h-4 border-2 border-[#5F089E] border-t-transparent rounded-full animate-spin" />
+              <span className="text-xs font-semibold text-slate-700">
+                Memuat data sebaran alumni...
+              </span>
+            </div>
+          </div>
+        )}
         <div className="absolute top-2 right-2 sm:top-3 sm:right-3 z-30 flex items-center gap-1 sm:gap-1.5 bg-white/95 backdrop-blur-md p-1 sm:p-1.5 rounded-xl sm:rounded-2xl border border-[#5F089E]/25 shadow-md">
           <button
             type="button"
@@ -840,7 +839,10 @@ export default function AlumniMapChart() {
             {/* FITUR 2: ANIMASI RIAK AKTIF (CONTINUOUS RIPPLE EFFECT)    */}
             <g className="ripple-markers">
               {Object.entries(persebaranData).map(([provName, provData]) => {
-                const coords = PROVINCE_CENTROIDS[provName];
+                const coords =
+                  PROVINCE_CENTROIDS[provName] ||
+                  fallbackCentroids[normalizeProvinceName(provName)] ||
+                  fallbackCentroids[provName];
                 if (!coords) return null;
                 const pixel = projection(coords) || [0, 0];
                 const cx = pixel[0];
@@ -1139,7 +1141,7 @@ export default function AlumniMapChart() {
                     </div>
 
                     <Link
-                      href="/alumni?tab=direktori"
+                      href="/direktori-alumni"
                       onClick={handleCloseModal}
                       className="w-full py-3 px-4 rounded-xl bg-[#5F089E] hover:bg-[#4d0680] active:bg-[#3d0566] text-white font-bold text-sm shadow-md hover:shadow-lg flex items-center justify-center gap-2 transition-all cursor-pointer mt-4"
                     >

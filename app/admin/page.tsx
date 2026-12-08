@@ -3,6 +3,7 @@
 import { useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useUser, getHomeRoute } from "@/context/UserContext";
+import { buildLoginUrl, getCurrentPathWithSearch } from "@/lib/authRedirect";
 
 function AdminLandingWrapper() {
   const router = useRouter();
@@ -16,12 +17,12 @@ function AdminLandingWrapper() {
     const tabParam = searchParams.get("tab");
     if (tabParam) {
       const queryString = searchParams.toString();
-      router.replace(`/alumni?${queryString}`);
+      router.replace(`/direktori-alumni?${queryString}`);
       return;
     }
 
     if (!authUser && !isLoggedIn) {
-      router.replace("/login");
+      router.replace(buildLoginUrl(getCurrentPathWithSearch("/admin")));
       return;
     }
 

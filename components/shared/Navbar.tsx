@@ -6,6 +6,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { ChevronDown, Menu, X, ArrowUpRight, User, LogOut } from "lucide-react";
 import { useUser } from "@/context/UserContext";
+import { useLoginHref } from "@/lib/useLoginHref";
 
 export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -15,6 +16,7 @@ export default function Navbar() {
 
   const pathname = usePathname();
   const { isLoggedIn, currentUser, logout } = useUser();
+  const { loginHref, rememberCurrentPath } = useLoginHref();
 
   const isHome = pathname === "/";
   const isTeam = pathname === "/tim-pengembang";
@@ -114,7 +116,7 @@ export default function Navbar() {
                       <ArrowUpRight className="w-3.5 h-3.5 opacity-50" />
                     </Link>
                     <Link
-                      href="/alumni?tab=direktori"
+                      href="/direktori-alumni"
                       className="flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-purple-50 text-slate-700 hover:text-[#5F089E] text-xs font-semibold transition-colors"
                       onClick={() => setServicesDropdownOpen(false)}
                     >
@@ -204,7 +206,8 @@ export default function Navbar() {
           ) : (
             <div className="hidden md:flex items-center gap-4">
               <Link
-                href="/login"
+                href={loginHref}
+                onClick={rememberCurrentPath}
                 className="text-sm font-semibold text-white bg-[#5F089E] hover:bg-[#4d0680] active:bg-[#3d0566] px-6 py-2.5 rounded-full shadow-md shadow-purple-900/25 hover:shadow-lg transition-all transform hover:-translate-y-0.5"
               >
                 Masuk
@@ -318,8 +321,11 @@ export default function Navbar() {
           {!isLoggedIn && (
             <div className="pt-4 border-t border-purple-100 flex flex-col gap-2">
               <Link
-                href="/login"
-                onClick={() => setMobileMenuOpen(false)}
+                href={loginHref}
+                onClick={() => {
+                  rememberCurrentPath();
+                  setMobileMenuOpen(false);
+                }}
                 className="w-full text-center py-2.5 rounded-full font-semibold text-white bg-[#5F089E] hover:bg-[#4d0680] transition-colors shadow-md shadow-purple-900/20"
               >
                 Masuk

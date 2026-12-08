@@ -7,6 +7,7 @@ import { motion } from "framer-motion";
 import { useRouter } from 'next/navigation';
 import Footer from "@/components/shared/Footer";
 import { useUser, PresetKey } from "@/context/UserContext";
+import { buildLoginUrl, getCurrentPathWithSearch } from "@/lib/authRedirect";
 import {
   GraduationCap,
   School,
@@ -27,15 +28,15 @@ import {
 
 export default function ProfilePage() {
   const router = useRouter();
-  const { currentUser, currentPreset, switchRole, getDisplayRole, isLoggedIn, login, logout } = useUser();
+  const { currentUser, currentPreset, switchRole, getDisplayRole, isLoggedIn, isLoadingAuth, login, logout } = useUser();
   useEffect(() => {
-    if (!isLoggedIn) {
+    if (!isLoadingAuth && !isLoggedIn) {
       const timer = setTimeout(() => {
-        router.push('/login');
+        router.replace(buildLoginUrl(getCurrentPathWithSearch("/profile")));
       }, 0);
       return () => clearTimeout(timer);
     }
-  }, [isLoggedIn, router]);
+  }, [isLoadingAuth, isLoggedIn, router]);
 
   const displayRole = getDisplayRole();
   const [saveSuccess, setSaveSuccess] = useState(false);
@@ -172,7 +173,7 @@ export default function ProfilePage() {
               </button>
 
               <Link
-                href="/alumni?tab=direktori"
+                href="/direktori-alumni"
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#5F089E] hover:bg-[#4d0680] text-white font-bold text-xs transition-colors shadow-sm"
               >
                 <span>Buka Direktori Alumni </span>
@@ -265,7 +266,7 @@ export default function ProfilePage() {
                 </p>
               </div>
               <Link
-                href="/alumni"
+                href="/direktori-alumni"
                 className="px-5 py-2.5 rounded-xl bg-[#5F089E] hover:bg-[#4d0680] text-white font-bold text-xs shrink-0 shadow-sm transition-all"
               >
                 Bandingkan Data Alumni &rarr;
@@ -407,7 +408,7 @@ export default function ProfilePage() {
                 <p className="text-xs text-slate-500 leading-relaxed pt-1">
                   Sebagai wali kelas, Anda dapat memantau perbandingan nilai rapor siswa binaan terhadap data riwayat alumni SMAN 8 yang telah diterima di PTN tujuan.
                 </p>
-                <Link href="/alumni?tab=ai" className="inline-flex rounded-xl bg-[#5F089E] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#4A047D]">
+                <Link href="/direktori-alumni?tab=ai" className="inline-flex rounded-xl bg-[#5F089E] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#4A047D]">
                   Buka Kalkulator Analisis
                 </Link>
               </div>
@@ -439,7 +440,7 @@ export default function ProfilePage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
                 <Link
-                  href="/alumni?tab=direktori"
+                  href="/direktori-alumni"
                   className="p-4 rounded-2xl bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-950 font-bold text-xs flex flex-col justify-between transition-all group"
                 >
                   <Users className="w-6 h-6 text-[#5F089E] mb-3 group-hover:scale-110 transition-transform" />
@@ -448,7 +449,7 @@ export default function ProfilePage() {
                 </Link>
 
                 <Link
-                  href="/alumni?tab=direktori"
+                  href="/direktori-alumni"
                   className="p-4 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-950 font-bold text-xs flex flex-col justify-between transition-all group"
                 >
                   <FileSpreadsheet className="w-6 h-6 text-emerald-600 mb-3 group-hover:scale-110 transition-transform" />
@@ -457,7 +458,7 @@ export default function ProfilePage() {
                 </Link>
 
                 <Link
-                  href="/alumni?tab=ai"
+                  href="/direktori-alumni?tab=ai"
                   className="p-4 rounded-2xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-950 font-bold text-xs flex flex-col justify-between transition-all group"
                 >
                   <Sparkles className="w-6 h-6 text-blue-600 mb-3 group-hover:scale-110 transition-transform" />

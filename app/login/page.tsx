@@ -1,38 +1,99 @@
 'use client';
 
-import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
-import { User, Lock, Eye, EyeOff, ArrowLeft } from 'lucide-react';
-import { useUser } from '@/context/UserContext';
+import { motion, useReducedMotion } from 'framer-motion';
+import { User, Lock, Eye, EyeOff, ArrowLeft, Loader2 } from 'lucide-react';
+import { useUser, getHomeRoute, type AuthUser } from '@/context/UserContext';
+import CircularPortalReveal, { type PortalOrigin } from '@/components/login/CircularPortalReveal';
+import {
+  consumeIntendedRedirect,
+  getSafeRedirectPath,
+  isRouteAllowedForUser,
+} from '@/lib/authRedirect';
 
-export default function LoginPage() {
+function LoginPageContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { login } = useUser();
+  const prefersReducedMotion = useReducedMotion();
+
+  const submitBtnRef = useRef<HTMLButtonElement>(null);
+  const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [errorKey, setErrorKey] = useState(0);
+
+  const [showPortal, setShowPortal] = useState(false);
+  const [portalOrigin, setPortalOrigin] = useState<PortalOrigin>({ x: 0, y: 0 });
+  const [authenticatedUser, setAuthenticatedUser] = useState<AuthUser | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current) {
+        clearTimeout(redirectTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading || showPortal) return;
+
     setErrorMessage('');
 
     if (!username.trim() || !password.trim()) {
       setErrorMessage('Silakan isi username dan kata sandi Anda.');
+      setErrorKey((prev) => prev + 1);
       return;
     }
 
     setIsLoading(true);
     try {
-      await login(username, password);
-      router.push('/');
-    } catch (err: any) {
-      setErrorMessage(err.message || 'Login gagal. Periksa username dan kata sandi.');
-    } finally {
+      const loggedInUser = await login(username, password);
+
+      const rect = submitBtnRef.current?.getBoundingClientRect();
+      const origin: PortalOrigin = rect
+        ? {
+            x: rect.left + rect.width / 2,
+            y: rect.top + rect.height / 2,
+          }
+        : {
+            x: typeof window !== 'undefined' ? window.innerWidth / 2 : 0,
+            y: typeof window !== 'undefined' ? window.innerHeight / 2 : 0,
+          };
+
+      setPortalOrigin(origin);
+      setAuthenticatedUser(loggedInUser);
+      setShowPortal(true);
+
+      const queryRedirect = getSafeRedirectPath(
+        searchParams.get('redirect') ??
+          searchParams.get('callbackUrl') ??
+          searchParams.get('next')
+      );
+      const storedRedirect = consumeIntendedRedirect();
+      const candidateRedirect = queryRedirect ?? storedRedirect;
+      const targetRoute = candidateRedirect
+        ? isRouteAllowedForUser(candidateRedirect, loggedInUser)
+          ? candidateRedirect
+          : getHomeRoute(loggedInUser)
+        : '/';
+      redirectTimerRef.current = setTimeout(() => {
+        router.replace(targetRoute);
+      }, 1900);
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Login gagal. Periksa username dan kata sandi.';
+      setErrorMessage(message);
+      setErrorKey((prev) => prev + 1);
       setIsLoading(false);
     }
   };
@@ -40,7 +101,7 @@ export default function LoginPage() {
   return (
     <div className="relative min-h-screen w-full bg-[#D3C4E3] flex justify-center lg:justify-end overflow-hidden font-sans">
 
-      <div className="absolute top-4 left-4 md:top-8 md:left-8 z-50">
+      <div className="absolute top-4 left-4 md:top-8 md:left-8 z-30">
         <Link
           href="/"
           className="flex items-center gap-1.5 md:gap-2 px-3.5 py-2 md:px-4 md:py-2.5 rounded-full bg-white/70 hover:bg-white text-slate-700 hover:text-[#5B0EA6] backdrop-blur-md shadow-xs hover:shadow-md transition-all font-semibold text-[13px] md:text-sm"
@@ -110,9 +171,20 @@ export default function LoginPage() {
           </div>
 
           {errorMessage && (
-            <div className="mb-6 p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-xl text-[#B91C1C] text-[13px] lg:text-sm text-center font-medium">
+            <motion.div
+              key={errorKey}
+              initial={prefersReducedMotion ? { opacity: 0 } : { x: 0, opacity: 0 }}
+              animate={
+                prefersReducedMotion
+                  ? { opacity: 1 }
+                  : { x: [0, -8, 8, -5, 5, 0], opacity: 1 }
+              }
+              transition={{ duration: prefersReducedMotion ? 0.15 : 0.4, ease: 'easeInOut' }}
+              role="alert"
+              className="mb-6 p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-xl text-[#B91C1C] text-[13px] lg:text-sm text-center font-medium"
+            >
               {errorMessage}
-            </div>
+            </motion.div>
           )}
 
           <form onSubmit={handleSubmit} className="flex flex-col gap-4 lg:gap-5">
@@ -145,12 +217,16 @@ export default function LoginPage() {
             </div>
 
             <button
+              ref={submitBtnRef}
               type="submit"
-              disabled={isLoading}
-              className="w-full mt-2 lg:mt-4 py-4 bg-[#5B0EA6] text-white font-bold text-[15px] rounded-xl border-none cursor-pointer flex justify-center items-center hover:bg-[#4a0b87] active:scale-[0.98] transition-all shadow-md shadow-purple-900/20"
+              disabled={isLoading || showPortal}
+              className="w-full mt-2 lg:mt-4 py-4 bg-[#5B0EA6] text-white font-bold text-[15px] rounded-xl border-none cursor-pointer flex justify-center items-center gap-2.5 hover:bg-[#4a0b87] active:scale-[0.98] disabled:opacity-80 disabled:cursor-not-allowed transition-all shadow-md shadow-purple-900/20"
             >
-              {isLoading ? (
-                <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+              {isLoading || showPortal ? (
+                <>
+                  <Loader2 className="w-5 h-5 animate-spin shrink-0" aria-hidden="true" />
+                  <span>Memverifikasi...</span>
+                </>
               ) : (
                 'Masuk Sekarang'
               )}
@@ -160,6 +236,20 @@ export default function LoginPage() {
         </div>
       </div>
 
+      <CircularPortalReveal
+        isVisible={showPortal}
+        origin={portalOrigin}
+        user={authenticatedUser}
+      />
+
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen w-full bg-[#D3C4E3]" />}>
+      <LoginPageContent />
+    </Suspense>
   );
 }

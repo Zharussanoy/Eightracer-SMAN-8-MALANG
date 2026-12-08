@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { LogOut, User } from "lucide-react";
 import { useUser } from "@/context/UserContext";
+import { clearIntendedRedirect } from "@/lib/authRedirect";
+import { useLoginHref } from "@/lib/useLoginHref";
 
 interface UserNavProfileDropdownProps {
   /** Override role tag jika disediakan dari parent navbar (e.g. "Admin B1", "Wali Kelas X-2", "Siswa X-4") */
@@ -24,6 +26,7 @@ export default function UserNavProfileDropdown({
   const router = useRouter();
   const pathname = usePathname();
   const { authUser, currentUser, signOut, logout, isLoggedIn } = useUser();
+  const { loginHref, rememberCurrentPath } = useLoginHref();
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [imageError, setImageError] = useState(false);
@@ -120,6 +123,7 @@ export default function UserNavProfileDropdown({
       if (logout) logout();
       if (signOut) await signOut();
     } finally {
+      clearIntendedRedirect();
       setProfileDropdownOpen(false);
       setIsLoggingOut(false);
       router.push("/login");
@@ -130,7 +134,8 @@ export default function UserNavProfileDropdown({
     return (
       <div className="hidden md:flex items-center gap-4">
         <Link
-          href="/login"
+          href={loginHref}
+          onClick={rememberCurrentPath}
           className="inline-flex items-center justify-center px-6 py-2.5 rounded-full font-semibold text-sm text-white bg-[#5F089E] hover:bg-[#4d0680] shadow-md shadow-purple-900/20 hover:shadow-lg transition-all transform hover:-translate-y-0.5"
         >
           Masuk

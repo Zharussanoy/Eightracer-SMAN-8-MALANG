@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useUser } from "@/context/UserContext";
+import { useLoginHref } from "@/lib/useLoginHref";
 import { labelKepercayaan, type HasilPilihan, type OperatorRole, type ProfilSiswa, type Riwayat, type SiswaRingkas, type SnapshotPilihan } from "./calculator";
 import { cariSiswaKalkulator, labelPrestasi } from "./profile-api";
 import { useProfilKalkulator } from "./use-student-profile";
@@ -384,6 +385,7 @@ type Tab = "simulator" | "riwayat" | "rekap";
 
 export default function OperatorAnalysisCalculator({ role }: { role: OperatorRole }) {
   const { currentUser, isLoggedIn, isLoadingAuth } = useUser();
+  const { loginHref, rememberCurrentPath } = useLoginHref();
   const [tab, setTab] = useState<Tab>("simulator");
   const [selected, setSelected] = useState<SiswaRingkas | null>(null);
   const realAccount = currentUser.id.startsWith("api-");
@@ -398,7 +400,7 @@ export default function OperatorAnalysisCalculator({ role }: { role: OperatorRol
   if (!demo && !accountId) {
     return <section className={`${PANEL} grid gap-3`}>
       <p>Masuk dengan akun Admin atau Guru untuk membuka data siswa.</p>
-      <Link href="/login" className={`${BUTTON} justify-self-start`}>Masuk</Link>
+      <Link href={loginHref} onClick={rememberCurrentPath} className={`${BUTTON} justify-self-start`}>Masuk</Link>
     </section>;
   }
 

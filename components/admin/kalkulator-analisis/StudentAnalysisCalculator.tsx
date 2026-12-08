@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Info } from "lucide-react";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { useUser } from "@/context/UserContext";
+import { useLoginHref } from "@/lib/useLoginHref";
 import type { HasilPilihan } from "./calculator";
 import { labelKepercayaan } from "./calculator";
 import { labelPrestasi } from "./profile-api";
@@ -415,6 +416,7 @@ function StudentView({ profil, demo, historyKey }: { profil: ProfilSendiri; demo
 
 export default function StudentAnalysisCalculator() {
   const { currentUser, isLoggedIn, isLoadingAuth } = useUser();
+  const { loginHref, rememberCurrentPath } = useLoginHref();
   const demo = process.env.NODE_ENV === "development" && !process.env.NEXT_PUBLIC_API_URL && currentUser.id === "user-1";
   const isStudent = bisaBukaKalkulatorSiswa(currentUser, "siswa");
   const accountId = isStudent && !isLoadingAuth && isLoggedIn && currentUser.id.startsWith("api-")
@@ -426,7 +428,7 @@ export default function StudentAnalysisCalculator() {
   if (!isStudent || (!accountId && !demo)) {
     return <div className={`${PANEL} grid gap-3`}>
       <p>Masuk dengan akun siswa untuk membuka kalkulator.</p>
-      <Link href="/login" className={`${BUTTON} justify-self-start`}>Masuk</Link>
+      <Link href={loginHref} onClick={rememberCurrentPath} className={`${BUTTON} justify-self-start`}>Masuk</Link>
     </div>;
   }
 

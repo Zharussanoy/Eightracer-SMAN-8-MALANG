@@ -8,11 +8,8 @@ function RedirectToAlumni() {
   const searchParams = useSearchParams();
 
   useEffect(() => {
-    const params = new URLSearchParams(searchParams.toString());
-    if (!params.has("tab")) {
-      params.set("tab", "direktori");
-    }
-    router.replace(`/alumni?${params.toString()}`);
+    const qs = searchParams.toString();
+    router.replace(qs ? `/direktori-alumni?${qs}` : "/direktori-alumni");
   }, [router, searchParams]);
 
   return (
