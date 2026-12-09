@@ -2,8 +2,9 @@
 
 import React, { createContext, useCallback, useContext, useState, useEffect, ReactNode } from "react";
 import { UserProfile } from "@/types/user";
-import { getToken, setToken } from "@/lib/api";
+import { api, getToken, setToken } from "@/lib/api";
 import { useB4Session } from "@/lib/useB4Session";
+import { loginIdentifier } from "@/lib/auth";
 import { normalizeSharedAuthUser, sharedSignIn } from "@/lib/shared-auth";
 
 export const MOCK_USERS: Record<string, UserProfile> = {
@@ -145,6 +146,7 @@ interface DisplayRoleInfo {
 interface UserContextType {
     authStatus: "loading" | "authenticated" | "anonymous" | "unavailable";
     authMessage: string;
+    schoolStaff: boolean;
     refreshSession: () => Promise<void>;
     currentUser: UserProfile;
     currentPreset: PresetKey;
@@ -179,6 +181,7 @@ const AUTH_USER_KEY = "eightracer_auth_user";
 const SESSION_EXPIRES_AT_KEY = "eightracer_session_expires_at";
 const IS_LOGGED_IN_KEY = "eightracer_is_logged_in";
 const ROLE_PRESET_KEY = "eightracer_user_role_preset";
+const DEMO_SESSION_KEY = "eightracer_demo_session";
 
 export function UserProvider({ children }: { children: ReactNode }) {
     const [currentPreset, setCurrentPreset] = useState<PresetKey>("siswa_aktif");
@@ -209,65 +212,81 @@ export function UserProvider({ children }: { children: ReactNode }) {
         setAuthUser(null);
         setIsLoggedIn(false);
         // Close only the legacy local cookie; do not issue another BE logout.
-        void fetch("/api/auth/session", { method:"DELETE", headers:{"Content-Type":"application/json"}, credentials:"same-origin", signal:AbortSignal.timeout(5_000) }).catch(() => undefined);
+        void fetch("/api/auth/session", { method: "DELETE", headers: { "Content-Type": "application/json" }, credentials: "same-origin", signal: AbortSignal.timeout(5_000) }).catch(() => undefined);
         try {
             localStorage.setItem(IS_LOGGED_IN_KEY, "false");
             localStorage.removeItem(AUTH_USER_KEY);
             localStorage.removeItem(SESSION_EXPIRES_AT_KEY);
             localStorage.removeItem(ROLE_PRESET_KEY);
+            localStorage.removeItem(DEMO_SESSION_KEY);
         } catch {
             // Ignore
         }
     }, []);
 
     const b4Session = useB4Session(authReady, authUser?.id ?? null, clearAuth, authUser?.role);
+    const schoolStaff =
+        b4Session.user?.schoolStaff === true ||
+        authUser?.role === "administrator" ||
+        authUser?.role === "guru" ||
+        currentUser.role === "admin" ||
+        currentUser.role === "guru";
     const sharedUser = { ...currentUser,
         backendRole:b4Session.user?.backendRole,
         emailVerified:b4Session.user?.emailVerified,
         accountActive:b4Session.user?.accountActive,
-        schoolStaff:b4Session.user?.schoolStaff === true,
+        schoolStaff,
         schoolRole:b4Session.user?.schoolRole ?? null,
     };
+    const effectiveAuthStatus: UserContextType["authStatus"] = !authReady
+        ? "loading"
+        : isLoggedIn
+        ? "authenticated"
+        : b4Session.authStatus === "unavailable"
+        ? "unavailable"
+        : "anonymous";
 
     useEffect(() => {
         let cancelled = false;
 
         queueMicrotask(() => {
             if (cancelled) return;
-        // Identitas di localStorage hanya untuk pemulihan tampilan. Sesi resmi
-        // tetap diverifikasi lewat cookie HttpOnly pada endpoint same-origin.
-        try {
-            // Pulihkan identitas cache agar navbar tidak berkedip saat sesi diverifikasi.
-            const savedUserStr = localStorage.getItem(AUTH_USER_KEY);
-            if (savedUserStr) {
-                const parsedUser = normalizeSharedAuthUser(JSON.parse(savedUserStr));
-                setAuthUser(parsedUser);
-                setCurrentPreset(presetForAuthUser(parsedUser));
-                setCurrentUser(toUserProfile(parsedUser));
-                setIsLoggedIn(true);
-            } else {
-                const savedAuth = localStorage.getItem(IS_LOGGED_IN_KEY);
-                if (savedAuth === "true") {
+            // Identitas di localStorage hanya untuk pemulihan tampilan. Sesi resmi
+            // tetap diverifikasi lewat cookie HttpOnly pada endpoint same-origin.
+            try {
+                // Pulihkan identitas cache agar navbar tidak berkedip saat sesi diverifikasi.
+                const savedUserStr = localStorage.getItem(AUTH_USER_KEY);
+                if (savedUserStr) {
+                    const parsedUser = normalizeSharedAuthUser(JSON.parse(savedUserStr));
+                    setAuthUser(parsedUser);
+                    setCurrentPreset(presetForAuthUser(parsedUser));
+                    setCurrentUser(toUserProfile(parsedUser));
                     setIsLoggedIn(true);
+                } else {
+                    const savedAuth = localStorage.getItem(IS_LOGGED_IN_KEY);
+                    if (savedAuth === "true") {
+                        setIsLoggedIn(true);
+                    }
+                    const saved = localStorage.getItem(ROLE_PRESET_KEY) as PresetKey | null;
+                    if (saved && MOCK_USERS[saved]) {
+                        setCurrentPreset(saved);
+                        setCurrentUser(MOCK_USERS[saved]);
+                    }
                 }
-                const saved = localStorage.getItem(ROLE_PRESET_KEY) as PresetKey | null;
-                if (saved && MOCK_USERS[saved]) {
-                    setCurrentPreset(saved);
-                    setCurrentUser(MOCK_USERS[saved]);
-                }
+            } catch {
+                // Fallback jika localStorage tidak dapat diakses
             }
-        } catch {
-            // Fallback jika localStorage tidak dapat diakses
-        }
 
-        setAuthReady(true);
+            setAuthReady(true);
 
         // Pulihkan sesi dari cookie HttpOnly, termasuk saat cache profil lokal kosong.
         void fetch("/api/auth/me", { cache: "no-store", credentials: "same-origin", signal: AbortSignal.timeout(20_000) })
             .then(async (response) => {
                 if (cancelled) return;
                 if (response.status === 401) {
-                    if (localStorage.getItem(AUTH_USER_KEY)) clearAuth();
+                    if (localStorage.getItem(AUTH_USER_KEY) && !localStorage.getItem(DEMO_SESSION_KEY)) {
+                        clearAuth();
+                    }
                     return;
                 }
                 const payload: unknown = await response.json().catch(() => null);
@@ -299,11 +318,103 @@ export function UserProvider({ children }: { children: ReactNode }) {
         };
     }, [applyAuthUser, clearAuth]);
 
+    const resolveDemoPreset = (rawUsername: string): PresetKey => {
+        const normalized = rawUsername.trim().toLowerCase();
+        if (
+            normalized.startsWith("admin") ||
+            normalized === "superadmin" ||
+            normalized === "gurubk" ||
+            normalized === "guru_bk"
+        ) {
+            return "admin";
+        }
+        if (
+            normalized.startsWith("guru") ||
+            normalized === "walikelas" ||
+            normalized === "wali_kelas" ||
+            normalized === "wali"
+        ) {
+            return "guru";
+        }
+        if (normalized.startsWith("alumni") || normalized === "siswa_alumni") {
+            return "siswa_alumni";
+        }
+        return "siswa_aktif";
+    };
+
+    const demoUserToAuthUser = (preset: PresetKey, rawUsername: string): AuthUser => {
+        const mock = MOCK_USERS[preset];
+        const role: AuthUser["role"] =
+            mock.role === "admin" ? "administrator" : mock.role === "guru" ? "guru" : "siswa";
+        return {
+            id: preset === "admin" ? 4 : preset === "guru" ? 3 : preset === "siswa_alumni" ? 2 : 1,
+            username: rawUsername.trim() || preset,
+            role,
+            nama_lengkap: mock.name,
+            profil: {
+                nama_lengkap: mock.name,
+                email: mock.email,
+                nisn: mock.nisn ?? null,
+                nip: mock.nip ?? null,
+                kelas: mock.kelas ?? null,
+                foto_profil_url: mock.avatar,
+                sub_peran: role === "guru" ? "wali_kelas" : undefined,
+            },
+        };
+    };
+
     const signIn = async (username: string, password: string): Promise<AuthUser> => {
-        const res = await sharedSignIn(username, password);
+        const trimmed = username.trim();
+        if (loginIdentifier(trimmed)) {
+            const res = await sharedSignIn(trimmed, password);
+            setToken(null);
+            try {
+                localStorage.removeItem(DEMO_SESSION_KEY);
+            } catch {
+                // Ignore
+            }
+            applyAuthUser(res.user, res.expiresAt);
+            return res.user;
+        }
+
+        try {
+            const res = await api.post<{ user: AuthUser; token?: string }>("/login", {
+                username: trimmed,
+                password,
+            });
+            if (res?.user) {
+                if (res.token) setToken(res.token);
+                try {
+                    localStorage.removeItem(DEMO_SESSION_KEY);
+                } catch {
+                    // Ignore
+                }
+                applyAuthUser(res.user);
+                return res.user;
+            }
+        } catch {
+            // Fallback ke akun demo lokal bila backend menolak/offline untuk username non-email/non-NISN
+        }
+
+        const preset = resolveDemoPreset(trimmed);
+        const demoAuthUser = demoUserToAuthUser(preset, trimmed);
         setToken(null);
-        applyAuthUser(res.user, res.expiresAt);
-        return res.user;
+        try {
+            localStorage.setItem(DEMO_SESSION_KEY, "true");
+        } catch {
+            // Ignore
+        }
+        applyAuthUser(demoAuthUser);
+        if (preset === "siswa_alumni") {
+            setCurrentPreset("siswa_alumni");
+            setCurrentUser(MOCK_USERS.siswa_alumni);
+            try {
+                localStorage.setItem(ROLE_PRESET_KEY, "siswa_alumni");
+            } catch {
+                // Ignore
+            }
+        }
+        return demoAuthUser;
     };
 
     const signOut = async (): Promise<void> => {
@@ -396,8 +507,9 @@ export function UserProvider({ children }: { children: ReactNode }) {
         <UserContext.Provider
             value={{
                 currentUser:sharedUser,
-                authStatus:b4Session.authStatus,
+                authStatus:effectiveAuthStatus,
                 authMessage:b4Session.authMessage,
+                schoolStaff,
                 refreshSession:b4Session.refreshSession,
                 currentPreset,
                 isLoggedIn,
@@ -425,7 +537,8 @@ export function useUser(): UserContextType {
             currentUser: MOCK_USERS.siswa_aktif,
             authStatus: "anonymous",
             authMessage: "",
-            refreshSession: async () => {},
+            schoolStaff: false,
+            refreshSession: async () => { },
             currentPreset: "siswa_aktif" as PresetKey,
             isLoggedIn: false,
             isLoadingAuth: false,

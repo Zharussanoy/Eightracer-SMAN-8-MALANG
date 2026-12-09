@@ -178,7 +178,7 @@ export function clearToken(): void {
 }
 
 export interface ApiFetchOptions extends RequestInit {
-  token?: string;
+  token?: string | null;
   params?: Record<string, string | number | boolean | null | undefined>;
 }
 
