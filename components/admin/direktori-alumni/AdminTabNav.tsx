@@ -1,14 +1,14 @@
 "use client";
 
 import { LayoutDashboard, Users, Bot, FileText } from "lucide-react";
-import type { AdminTab, B3Tab } from "./types";
+import { AdminTab, AdminRole, B3Tab, B3Role } from "./types";
 
 interface AdminTabNavProps {
   activeTab: AdminTab | B3Tab;
   onTabChange: (tab: AdminTab) => void;
   alumniCount: number;
   isLoadingAlumni?: boolean;
-  canViewFormTab: boolean;
+  role?: AdminRole | B3Role;
   canViewStrategyTab: boolean;
   showAnalysisCalculator?: boolean;
 }
@@ -18,10 +18,12 @@ export default function AdminTabNav({
   onTabChange,
   alumniCount,
   isLoadingAlumni = false,
-  canViewFormTab,
+  role = "admin",
   canViewStrategyTab,
   showAnalysisCalculator = false,
 }: AdminTabNavProps) {
+  // Tab Formulir Pendataan hanya muncul jika role pengguna adalah Alumni atau Admin
+  const canViewFormTab = role === "alumni" || role === "admin";
   const isCalculatorTabActive = activeTab === "AI Strategi Jurusan";
 
   return (
@@ -83,7 +85,7 @@ export default function AdminTabNav({
         </button>
       )}
 
-      {/* 4. Formulir Pendataan */}
+      {/* 4. Formulir Pendataan - Hanya muncul sesuai role (Alumni & Admin) */}
       {canViewFormTab && (
         <button
           type="button"

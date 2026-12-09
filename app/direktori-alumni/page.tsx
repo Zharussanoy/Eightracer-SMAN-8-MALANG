@@ -25,10 +25,25 @@ import {
   type ApiAlumniFilterOptions,
   type ApiAlumniStatistik,
 } from "@/lib/alumni";
-import { ambilAksesPendataan, type AksesPendataan } from "@/lib/alumni-form-api";
+import { FormDataPendataan } from "@/types/user";
+import { mapPendataanToItem, normalizePendataan, pendataanStorageKey, upsertPendataan, validatePendataan } from "@/lib/pendataan";
 import { useUser } from "@/context/UserContext";
 import { peranOperator } from "@/components/admin/kalkulator-analisis/calculator";
 import { bisaBukaKalkulatorSiswa } from "@/components/admin/kalkulator-analisis/student-model";
+
+// B3 records remain local until a backend write contract is available.
+function withSavedPendataan(items: AlumniItem[], userId: string): AlumniItem[] {
+  try {
+    const saved = localStorage.getItem(pendataanStorageKey(userId));
+    if (!saved) return items;
+    const data = normalizePendataan(JSON.parse(saved) as FormDataPendataan);
+    if (validatePendataan(data, { allowIncompleteSnbpStudy: true })) return items;
+    const item = mapPendataanToItem(data, `pendataan:${userId}`);
+    return upsertPendataan(items, item);
+  } catch {
+    return items;
+  }
+}
 
 function resolveTabFromParam(tabParam: string | null): AdminTab {
   if (tabParam === "direktori") return "Direktori Alumni";
@@ -45,33 +60,12 @@ function resolveTabFromParam(tabParam: string | null): AdminTab {
 
 function AlumniPageContent() {
   const searchParams = useSearchParams();
-  const { getDisplayRole, currentUser, authUser, isLoadingAuth, isLoggedIn } = useUser();
+  const { getDisplayRole, currentUser } = useUser();
   const displayRole = getDisplayRole();
-  const sesiSiswa = !isLoadingAuth && isLoggedIn && authUser?.role === "siswa" ? authUser : null;
-  const [percobaanAkses, setPercobaanAkses] = useState(0);
-  const [hasilAkses, setHasilAkses] = useState<{
-    sesi: typeof sesiSiswa; percobaan: number; akses: AksesPendataan | null; gagal?: boolean;
-  } | null>(null);
-
-  useEffect(() => {
-    if (!sesiSiswa) return;
-    const controller = new AbortController();
-    ambilAksesPendataan(sesiSiswa.id, controller.signal).then((akses) => {
-      if (!controller.signal.aborted) setHasilAkses({ sesi: sesiSiswa, percobaan: percobaanAkses, akses });
-    }).catch(() => {
-      if (!controller.signal.aborted) setHasilAkses({ sesi: sesiSiswa, percobaan: percobaanAkses, akses: null, gagal: true });
-    });
-    return () => controller.abort();
-  }, [sesiSiswa, percobaanAkses]);
-
-  const statusAkses = hasilAkses?.sesi === sesiSiswa && hasilAkses.percobaan === percobaanAkses ? hasilAkses : null;
-  const aksesPendataan = statusAkses?.akses ?? null;
-  const memeriksaAkses = isLoadingAuth || (sesiSiswa !== null && statusAkses === null);
 
   // Role ditentukan secara dinamis dari context (atau URL override bila ada)
   const roleParam = searchParams.get("role") as AdminRole | null;
   const currentRole: AdminRole = useMemo(() => {
-    if (aksesPendataan) return "alumni";
     if (
       roleParam === "admin" ||
       roleParam === "alumni" ||
@@ -81,7 +75,7 @@ function AlumniPageContent() {
       return roleParam;
     }
     return displayRole.roleType as AdminRole;
-  }, [aksesPendataan, roleParam, displayRole.roleType]);
+  }, [roleParam, displayRole.roleType]);
   const operatorRole = peranOperator(currentUser.role, currentRole);
   const showStudentCalculator = bisaBukaKalkulatorSiswa(currentUser, currentRole);
   const showAnalysisCalculator = operatorRole !== null || showStudentCalculator;
@@ -128,15 +122,17 @@ function AlumniPageContent() {
             fetchAlumniStatistik(controller.signal, forceRefresh).catch(() => null),
           ]);
           if (!controller.signal.aborted) {
-            setAlumniList(dirResult.items);
-            setTotalAlumniCount(dirResult.total);
+            const merged = withSavedPendataan(dirResult.items, currentUser.id);
+            setAlumniList(merged);
+            setTotalAlumniCount(Math.max(dirResult.total, merged.length));
             setFilterOptions(dirResult.filterOptions);
             setStatistik(statResult);
           }
         } else {
+          const merged = withSavedPendataan(INITIAL_ALUMNI, currentUser.id);
           if (!controller.signal.aborted) {
-            setAlumniList(INITIAL_ALUMNI);
-            setTotalAlumniCount(INITIAL_ALUMNI.length);
+            setAlumniList(merged);
+            setTotalAlumniCount(merged.length);
             setFilterOptions(null);
             setStatistik(null);
           }
@@ -169,6 +165,18 @@ function AlumniPageContent() {
     return () => clearTimeout(timer);
   }, [searchParams]);
 
+  // Validasi tab jika role berubah dan pengguna berada di formulir yang tidak diizinkan
+  useEffect(() => {
+    if (
+      activeTab === "Formulir Pendataan" &&
+      currentRole !== "alumni" &&
+      currentRole !== "admin"
+    ) {
+      const timer = setTimeout(() => setActiveTab("Ringkasan"), 0);
+      return () => clearTimeout(timer);
+    }
+  }, [currentRole, activeTab]);
+
   // Handlers untuk seleksi baris (khusus admin)
   const handleSelectAll = () => {
     if (selectedIds.length === alumniList.length) {
@@ -196,6 +204,10 @@ function AlumniPageContent() {
   };
 
   const handleOpenEditModal = (alumni: AlumniItem) => {
+    if (alumni.id === `pendataan:${currentUser.id}`) {
+      setActiveTab("Formulir Pendataan");
+      return;
+    }
     setEditingAlumni(alumni);
     setShowFormModal(true);
   };
@@ -237,7 +249,7 @@ function AlumniPageContent() {
           onTabChange={setActiveTab}
           alumniCount={Math.max(totalAlumniCount, alumniList.length)}
           isLoadingAlumni={isLoadingAlumni}
-          canViewFormTab={aksesPendataan !== null}
+          role={currentRole}
           canViewStrategyTab={canViewStrategyTab}
           showAnalysisCalculator={showAnalysisCalculator}
         />
@@ -282,19 +294,17 @@ function AlumniPageContent() {
           </div>
         )}
 
-        {activeTab === "Formulir Pendataan" && (aksesPendataan ? (
-          <AdminFormSection key={currentUser.id} akses={aksesPendataan} onSaveSuccess={refreshAlumni} />
-        ) : (
-          <section className="grid gap-3 rounded-3xl border border-slate-200 bg-white p-6 text-sm">
-            {memeriksaAkses ? <p role="status">Memeriksa status kelulusan…</p> : statusAkses?.gagal ? (
-              <>
-                <p role="alert">Status kelulusan belum bisa diperiksa.</p>
-                <button type="button" className="justify-self-start font-semibold text-[#5F089E] underline"
-                  onClick={() => setPercobaanAkses((previous) => previous + 1)}>Coba lagi</button>
-              </>
-            ) : <p>Formulir Pendataan hanya dapat diakses oleh siswa yang sudah lulus.</p>}
-          </section>
-        ))}
+        {/* Konten Tab 4: Formulir Pendataan Mandiri (Khusus Alumni & Admin) */}
+        {activeTab === "Formulir Pendataan" && (
+          <AdminFormSection
+            key={currentUser.id}
+            role={currentRole}
+            onSaveSuccess={(data) => {
+              const item = mapPendataanToItem(data, `pendataan:${currentUser.id}`);
+              setAlumniList((previous) => upsertPendataan(previous, item));
+            }}
+          />
+        )}
       </main>
 
       {/* Modal Tambah / Edit Alumni (Khusus Mode Admin) */}
