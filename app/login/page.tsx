@@ -28,18 +28,28 @@ export default function LoginPage() {
 
     setIsLoading(true);
     try {
-      await login(username.trim(), password.trim());
+      const preset = await login(username.trim(), password.trim());
 
       const redirectTarget =
         typeof window !== 'undefined'
           ? new URLSearchParams(window.location.search).get('redirect')
           : null;
 
-      if (redirectTarget && redirectTarget.startsWith('/') && !redirectTarget.startsWith('//')) {
-        router.push(redirectTarget);
-      } else {
-        router.push('/');
-      }
+      const defaultRoute =
+        preset === 'admin' || preset === 'guru'
+          ? '/admin/b2'
+          : preset === 'siswa_alumni'
+            ? '/alumni'
+            : '/siswa';
+
+      const isSafeRedirect =
+        redirectTarget &&
+        redirectTarget.startsWith('/') &&
+        !redirectTarget.startsWith('//') &&
+        !((preset === 'admin' || preset === 'guru') && redirectTarget.startsWith('/siswa')) &&
+        !(preset === 'siswa_aktif' && redirectTarget.startsWith('/admin'));
+
+      router.push(isSafeRedirect ? redirectTarget : defaultRoute);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : undefined;
       setErrorMessage(msg || 'Login gagal. Periksa username dan kata sandi.');
