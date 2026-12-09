@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
@@ -38,11 +39,15 @@ export default function RootLayout({
         <UserProvider>
           <LoginTransitionProvider>
             {/* Universal Navbar aktif di SEMUA halaman (kecuali login) */}
-            <ConditionalNavbar />
+            <Suspense fallback={<div className="h-20 border-b border-purple-100 bg-white/95" />}>
+              <ConditionalNavbar />
+            </Suspense>
             <div className="flex-1 flex flex-col">
               {children}
             </div>
-            <DevRoleSwitcher />
+            <Suspense fallback={null}>
+              <DevRoleSwitcher />
+            </Suspense>
           </LoginTransitionProvider>
         </UserProvider>
       </body>
