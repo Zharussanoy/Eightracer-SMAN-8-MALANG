@@ -52,6 +52,51 @@ export default function InputDataAkademikSiswa({ siswaId }: Props) {
   const [isLoadingSiswa, setIsLoadingSiswa] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
+  // Edit Biodata & Kelas Siswa oleh Admin (PUT /v1/admin/siswa/{id})
+  const [biodataForm, setBiodataForm] = useState({
+    nama_lengkap: "",
+    nisn: "",
+    nis: "",
+    jenis_kelamin: "L" as "L" | "P",
+    kelas: "",
+  });
+  const [isSavingBiodata, setIsSavingBiodata] = useState(false);
+  const [biodataSuccessMsg, setBiodataSuccessMsg] = useState<string | null>(null);
+  const [biodataErrorMsg, setBiodataErrorMsg] = useState<string | null>(null);
+
+  const handleSaveBiodata = async () => {
+    setBiodataErrorMsg(null);
+    setBiodataSuccessMsg(null);
+
+    if (!biodataForm.nama_lengkap.trim() || !biodataForm.nisn.trim()) {
+      setBiodataErrorMsg("Nama lengkap dan NISN wajib diisi.");
+      return;
+    }
+
+    try {
+      setIsSavingBiodata(true);
+      const res = await siswaAdminService.update(siswaId, {
+        nama_lengkap: biodataForm.nama_lengkap.trim(),
+        nisn: biodataForm.nisn.trim(),
+        nis: biodataForm.nis.trim() || null,
+        jenis_kelamin: biodataForm.jenis_kelamin,
+        kelas: biodataForm.kelas.trim() || null,
+      });
+      if (res?.data) {
+        setLiveSiswa(res.data);
+      }
+      setBiodataSuccessMsg(res?.message || "Biodata dan kelas siswa berhasil diperbarui.");
+      setTimeout(() => setBiodataSuccessMsg(null), 4000);
+    } catch (err: unknown) {
+      setBiodataErrorMsg(
+        (err instanceof Error ? err.message : null) ||
+          "Gagal memperbarui biodata dan kelas siswa."
+      );
+    } finally {
+      setIsSavingBiodata(false);
+    }
+  };
+
   // Upload Pas Foto Siswa Khusus Admin (POST /v1/admin/siswa/{id}/foto)
   const [fotoUrlOverride, setFotoUrlOverride] = useState<string | null>(null);
   const [isUploadingFoto, setIsUploadingFoto] = useState(false);
@@ -405,7 +450,14 @@ export default function InputDataAkademikSiswa({ siswaId }: Props) {
     initialsBg: "#E0D7F5",
     nama: liveSiswa?.nama_lengkap || siswa?.nama || "Siswa",
     nisn: liveSiswa?.nisn || siswa?.nisn || "-",
-    kelas: liveSiswa?.riwayat_kelas?.[0]?.kelas?.nama_kelas || siswa?.kelas || "XII",
+    kelas:
+      biodataForm.kelas.trim() ||
+      (liveSiswa?.riwayat_kelas && liveSiswa.riwayat_kelas.length > 0
+        ? liveSiswa.riwayat_kelas[liveSiswa.riwayat_kelas.length - 1]?.kelas?.nama_kelas ||
+          liveSiswa.riwayat_kelas[0]?.kelas?.nama_kelas
+        : undefined) ||
+      siswa?.kelas ||
+      "-",
     gender: liveSiswa?.jenis_kelamin === "L" ? "Laki-laki" : liveSiswa?.jenis_kelamin === "P" ? "Perempuan" : siswa?.gender || "Laki-laki",
     statusKelengkapan: siswa?.statusKelengkapan || "Lengkap",
     kelengkapanDetail: siswa?.kelengkapanDetail || "(100%)",
@@ -567,6 +619,19 @@ export default function InputDataAkademikSiswa({ siswaId }: Props) {
 
       if (resSiswa?.data) {
         setLiveSiswa(resSiswa.data);
+        const s = resSiswa.data;
+        const rkList = s.riwayat_kelas || [];
+        const latestKelas =
+          rkList.length > 0
+            ? rkList[rkList.length - 1]?.kelas?.nama_kelas || rkList[0]?.kelas?.nama_kelas || ""
+            : "";
+        setBiodataForm({
+          nama_lengkap: s.nama_lengkap || "",
+          nisn: s.nisn || "",
+          nis: s.nis || "",
+          jenis_kelamin: s.jenis_kelamin === "P" ? "P" : "L",
+          kelas: latestKelas,
+        });
       }
 
       if (resAkademik?.data?.nilai_rapor && resAkademik.data.nilai_rapor.length > 0) {
@@ -1126,6 +1191,138 @@ export default function InputDataAkademikSiswa({ siswaId }: Props) {
                 <span>{fotoUploadSuccess}</span>
               </div>
             )}
+          </div>
+        </div>
+
+        {/* BIODATA & KELAS SISWA */}
+        <div className="bg-white border border-[#E9D5FF] rounded-2xl p-5 shadow-xs space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#F3E8FF] pb-3.5">
+            <div>
+              <h3 className="text-[16px] font-bold text-[#1F2937]">Biodata &amp; Kelas Siswa</h3>
+              <p className="text-[12px] text-[#6B7280] mt-0.5">
+                Lengkapi identitas siswa dan penetapan kelas aktif (XII MIPA / XII IPS) untuk kalkulasi SNBP.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleSaveBiodata}
+              disabled={isSavingBiodata}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#6305B0] hover:bg-[#530494] text-white text-[12px] font-semibold cursor-pointer disabled:opacity-50 self-start sm:self-auto transition-all"
+            >
+              {isSavingBiodata ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>Menyimpan...</span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Simpan Biodata &amp; Kelas</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          {biodataErrorMsg && (
+            <div className="p-2.5 px-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-[12px] font-medium flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-red-500 shrink-0" />
+              <span>{biodataErrorMsg}</span>
+            </div>
+          )}
+
+          {biodataSuccessMsg && (
+            <div className="p-2.5 px-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-[12px] font-medium flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>{biodataSuccessMsg}</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+            <div className="lg:col-span-2">
+              <label className="block text-[11px] font-semibold text-[#4B5563] mb-1">
+                Nama Lengkap <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                value={biodataForm.nama_lengkap}
+                onChange={(e) => setBiodataForm((prev) => ({ ...prev, nama_lengkap: e.target.value }))}
+                placeholder="Nama lengkap siswa"
+                className="w-full h-9 px-3 rounded-lg border border-[#D8B4FE] bg-white text-[13px] text-[#1F2937] focus:outline-none focus:border-[#6305B0]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-[#4B5563] mb-1">
+                NISN <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                value={biodataForm.nisn}
+                onChange={(e) => setBiodataForm((prev) => ({ ...prev, nisn: e.target.value }))}
+                placeholder="10 digit NISN"
+                className="w-full h-9 px-3 rounded-lg border border-[#D8B4FE] bg-white text-[13px] text-[#1F2937] focus:outline-none focus:border-[#6305B0]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-[#4B5563] mb-1">
+                NIS
+              </label>
+              <input
+                type="text"
+                value={biodataForm.nis}
+                onChange={(e) => setBiodataForm((prev) => ({ ...prev, nis: e.target.value }))}
+                placeholder="Nomor Induk Siswa"
+                className="w-full h-9 px-3 rounded-lg border border-[#D8B4FE] bg-white text-[13px] text-[#1F2937] focus:outline-none focus:border-[#6305B0]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-[#4B5563] mb-1">
+                Jenis Kelamin
+              </label>
+              <select
+                value={biodataForm.jenis_kelamin}
+                onChange={(e) =>
+                  setBiodataForm((prev) => ({
+                    ...prev,
+                    jenis_kelamin: e.target.value === "P" ? "P" : "L",
+                  }))
+                }
+                className="w-full h-9 px-3 rounded-lg border border-[#D8B4FE] bg-white text-[13px] text-[#1F2937] focus:outline-none focus:border-[#6305B0]"
+              >
+                <option value="L">Laki-laki (L)</option>
+                <option value="P">Perempuan (P)</option>
+              </select>
+            </div>
+
+            <div className="sm:col-span-2 lg:col-span-2">
+              <label className="block text-[11px] font-semibold text-[#4B5563] mb-1">
+                Kelas Aktif
+              </label>
+              <input
+                type="text"
+                list="daftar-kelas-b2-options"
+                value={biodataForm.kelas}
+                onChange={(e) => setBiodataForm((prev) => ({ ...prev, kelas: e.target.value }))}
+                placeholder="Contoh: XII MIPA 1 atau XII IPS 1"
+                className="w-full h-9 px-3 rounded-lg border border-[#D8B4FE] bg-white text-[13px] text-[#1F2937] focus:outline-none focus:border-[#6305B0]"
+              />
+              <datalist id="daftar-kelas-b2-options">
+                <option value="XII MIPA 1" />
+                <option value="XII MIPA 2" />
+                <option value="XII MIPA 3" />
+                <option value="XII MIPA 4" />
+                <option value="XII MIPA 5" />
+                <option value="XII MIPA 6" />
+                <option value="XII IPS 1" />
+                <option value="XII IPS 2" />
+                <option value="XII IPS 3" />
+                <option value="XI MIPA 1" />
+                <option value="XI IPS 1" />
+                <option value="X MIPA 1" />
+              </datalist>
+            </div>
           </div>
         </div>
 

@@ -22,7 +22,13 @@ import SiswaProfileCard from "@/components/siswa/b-2/SiswaProfileCard";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useUser } from "@/context/UserContext";
-import { akademikService, asesmenService, PresensiKarakterPayload, siswaProfileService } from "@/services/b2";
+import {
+  akademikService,
+  asesmenService,
+  PresensiKarakterPayload,
+  siswaAdminService,
+  siswaProfileService,
+} from "@/services/b2";
 import { Plus, X, CheckCircle2, Loader2 } from "lucide-react";
 import { AkademikMapelRow } from "@/components/siswa/b-2/AkademikTablePanel";
 import { TrendItem } from "@/components/siswa/b-2/AkademikTrendPanel";
@@ -140,47 +146,67 @@ export default function SiswaDashboardPage() {
       setIsLoadingAkademik(true);
 
       try {
-        const [resAkademik, resAsesmen, resProfile] = await Promise.all([
+        const [resAkademik, resAsesmen, resProfile, resAdminSiswa] = await Promise.all([
           akademikService.getAkademik(queryParams).catch(() => null),
           asesmenService.getAsesmen(queryParams).catch(() => null),
           isStudent ? siswaProfileService.getProfile().catch(() => null) : Promise.resolve(null),
+          !isStudent ? siswaAdminService.getById(1).catch(() => null) : Promise.resolve(null),
         ]);
 
         if (!isMounted) return;
 
+        const pickLatestKelas = (
+          s?: {
+            kelas?: string | null;
+            riwayat_kelas?: Array<{ kelas?: { nama_kelas?: string } }>;
+          } | null
+        ) => {
+          if (!s) return "";
+          const rk = s.riwayat_kelas;
+          if (Array.isArray(rk) && rk.length > 0) {
+            const latest = rk[rk.length - 1]?.kelas?.nama_kelas || rk[0]?.kelas?.nama_kelas;
+            if (latest) return latest;
+          }
+          return s.kelas || "";
+        };
+
+        const adminSiswaInfo = resAdminSiswa?.data;
+
         const liveFotoUrl =
           resAkademik?.data?.siswa?.foto_profil_url ||
           resProfile?.data?.foto_profil_url ||
+          adminSiswaInfo?.foto_profil_url ||
           "";
 
         const siswaInfo = resAkademik?.data?.siswa;
         const profileInfo = resProfile?.data;
 
-        if (siswaInfo || profileInfo) {
+        if (siswaInfo || profileInfo || adminSiswaInfo) {
           const liveKelas =
-            siswaInfo?.riwayat_kelas?.[0]?.kelas?.nama_kelas ||
-            siswaInfo?.kelas ||
-            profileInfo?.riwayat_kelas?.[0]?.kelas?.nama_kelas ||
-            profileInfo?.kelas ||
+            pickLatestKelas(siswaInfo) ||
+            pickLatestKelas(profileInfo) ||
+            pickLatestKelas(adminSiswaInfo) ||
             "-";
 
-          const rawGender = siswaInfo?.jenis_kelamin ?? profileInfo?.jenis_kelamin;
+          const rawGender =
+            siswaInfo?.jenis_kelamin ?? profileInfo?.jenis_kelamin ?? adminSiswaInfo?.jenis_kelamin;
           const liveGender: "Laki-laki" | "Perempuan" =
             rawGender === "P" ? "Perempuan" : "Laki-laki";
 
-          const rawTanggalLahir = siswaInfo?.tanggal_lahir || profileInfo?.tanggal_lahir;
+          const rawTanggalLahir =
+            siswaInfo?.tanggal_lahir || profileInfo?.tanggal_lahir || adminSiswaInfo?.tanggal_lahir;
 
           setBiodata((prev) => ({
             ...prev,
-            nama: siswaInfo?.nama_lengkap || profileInfo?.nama_lengkap || "-",
-            nis: siswaInfo?.nis || profileInfo?.nis || "-",
-            nisn: siswaInfo?.nisn || profileInfo?.nisn || "-",
+            nama: siswaInfo?.nama_lengkap || profileInfo?.nama_lengkap || adminSiswaInfo?.nama_lengkap || "-",
+            nis: siswaInfo?.nis || profileInfo?.nis || adminSiswaInfo?.nis || "-",
+            nisn: siswaInfo?.nisn || profileInfo?.nisn || adminSiswaInfo?.nisn || "-",
             kelas: liveKelas,
-            tempatLahir: siswaInfo?.tempat_lahir || profileInfo?.tempat_lahir || "-",
+            tempatLahir: siswaInfo?.tempat_lahir || profileInfo?.tempat_lahir || adminSiswaInfo?.tempat_lahir || "-",
             tanggalLahir: rawTanggalLahir ? String(rawTanggalLahir).slice(0, 10) : "-",
             jenisKelamin: liveGender,
-            alamat: siswaInfo?.alamat_rumah || profileInfo?.alamat_rumah || "-",
-            email: siswaInfo?.email || profileInfo?.email || profileInfo?.user?.username || "-",
+            alamat: siswaInfo?.alamat_rumah || profileInfo?.alamat_rumah || adminSiswaInfo?.alamat_rumah || "-",
+            email: siswaInfo?.email || profileInfo?.email || profileInfo?.user?.username || adminSiswaInfo?.user?.username || "-",
             telepon: siswaInfo?.no_telp || profileInfo?.no_telp || "-",
             fotoUrl: liveFotoUrl,
           }));

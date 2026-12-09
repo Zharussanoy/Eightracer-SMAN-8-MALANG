@@ -711,7 +711,13 @@ export default function AdminB2Dashboard() {
         const paginatedData = res.data.data || res.data;
         if (Array.isArray(paginatedData)) {
           const mapped: LiveSiswaRowItem[] = paginatedData.map((item: SiswaApiRow) => {
-            const namaKelas = item.riwayat_kelas?.[0]?.kelas?.nama_kelas || item.kelas || "-";
+            const rkList = item.riwayat_kelas;
+            const namaKelas =
+              (Array.isArray(rkList) && rkList.length > 0
+                ? rkList[rkList.length - 1]?.kelas?.nama_kelas || rkList[0]?.kelas?.nama_kelas
+                : undefined) ||
+              item.kelas ||
+              "-";
             const initials = item.nama_lengkap
               ? item.nama_lengkap
                   .split(" ")
