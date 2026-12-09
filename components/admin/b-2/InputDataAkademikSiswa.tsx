@@ -52,6 +52,55 @@ export default function InputDataAkademikSiswa({ siswaId }: Props) {
   const [isLoadingSiswa, setIsLoadingSiswa] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
+  // Upload Pas Foto Siswa Khusus Admin (POST /v1/admin/siswa/{id}/foto)
+  const [fotoUrlOverride, setFotoUrlOverride] = useState<string | null>(null);
+  const [isUploadingFoto, setIsUploadingFoto] = useState(false);
+  const [fotoUploadError, setFotoUploadError] = useState<string | null>(null);
+  const [fotoUploadSuccess, setFotoUploadSuccess] = useState<string | null>(null);
+
+  const activeFotoUrl = fotoUrlOverride || liveSiswa?.foto_profil_url || null;
+
+  const handleUploadFotoSiswa = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    setFotoUploadError(null);
+    setFotoUploadSuccess(null);
+
+    const allowedTypes = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
+    if (!allowedTypes.includes(file.type)) {
+      setFotoUploadError("Format foto tidak valid. Gunakan format JPG, PNG, atau WEBP.");
+      return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      setFotoUploadError("Ukuran file melebihi 2 MB. Kompres foto terlebih dahulu.");
+      return;
+    }
+
+    try {
+      setIsUploadingFoto(true);
+      const res = await siswaAdminService.uploadFoto(siswaId, file);
+      const newUrl = res?.data?.foto_profil_url;
+      if (newUrl) {
+        setFotoUrlOverride(newUrl);
+        setLiveSiswa((prev) => (prev ? { ...prev, foto_profil_url: newUrl } : prev));
+      } else {
+        setFotoUrlOverride(URL.createObjectURL(file));
+      }
+      setFotoUploadSuccess(res?.message || "Pas foto siswa berhasil diunggah dan diperbarui.");
+      setTimeout(() => setFotoUploadSuccess(null), 4500);
+    } catch (err: unknown) {
+      setFotoUploadError(
+        (err instanceof Error ? err.message : null) ||
+          "Gagal mengunggah pas foto siswa ke server."
+      );
+    } finally {
+      setIsUploadingFoto(false);
+    }
+  };
+
   // Live Import Massal Excel Siswa & Nilai
   const fileImportRef = useRef<HTMLInputElement>(null);
   const [importModalOpen, setImportModalOpen] = useState(false);
@@ -980,36 +1029,103 @@ export default function InputDataAkademikSiswa({ siswaId }: Props) {
 
         <div className="space-y-1.5">
           <label className="text-[12px] font-medium text-[#4B5563]">
-            Nama Siswa
+            Identitas &amp; Pas Foto Siswa
           </label>
-          <div className="bg-white border border-[#E9D5FF] rounded-xl p-4 shadow-xs flex items-center justify-between">
-            <div className="flex items-center gap-3.5">
-              <div
-                className="w-11 h-11 rounded-lg flex items-center justify-center font-bold text-[15px] shrink-0"
-                style={{
-                  backgroundColor: defaultSiswa.initialsBg || "#E0D7F5",
-                  color: "#6305B0",
-                }}
-              >
-                {defaultSiswa.initials}
+          <div className="bg-white border border-[#E9D5FF] rounded-xl p-4 sm:p-5 shadow-xs space-y-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex items-center gap-4">
+                {/* Kotak Pas Foto 3:4 */}
+                <div
+                  className="w-[72px] aspect-[3/4] rounded-lg border-2 border-[#E9D5FF] overflow-hidden flex items-center justify-center font-bold text-[15px] shrink-0 bg-[#FAF7FD]"
+                  style={{
+                    backgroundColor: activeFotoUrl ? "#FAF7FD" : defaultSiswa.initialsBg || "#E0D7F5",
+                    color: "#6305B0",
+                  }}
+                >
+                  {activeFotoUrl ? (
+                    <img
+                      src={activeFotoUrl}
+                      alt={defaultSiswa.nama}
+                      className="w-full h-full object-cover object-top"
+                    />
+                  ) : (
+                    defaultSiswa.initials
+                  )}
+                </div>
+
+                <div>
+                  <p className="text-[15px] font-bold text-[#1F2937] uppercase tracking-wide">
+                    {defaultSiswa.nama}
+                  </p>
+                  <p className="text-[12px] text-[#6B7280] mt-0.5">
+                    {defaultSiswa.kelas} | NISN {defaultSiswa.nisn} | {defaultSiswa.gender} (2024/2025)
+                  </p>
+                  <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                    <label
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F4EBFF] hover:bg-[#E9D7FE] border border-[#D6BBFB] text-[#5F089E] text-[12px] font-semibold transition-colors cursor-pointer ${
+                        isUploadingFoto ? "opacity-60 pointer-events-none" : ""
+                      }`}
+                    >
+                      {isUploadingFoto ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <span>Mengunggah Foto...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Upload className="w-3.5 h-3.5" />
+                          <span>{activeFotoUrl ? "Ganti Pas Foto" : "Unggah Pas Foto"}</span>
+                        </>
+                      )}
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        onChange={handleUploadFotoSiswa}
+                        disabled={isUploadingFoto}
+                        className="hidden"
+                      />
+                    </label>
+                    <span className="text-[11px] text-[#6B7280]">
+                      Rasio <strong>3:4</strong> &bull; <strong>JPG/PNG/WEBP</strong> &bull; Maks.{" "}
+                      <strong>2 MB</strong>
+                    </span>
+                  </div>
+                </div>
               </div>
-              <div>
-                <p className="text-[15px] font-bold text-[#1F2937] uppercase tracking-wide">
-                  {defaultSiswa.nama}
-                </p>
-                <p className="text-[12px] text-[#6B7280] mt-0.5">
-                  {defaultSiswa.kelas} | NISN {defaultSiswa.nisn} | {defaultSiswa.gender} (2024/2025)
+
+              <div className="text-left md:text-right">
+                <span className="inline-block px-2.5 py-1 rounded-md text-[11px] font-medium bg-[#F4EBFF] text-[#6941C6] border border-[#D6BBFB]">
+                  {defaultSiswa.statusKelengkapan} {defaultSiswa.kelengkapanDetail}
+                </span>
+                <p className="text-[12px] text-[#6B7280] mt-1 font-medium">
+                  Rata-rata: <span className="text-[#6305B0] font-bold">{defaultSiswa.rataRapor}</span>
                 </p>
               </div>
             </div>
-            <div className="text-right hidden sm:block">
-              <span className="inline-block px-2.5 py-1 rounded-md text-[11px] font-medium bg-[#F4EBFF] text-[#6941C6] border border-[#D6BBFB]">
-                {defaultSiswa.statusKelengkapan} {defaultSiswa.kelengkapanDetail}
+
+            <div className="p-2.5 px-3 rounded-lg bg-[#FAF7FD] border border-[#E9D7FE] text-[11px] text-[#5B4B70] flex items-start gap-2">
+              <Info className="w-3.5 h-3.5 text-[#7F56D9] shrink-0 mt-0.5" />
+              <span>
+                <strong>Ketentuan Pas Foto Siswa (Khusus Admin):</strong> Gunakan pas foto formal
+                berasio <strong>3:4</strong> (potret, wajah terlihat jelas), format berkas{" "}
+                <strong>JPG, PNG, atau WEBP</strong>, dengan ukuran maksimal <strong>2 MB</strong>.
+                Foto akan otomatis ditampilkan pada Dashboard, Biodata, dan Rapor Portal Siswa.
               </span>
-              <p className="text-[12px] text-[#6B7280] mt-1 font-medium">
-                Rata-rata: <span className="text-[#6305B0] font-bold">{defaultSiswa.rataRapor}</span>
-              </p>
             </div>
+
+            {fotoUploadError && (
+              <div className="p-2.5 px-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-[12px] font-medium flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-red-500 shrink-0" />
+                <span>{fotoUploadError}</span>
+              </div>
+            )}
+
+            {fotoUploadSuccess && (
+              <div className="p-2.5 px-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-[12px] font-medium flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>{fotoUploadSuccess}</span>
+              </div>
+            )}
           </div>
         </div>
 

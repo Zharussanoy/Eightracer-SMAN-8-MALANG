@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { AKADEMIK_MAPEL_DATA, AKADEMIK_SUMMARY_CARDS } from "./mockDataSiswa";
 import { AkademikMapelRow } from "./AkademikTablePanel";
 import { Download, ChevronDown, CheckCircle2, X, User } from "lucide-react";
@@ -11,6 +12,7 @@ interface AkademikHeaderCardProps {
     nisn?: string;
     kelas?: string;
     status?: string;
+    fotoUrl?: string;
   };
   summaryCards?: Array<{
     label: string;
@@ -192,12 +194,24 @@ export default function AkademikHeaderCard({
 
         <div className="flex items-center gap-4">
 
-          <div className="w-[72px] h-[84px] rounded-[10px] border-2 border-dashed border-[#DECFE8] bg-white flex flex-col items-center justify-center text-slate-300 shrink-0 shadow-2xs">
-            <User className="w-6 h-6 text-slate-300 stroke-[1.5]" />
-            <span className="text-[9px] text-slate-400 mt-1 font-medium tracking-wide">
-              Foto Siswa
-            </span>
-          </div>
+          {siswaData?.fotoUrl ? (
+            <div className="w-[72px] aspect-[3/4] relative overflow-hidden rounded-[10px] border border-[#DECFE8] bg-white shrink-0 shadow-2xs">
+              <Image
+                src={siswaData.fotoUrl}
+                alt={namaSiswa}
+                fill
+                sizes="72px"
+                className="object-cover object-top"
+              />
+            </div>
+          ) : (
+            <div className="w-[72px] aspect-[3/4] rounded-[10px] border-2 border-dashed border-[#DECFE8] bg-white flex flex-col items-center justify-center text-slate-300 shrink-0 shadow-2xs">
+              <User className="w-6 h-6 text-slate-300 stroke-[1.5]" />
+              <span className="text-[9px] text-slate-400 mt-1 font-medium tracking-wide">
+                Foto 3:4
+              </span>
+            </div>
+          )}
 
 
           <div>

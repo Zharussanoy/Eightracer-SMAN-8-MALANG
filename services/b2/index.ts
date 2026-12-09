@@ -144,6 +144,13 @@ export interface AkademikSiswaResponse {
     jenis_kelamin?: "L" | "P" | null;
     alamat_rumah?: string | null;
     nilai_tka?: number | null;
+    foto_profil_url?: string | null;
+    kelas?: string | null;
+    email?: string | null;
+    no_telp?: string | null;
+    riwayat_kelas?: Array<{
+      kelas?: { id?: number; nama_kelas?: string; tingkat?: number };
+    }>;
   };
   nilai_rapor?: Array<{
     id?: number;
@@ -228,6 +235,10 @@ export interface SiswaAdminRecord {
   alamat_rumah?: string | null;
   nilai_tka?: number | null;
   catatan?: string | null;
+  foto_profil_url?: string | null;
+  status_kelengkapan?: string | null;
+  kelengkapan_persen?: number | null;
+  komponen_kurang?: string[] | null;
   user?: { id?: number; username?: string; role?: string };
   riwayat_kelas?: Array<{
     kelas?: { id?: number; nama_kelas?: string; tingkat?: number };
@@ -545,6 +556,25 @@ export const siswaAdminService = {
     apiFetch<{ success: boolean; message: string }>(`/v1/admin/siswa/${id}`, {
       method: "DELETE",
     }),
+
+  // POST /v1/admin/siswa/{id}/foto
+  uploadFoto: (id: string | number, file: File) => {
+    const formData = new FormData();
+    formData.append("foto", file);
+    return apiFetch<{
+      status?: string;
+      success?: boolean;
+      message: string;
+      data?: {
+        id?: number;
+        foto_profil?: string;
+        foto_profil_url?: string;
+      };
+    }>(`/v1/admin/siswa/${id}/foto`, {
+      method: "POST",
+      body: formData,
+    });
+  },
 };
 
 // ==========================================
@@ -754,6 +784,13 @@ export interface SiswaProfileData {
   permainan_offline?: string | null;
   nilai_tka?: string | number | null;
   catatan?: string | null;
+  foto_profil_url?: string | null;
+  kelas?: string | null;
+  email?: string | null;
+  no_telp?: string | null;
+  riwayat_kelas?: Array<{
+    kelas?: { id?: number; nama_kelas?: string; tingkat?: number };
+  }>;
   user?: {
     id: number;
     username: string;

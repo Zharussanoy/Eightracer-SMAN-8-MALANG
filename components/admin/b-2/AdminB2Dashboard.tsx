@@ -51,6 +51,8 @@ interface RankingRowItem {
 }
 
 interface LiveSiswaRowItem extends SiswaDataItem {
+  kelengkapanPersen?: number;
+  komponenKurang?: string[];
   rawItem?: SiswaAdminRecord;
 }
 
@@ -585,6 +587,43 @@ export default function AdminB2Dashboard() {
   const [formSiswaTanggalLahir, setFormSiswaTanggalLahir] = useState("");
   const [formSiswaNilaiTka, setFormSiswaNilaiTka] = useState("");
   const [formSiswaAlamat, setFormSiswaAlamat] = useState("");
+  const [formSiswaFoto, setFormSiswaFoto] = useState<File | null>(null);
+  const [formSiswaFotoPreview, setFormSiswaFotoPreview] = useState<string | null>(null);
+  const [formSiswaFotoError, setFormSiswaFotoError] = useState<string | null>(null);
+
+  const handleSelectFormSiswaFoto = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    setFormSiswaFotoError(null);
+    if (!file) return;
+
+    const allowedTypes = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
+    if (!allowedTypes.includes(file.type)) {
+      setFormSiswaFotoError("Format foto tidak didukung. Gunakan JPG, PNG, atau WEBP.");
+      e.target.value = "";
+      return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      setFormSiswaFotoError("Ukuran file melebihi batas maksimal 2 MB.");
+      e.target.value = "";
+      return;
+    }
+
+    if (formSiswaFotoPreview) {
+      URL.revokeObjectURL(formSiswaFotoPreview);
+    }
+    setFormSiswaFoto(file);
+    setFormSiswaFotoPreview(URL.createObjectURL(file));
+  };
+
+  const handleClearFormSiswaFoto = () => {
+    if (formSiswaFotoPreview) {
+      URL.revokeObjectURL(formSiswaFotoPreview);
+    }
+    setFormSiswaFoto(null);
+    setFormSiswaFotoPreview(null);
+    setFormSiswaFotoError(null);
+  };
 
   const handleOpenAddSiswaModal = () => {
     setFormSiswaNisn("");
@@ -598,6 +637,7 @@ export default function AdminB2Dashboard() {
     setFormSiswaTanggalLahir("");
     setFormSiswaNilaiTka("");
     setFormSiswaAlamat("");
+    handleClearFormSiswaFoto();
     setAddSiswaError(null);
     setIsAddSiswaModalOpen(true);
   };
@@ -635,7 +675,20 @@ export default function AdminB2Dashboard() {
       }
 
       const res = await siswaAdminService.create(payload);
-      alert(res?.message || `Siswa "${formSiswaNama}" berhasil didaftarkan ke sistem.`);
+
+      let fotoNotice = "";
+      if (formSiswaFoto && res?.data?.id) {
+        try {
+          await siswaAdminService.uploadFoto(res.data.id, formSiswaFoto);
+          fotoNotice = " Pas foto siswa berhasil diunggah.";
+        } catch (fotoErr: unknown) {
+          const fotoMsg = fotoErr instanceof Error ? fotoErr.message : "gagal diunggah";
+          fotoNotice = ` Namun unggah pas foto gagal (${fotoMsg}). Anda dapat mengunggah ulang di halaman Edit Siswa.`;
+        }
+      }
+
+      alert((res?.message || `Siswa "${formSiswaNama}" berhasil didaftarkan ke sistem.`) + fotoNotice);
+      handleClearFormSiswaFoto();
       setIsAddSiswaModalOpen(false);
       fetchLiveSiswa(1, "", "");
     } catch (err: unknown) {
@@ -657,7 +710,7 @@ export default function AdminB2Dashboard() {
       if (res?.data) {
         const paginatedData = res.data.data || res.data;
         if (Array.isArray(paginatedData)) {
-          const mapped = paginatedData.map((item: SiswaApiRow) => {
+          const mapped: LiveSiswaRowItem[] = paginatedData.map((item: SiswaApiRow) => {
             const namaKelas = item.riwayat_kelas?.[0]?.kelas?.nama_kelas || item.kelas || "-";
             const initials = item.nama_lengkap
               ? item.nama_lengkap
@@ -667,6 +720,31 @@ export default function AdminB2Dashboard() {
                   .join("")
                   .toUpperCase()
               : "SW";
+
+            const persen =
+              typeof item.kelengkapan_persen === "number" && !Number.isNaN(item.kelengkapan_persen)
+                ? Math.round(item.kelengkapan_persen)
+                : undefined;
+
+            const komponenKurang = Array.isArray(item.komponen_kurang)
+              ? item.komponen_kurang.filter((k): k is string => typeof k === "string" && k.trim().length > 0)
+              : [];
+
+            const rawStatus = (item.status_kelengkapan || item.statusKelengkapan || "").trim();
+            let normalizedStatus: "Lengkap" | "Verifikasi Berkas" | "Belum Lengkap";
+            if (rawStatus === "Lengkap" || rawStatus === "Verifikasi Berkas" || rawStatus === "Belum Lengkap") {
+              normalizedStatus = rawStatus;
+            } else if (persen !== undefined) {
+              normalizedStatus = persen >= 100 ? "Lengkap" : persen >= 70 ? "Verifikasi Berkas" : "Belum Lengkap";
+            } else {
+              normalizedStatus = "Belum Lengkap";
+            }
+
+            const detailText =
+              persen !== undefined
+                ? `(${persen}%)`
+                : item.kelengkapanDetail || (normalizedStatus === "Lengkap" ? "(100%)" : "(0%)");
+
             return {
               id: String(item.id),
               initials,
@@ -675,9 +753,11 @@ export default function AdminB2Dashboard() {
               nisn: item.nisn || "-",
               kelas: namaKelas,
               gender: (item.jenis_kelamin === "P" || item.gender === "Perempuan" ? "Perempuan" : "Laki-laki") as "Laki-laki" | "Perempuan",
-              statusKelengkapan: (item.statusKelengkapan === "Verifikasi Berkas" || item.statusKelengkapan === "Belum Lengkap" ? item.statusKelengkapan : "Lengkap") as "Lengkap" | "Verifikasi Berkas" | "Belum Lengkap",
-              kelengkapanDetail: item.kelengkapanDetail || "(100%)",
-              rataRapor: item.nilai_rapor_avg ? parseFloat(item.nilai_rapor_avg) : 88.5,
+              statusKelengkapan: normalizedStatus,
+              kelengkapanDetail: detailText,
+              kelengkapanPersen: persen,
+              komponenKurang,
+              rataRapor: item.nilai_rapor_avg ? parseFloat(item.nilai_rapor_avg) : 0,
               rekomendasiMinat: item.rekomendasi_prodi?.[0]?.klaster?.nama_klaster || "Riset Saintifik",
               rawItem: item,
             };
@@ -723,7 +803,7 @@ export default function AdminB2Dashboard() {
     return matchSearch && matchKelas && matchStatus && matchGender;
   });
 
-  const displayedSiswa = liveSiswaList.length > 0 ? liveSiswaList : filteredSiswaMock;
+  const displayedSiswa: LiveSiswaRowItem[] = liveSiswaList.length > 0 ? liveSiswaList : filteredSiswaMock;
 
   const handleSelectAll = (checked: boolean) => {
     if (checked) {
@@ -1787,17 +1867,46 @@ export default function AdminB2Dashboard() {
                           </div>
                         )}
                         {siswa.statusKelengkapan === "Verifikasi Berkas" && (
-                          <span className="inline-block px-2.5 py-1 rounded-full bg-[#FEF0C7] text-[#B54708] text-[10px] font-semibold">
-                            Verifikasi Berkas
-                          </span>
+                          <div
+                            className="inline-flex flex-col items-start gap-0.5"
+                            title={
+                              siswa.komponenKurang && siswa.komponenKurang.length > 0
+                                ? `Komponen kurang: ${siswa.komponenKurang.join(", ")}`
+                                : undefined
+                            }
+                          >
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FEF0C7] text-[#B54708] text-[10px] font-semibold">
+                              <span>Verifikasi Berkas</span>
+                              {siswa.kelengkapanPersen !== undefined && (
+                                <span className="font-bold">({siswa.kelengkapanPersen}%)</span>
+                              )}
+                            </span>
+                            {siswa.komponenKurang && siswa.komponenKurang.length > 0 && (
+                              <span className="text-[9px] text-[#B54708] leading-tight">
+                                Kurang: {siswa.komponenKurang.join(", ")}
+                              </span>
+                            )}
+                          </div>
                         )}
                         {siswa.statusKelengkapan === "Belum Lengkap" && (
-                          <div className="inline-flex flex-col">
-                            <span className="px-2.5 py-1 rounded-full bg-[#FEE4E2] text-[#D92D20] text-[10px] font-semibold">
-                              Belum Lengkap
+                          <div
+                            className="inline-flex flex-col items-start gap-0.5"
+                            title={
+                              siswa.komponenKurang && siswa.komponenKurang.length > 0
+                                ? `Komponen kurang: ${siswa.komponenKurang.join(", ")}`
+                                : undefined
+                            }
+                          >
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FEE4E2] text-[#D92D20] text-[10px] font-semibold">
+                              <span>Belum Lengkap</span>
+                              {siswa.kelengkapanPersen !== undefined && (
+                                <span className="font-bold">({siswa.kelengkapanPersen}%)</span>
+                              )}
                             </span>
-                            <span className="text-[9px] text-[#D92D20] mt-0.5">
-                              {siswa.kelengkapanDetail}
+                            <span className="text-[9px] text-[#D92D20] leading-tight">
+                              {siswa.komponenKurang && siswa.komponenKurang.length > 0
+                                ? `Kurang: ${siswa.komponenKurang.join(", ")}`
+                                : siswa.kelengkapanDetail}
                             </span>
                           </div>
                         )}
@@ -2261,6 +2370,77 @@ export default function AdminB2Dashboard() {
                   onChange={(e) => setFormSiswaAlamat(e.target.value)}
                   className="w-full px-3 py-2 rounded-lg border border-[#D0D5DD] text-[#1F1729]"
                 />
+              </div>
+
+              {/* Upload Pas Foto Siswa (Khusus Admin) */}
+              <div className="p-3.5 rounded-xl bg-[#FAF7FD] border border-[#E9D7FE] space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-[11px] font-bold text-[#410070]">
+                    Pas Foto Siswa (Opsional)
+                  </label>
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-[#E9D7FE] text-[#6941C6]">
+                    Rasio 3:4 &bull; Maks. 2 MB
+                  </span>
+                </div>
+
+                <div className="flex items-start gap-3.5">
+                  <div className="w-[72px] aspect-[3/4] rounded-lg border-2 border-dashed border-[#D6BBFB] bg-white overflow-hidden shrink-0 flex items-center justify-center">
+                    {formSiswaFotoPreview ? (
+                      <img
+                        src={formSiswaFotoPreview}
+                        alt="Pratinjau Pas Foto"
+                        className="w-full h-full object-cover object-top"
+                      />
+                    ) : (
+                      <span className="text-[9px] text-center text-[#9E77ED] font-semibold px-1 leading-tight">
+                        Pas Foto 3:4
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex-1 space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-[#F9F5FF] border border-[#D6BBFB] text-[#5F089E] font-semibold text-[11px] cursor-pointer transition-colors">
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>{formSiswaFoto ? "Ganti Foto" : "Pilih Pas Foto"}</span>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          onChange={handleSelectFormSiswaFoto}
+                          className="hidden"
+                        />
+                      </label>
+                      {formSiswaFoto && (
+                        <button
+                          type="button"
+                          onClick={handleClearFormSiswaFoto}
+                          className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[#D92D20] hover:bg-[#FEE4E2]/60 transition-colors cursor-pointer"
+                        >
+                          Hapus
+                        </button>
+                      )}
+                    </div>
+
+                    {formSiswaFoto && (
+                      <p className="text-[10px] text-[#344054] font-medium truncate">
+                        {formSiswaFoto.name} ({(formSiswaFoto.size / 1024).toFixed(0)} KB)
+                      </p>
+                    )}
+
+                    {formSiswaFotoError && (
+                      <p className="text-[10px] text-[#D92D20] font-semibold">
+                        {formSiswaFotoError}
+                      </p>
+                    )}
+
+                    <div className="text-[10px] text-[#667085] leading-relaxed bg-white/80 rounded-lg p-2 border border-[#F4EBFF]">
+                      <span className="font-semibold text-[#410070]">Ketentuan Pas Foto:</span>{" "}
+                      Gunakan pas foto resmi rasio <strong>3:4</strong> (potret), format{" "}
+                      <strong>JPG, PNG, atau WEBP</strong>, ukuran maksimal{" "}
+                      <strong>2 MB</strong>. Foto akan otomatis diunggah setelah data siswa tersimpan.
+                    </div>
+                  </div>
+                </div>
               </div>
 
               {/* Footer Modal Form */}
