@@ -50,8 +50,15 @@ export default function LoginPage() {
 
       login(preset, res.token, res.user);
 
-      // 3. Arahkan pengguna ke halaman yang sesuai
-      if (preset === 'admin') {
+      // 3. Arahkan pengguna ke tujuan redirect (jika ada) atau halaman sesuai role
+      const redirectTarget =
+        typeof window !== 'undefined'
+          ? new URLSearchParams(window.location.search).get('redirect')
+          : null;
+
+      if (redirectTarget && redirectTarget.startsWith('/') && !redirectTarget.startsWith('//')) {
+        router.push(redirectTarget);
+      } else if (preset === 'admin') {
         router.push('/admin/b2');
       } else if (preset === 'guru') {
         router.push('/guru');

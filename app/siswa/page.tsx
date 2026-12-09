@@ -19,6 +19,7 @@ import RankingEligibilitas from "@/components/siswa/b-2/RankingEligibilitas";
 import PerbandinganNilai from "@/components/siswa/b-2/PerbandinganNilai";
 import SiswaProfileCard from "@/components/siswa/b-2/SiswaProfileCard";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useUser } from "@/context/UserContext";
 import { akademikService, asesmenService, PresensiKarakterPayload, siswaProfileService } from "@/services/b2";
 import { Plus, X, CheckCircle2, Loader2 } from "lucide-react";
@@ -78,10 +79,24 @@ interface RawCatatanKarakterItem {
 }
 
 export default function SiswaDashboardPage() {
-
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<SiswaTab>("Dashboard");
 
-  const { currentUser, currentPreset } = useUser();
+  const { currentUser, currentPreset, isLoggedIn } = useUser();
+
+  useEffect(() => {
+    try {
+      const savedToken = localStorage.getItem("eightracer_token");
+      const savedAuth = localStorage.getItem("eightracer_is_logged_in");
+      if (!isLoggedIn && !savedToken && savedAuth !== "true") {
+        router.replace("/login?redirect=/siswa");
+      }
+    } catch {
+      if (!isLoggedIn) {
+        router.replace("/login?redirect=/siswa");
+      }
+    }
+  }, [isLoggedIn, router]);
   const [liveMapelList, setLiveMapelList] = useState<AkademikMapelRow[]>([]);
   const [liveTrends, setLiveTrends] = useState<TrendItem[]>([]);
   const [liveSummaryCards, setLiveSummaryCards] = useState<
