@@ -19,7 +19,10 @@ export const JALUR_OPTIONS = [
   ["Mandiri", "Mandiri"],
   ["Kedinasan", "Kedinasan"],
   ["SPAN-PTKIN", "SPAN-PTKIN"],
-  ["UM-PTKIN", "UM-PTKIN"],
+  ["UM-PTKIN", "UM-PTKIN (Ujian Masuk PTKIN)"],
+  ["SIMAMA", "SIMAMA (Poltekkes Bersama)"],
+  ["SIMAMI", "SIMAMI (Mandiri Poltekkes)"],
+  ["ADik", "ADik (Afirmasi Pendidikan Tinggi)"],
   ["Luar Negeri", "Luar Negeri"],
   ["Lainnya", "Lainnya"],
 ] as const;

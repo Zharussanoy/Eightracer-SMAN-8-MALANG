@@ -74,7 +74,10 @@ export default function SiswaB1Navbar({ currentStudent }: SiswaB1NavbarProps) {
         <div className="flex items-center justify-between h-20">
           {/* Brand Logo matching Homepage */}
           <Link href="/" className="flex items-center gap-4 group">
-            <div className="w-12 h-12 relative rounded-2xl overflow-hidden shadow-md shadow-purple-900/20 group-hover:scale-105 transition-transform flex items-center justify-center bg-[#5F089E] shrink-0">
+            <div
+              data-brand-logo="true"
+              className="w-12 h-12 relative rounded-2xl overflow-hidden shadow-md shadow-purple-900/20 group-hover:scale-105 transition-transform flex items-center justify-center bg-[#5F089E] shrink-0"
+            >
               <Image
                 src="/images/logo.svg"
                 alt="Eightracer Logo"

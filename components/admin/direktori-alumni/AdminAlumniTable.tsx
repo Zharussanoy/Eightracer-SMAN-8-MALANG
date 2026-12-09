@@ -4,7 +4,6 @@ import { useState, useMemo, useEffect } from "react";
 import {
   FileSpreadsheet,
   Download,
-  Plus,
   Search,
   X,
   Award,
@@ -18,8 +17,24 @@ import {
 import { AlumniItem, AdminRole, KategoriPerguruanTinggi } from "./types";
 import { exportToPDF } from "@/utils/exportToPdf";
 import { apiFetch } from "@/lib/api";
-import { alumniCertificateLabel, alumniKipkLabel, mapApiAlumniToItem, type ApiAlumni } from "@/lib/alumni";
+import { alumniKipkLabel, mapApiAlumniToItem, type ApiAlumni } from "@/lib/alumni";
 import SearchableSelect, { Option } from "./SearchableSelect";
+
+function normalizeJalurKey(value: string): string {
+  return value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+
+function matchesJalurFilter(itemJalur: string, filterJalur: string): boolean {
+  if (filterJalur === "SEMUA") return true;
+  const normItem = normalizeJalurKey(itemJalur);
+  const normFilter = normalizeJalurKey(filterJalur);
+  if (!normItem || !normFilter) return false;
+  if (normItem === normFilter) return true;
+  if (normFilter === "MANDIRI") return normItem.startsWith("MANDIRI");
+  if (normFilter === "SIMAMA") return normItem.includes("SIMAMA");
+  if (normFilter === "SIMAMI") return normItem.includes("SIMAMI");
+  return false;
+}
 
 interface AdminAlumniTableProps {
   role: AdminRole;
@@ -30,7 +45,7 @@ interface AdminAlumniTableProps {
   selectedIds: string[];
   onToggleSelect: (id: string) => void;
   onSelectAll: () => void;
-  onOpenAddModal: () => void;
+  onOpenAddModal?: () => void;
   onOpenEditModal: (alumni: AlumniItem) => void;
   onOpenImportModal: () => void;
   onDeleteRow: (id: string) => void;
@@ -45,7 +60,6 @@ export default function AdminAlumniTable({
   selectedIds,
   onToggleSelect,
   onSelectAll,
-  onOpenAddModal,
   onOpenEditModal,
   onOpenImportModal,
   onDeleteRow,
@@ -141,9 +155,7 @@ export default function AdminAlumniTable({
       const matchKampus =
         filterKampus === "SEMUA" || item.kampusKode === filterKampus;
 
-      const matchJalur =
-        filterJalur === "SEMUA" ||
-        item.jalur.toUpperCase() === filterJalur.toUpperCase();
+      const matchJalur = matchesJalurFilter(item.jalur || "", filterJalur);
 
       const matchKipk =
         filterKipk === "SEMUA" ||
@@ -216,15 +228,6 @@ export default function AdminAlumniTable({
                   }`}
               />
               <span>{isExporting ? "Mengekspor..." : "Export PDF"}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onOpenAddModal}
-              className="col-span-2 sm:col-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#5F089E] text-white hover:bg-[#4D0680] text-xs font-bold transition-colors cursor-pointer shadow-2xs"
-            >
-              <Plus className="w-4 h-4 shrink-0" />
-              <span>Tambah Data Alumni</span>
             </button>
           </div>
         )}
@@ -315,6 +318,10 @@ export default function AdminAlumniTable({
               <option value="Mandiri">Mandiri / Swasta</option>
               <option value="Kedinasan">Kedinasan (Ikatan Dinas)</option>
               <option value="SPAN-PTKIN">SPAN-PTKIN (Keagamaan)</option>
+              <option value="UM-PTKIN">UM-PTKIN (Ujian Masuk PTKIN)</option>
+              <option value="SIMAMA">SIMAMA (Poltekkes Bersama)</option>
+              <option value="SIMAMI">SIMAMI (Mandiri Poltekkes)</option>
+              <option value="ADik">ADik (Afirmasi Pendidikan Tinggi)</option>
               <option value="Luar Negeri">Luar Negeri (International)</option>
             </select>
           </div>
@@ -487,11 +494,10 @@ export default function AdminAlumniTable({
                       <button
                         type="button"
                         onClick={() => openAlumniDetail(alumni)}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-purple-50 text-[#5F089E] hover:bg-purple-100 text-[10px] font-bold border border-purple-200 transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-purple-50 text-[#5F089E] hover:bg-purple-100 text-[10px] font-bold border border-purple-200 transition-colors cursor-pointer"
                       >
-                        <Award className="w-3 h-3" />
-                        <span>{alumniCertificateLabel(alumni)}</span>
-                        <Eye className="w-3 h-3 opacity-60" />
+                        <Eye className="w-3.5 h-3.5 shrink-0" />
+                        <span>Detail Alumni</span>
                       </button>
                     </div>
                   </div>
@@ -531,7 +537,7 @@ export default function AdminAlumniTable({
                 <th className="py-3.5 px-3 w-20 text-center">KIPK</th>
                 <th className="py-3.5 px-3 w-14 text-center">PIL</th>
                 <th className="py-3.5 px-3 w-20 text-center">PDSS</th>
-                <th className="py-3.5 px-3 w-24 text-center">SERTIF</th>
+                <th className="py-3.5 px-3 w-28 text-center">DETAIL</th>
 
                 {role === "admin" && (
                   <th className="py-3.5 px-3 w-20 text-center">AKSI</th>
@@ -661,15 +667,15 @@ export default function AdminAlumniTable({
                         )}
                       </td>
 
-                      {/* 10. SERTIF */}
+                      {/* 10. DETAIL */}
                       <td className="py-3 px-3 text-center">
                         <button
                           type="button"
                           onClick={() => openAlumniDetail(alumni)}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-purple-50 text-[#5F089E] hover:bg-purple-100 text-[10px] font-bold border border-purple-200 transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-purple-50 text-[#5F089E] hover:bg-purple-100 text-[10px] font-bold border border-purple-200 transition-colors cursor-pointer whitespace-nowrap"
                         >
-                          <span>{alumniCertificateLabel(alumni)}</span>
-                          <Eye className="w-3.5 h-3.5" />
+                          <Eye className="w-3.5 h-3.5 shrink-0" />
+                          <span>Detail Alumni</span>
                         </button>
                       </td>
 

@@ -1,12 +1,13 @@
 'use client';
 
-import React, { Suspense, useEffect, useRef, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import React, { Suspense, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { motion, useReducedMotion } from 'framer-motion';
 import { User, Lock, Eye, EyeOff, ArrowLeft, Loader2 } from 'lucide-react';
-import { useUser, getHomeRoute, type AuthUser } from '@/context/UserContext';
-import CircularPortalReveal, { type PortalOrigin } from '@/components/login/CircularPortalReveal';
+import { useUser, getHomeRoute } from '@/context/UserContext';
+import { useLoginTransition } from '@/context/LoginTransitionContext';
+import type { PortalOrigin } from '@/components/login/CircularPortalReveal';
 import {
   consumeIntendedRedirect,
   getSafeRedirectPath,
@@ -14,13 +15,12 @@ import {
 } from '@/lib/authRedirect';
 
 function LoginPageContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const { login } = useUser();
+  const { transition, startLoginTransition } = useLoginTransition();
   const prefersReducedMotion = useReducedMotion();
 
   const submitBtnRef = useRef<HTMLButtonElement>(null);
-  const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -29,21 +29,11 @@ function LoginPageContent() {
   const [errorMessage, setErrorMessage] = useState('');
   const [errorKey, setErrorKey] = useState(0);
 
-  const [showPortal, setShowPortal] = useState(false);
-  const [portalOrigin, setPortalOrigin] = useState<PortalOrigin>({ x: 0, y: 0 });
-  const [authenticatedUser, setAuthenticatedUser] = useState<AuthUser | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (redirectTimerRef.current) {
-        clearTimeout(redirectTimerRef.current);
-      }
-    };
-  }, []);
+  const isTransitioning = transition.phase !== 'idle';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isLoading || showPortal) return;
+    if (isLoading || isTransitioning) return;
 
     setErrorMessage('');
 
@@ -68,10 +58,6 @@ function LoginPageContent() {
             y: typeof window !== 'undefined' ? window.innerHeight / 2 : 0,
           };
 
-      setPortalOrigin(origin);
-      setAuthenticatedUser(loggedInUser);
-      setShowPortal(true);
-
       const queryRedirect = getSafeRedirectPath(
         searchParams.get('redirect') ??
           searchParams.get('callbackUrl') ??
@@ -84,9 +70,12 @@ function LoginPageContent() {
           ? candidateRedirect
           : getHomeRoute(loggedInUser)
         : '/';
-      redirectTimerRef.current = setTimeout(() => {
-        router.replace(targetRoute);
-      }, 1900);
+
+      startLoginTransition({
+        origin,
+        user: loggedInUser,
+        targetRoute,
+      });
     } catch (err: unknown) {
       const message =
         err instanceof Error && err.message
@@ -219,10 +208,10 @@ function LoginPageContent() {
             <button
               ref={submitBtnRef}
               type="submit"
-              disabled={isLoading || showPortal}
+              disabled={isLoading || isTransitioning}
               className="w-full mt-2 lg:mt-4 py-4 bg-[#5B0EA6] text-white font-bold text-[15px] rounded-xl border-none cursor-pointer flex justify-center items-center gap-2.5 hover:bg-[#4a0b87] active:scale-[0.98] disabled:opacity-80 disabled:cursor-not-allowed transition-all shadow-md shadow-purple-900/20"
             >
-              {isLoading || showPortal ? (
+              {isLoading || isTransitioning ? (
                 <>
                   <Loader2 className="w-5 h-5 animate-spin shrink-0" aria-hidden="true" />
                   <span>Memverifikasi...</span>
@@ -235,12 +224,6 @@ function LoginPageContent() {
 
         </div>
       </div>
-
-      <CircularPortalReveal
-        isVisible={showPortal}
-        origin={portalOrigin}
-        user={authenticatedUser}
-      />
 
     </div>
   );

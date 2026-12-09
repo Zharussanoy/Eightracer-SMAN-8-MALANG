@@ -23,22 +23,25 @@ export type JalurMasuk =
   | "Kedinasan"
   | "SPAN-PTKIN"
   | "UM-PTKIN"
+  | "SIMAMA"
+  | "SIMAMI"
+  | "ADik"
   | "Luar Negeri";
 
 export interface AlumniItem {
   id: string;
   nisn: string;
   nama: string;
-  kelas?: string; // KLS: misal "XII MIPA 1"
+  kelas?: string;
   angkatan: string;
-  kampus: string; // PERGURUAN TINGGI
+  kampus: string;
   kampusKode: string;
-  jenisKampus?: KategoriPerguruanTinggi; // Kategori PT: Negeri, Swasta, Kedinasan, Luar Negeri
-  jurusan: string; // PROGRAM STUDI
-  jalur: JalurMasuk | string; // JALUR MASUK
-  nomorWa?: string; // NOMOR WA
-  pilihanKe: string; // PIL (Pilihan 1 / 2)
-  statusPdss?: string; // PDSS ("Eligible", "Ya", "Tidak")
+  jenisKampus?: KategoriPerguruanTinggi;
+  jurusan: string;
+  jalur: JalurMasuk | string;
+  nomorWa?: string;
+  pilihanKe: string;
+  statusPdss?: string;
   statusPenerimaan: string;
   jenjang: string;
   nilai: number | null;

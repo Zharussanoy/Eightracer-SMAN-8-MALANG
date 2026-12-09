@@ -1,6 +1,7 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 
-export default async function AlumniRedirectPage({
+async function AlumniRedirect({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -17,5 +18,20 @@ export default async function AlumniRedirectPage({
   }
 
   const queryString = params.toString();
-  redirect(queryString ? `/direktori-alumni?${queryString}` : "/direktori-alumni");
+  redirect(
+    queryString ? `/direktori-alumni?${queryString}` : "/direktori-alumni"
+  );
+  return null;
+}
+
+export default function AlumniRedirectPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  return (
+    <Suspense fallback={null}>
+      <AlumniRedirect searchParams={searchParams} />
+    </Suspense>
+  );
 }
