@@ -269,15 +269,22 @@ export function clearToken(): void {
   setToken(null);
 }
 
-export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const token = getToken(path);
-  const res = await fetch(buildUrl(path), {
-    ...options,
+export interface ApiFetchOptions extends RequestInit {
+  token?: string;
+  params?: Record<string, string | number | boolean | null | undefined>;
+}
+
+export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
+  const { token: explicitToken, params, ...fetchOptions } = options;
+  const token = explicitToken ?? getToken(path);
+  const isFormData = typeof FormData !== "undefined" && fetchOptions.body instanceof FormData;
+  const res = await fetch(buildUrl(path, params), {
+    ...fetchOptions,
     headers: {
       Accept: "application/json",
-      "Content-Type": "application/json",
+      ...(isFormData ? {} : { "Content-Type": "application/json" }),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(options.headers || {}),
+      ...(fetchOptions.headers || {}),
     },
   });
 
