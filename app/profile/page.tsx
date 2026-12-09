@@ -32,7 +32,6 @@ import {
   Pencil,
   X,
   User,
-  Calendar,
   MapPin,
 } from "lucide-react";
 import {
@@ -48,7 +47,6 @@ export default function ProfilePage() {
 
   // State Live Data Siswa dari Backend
   const [liveProfile, setLiveProfile] = useState<SiswaProfileData | null>(null);
-  const [isLoadingProfile, setIsLoadingProfile] = useState(false);
 
   // State Modal Edit Profil
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -94,23 +92,23 @@ export default function ProfilePage() {
   }, [isLoggedIn, login]);
 
   // Muat data profil live dari backend jika token tersedia
-  const fetchLiveProfile = async () => {
-    try {
-      setIsLoadingProfile(true);
-      const res = await siswaProfileService.getProfile();
-      if (res?.data) {
-        setLiveProfile(res.data);
-      }
-    } catch (err: any) {
-      // Jika belum login token atau role bukan siswa, fallback ke mock currentUser
-      console.warn("Koneksi API Profil Siswa (fallback mode):", err?.message);
-    } finally {
-      setIsLoadingProfile(false);
-    }
-  };
-
   useEffect(() => {
-    fetchLiveProfile();
+    let active = true;
+    siswaProfileService
+      .getProfile()
+      .then((res) => {
+        if (active && res?.data) {
+          setLiveProfile(res.data);
+        }
+      })
+      .catch((err: unknown) => {
+        // Jika belum login token atau role bukan siswa, fallback ke mock currentUser
+        const msg = err instanceof Error ? err.message : String(err);
+        console.warn("Koneksi API Profil Siswa (fallback mode):", msg);
+      });
+    return () => {
+      active = false;
+    };
   }, [currentPreset]);
 
   const displayRole = getDisplayRole();
@@ -169,9 +167,10 @@ export default function ProfilePage() {
         message: res?.message || "Data profil siswa berhasil diperbarui ke database!",
       });
       setIsEditModalOpen(false);
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : undefined;
       setEditProfileError(
-        err?.message || "Terjadi kesalahan saat menyimpan perubahan profil siswa."
+        msg || "Terjadi kesalahan saat menyimpan perubahan profil siswa."
       );
     } finally {
       setIsSubmittingProfile(false);
@@ -224,9 +223,10 @@ export default function ProfilePage() {
         message: res?.message || "Password akun berhasil diperbarui! Silakan gunakan password baru saat login berikutnya.",
       });
       setIsPasswordModalOpen(false);
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : undefined;
       setPasswordError(
-        err?.message || "Password saat ini tidak sesuai atau format password baru belum memenuhi syarat."
+        msg || "Password saat ini tidak sesuai atau format password baru belum memenuhi syarat."
       );
     } finally {
       setIsSubmittingPassword(false);

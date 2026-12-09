@@ -20,7 +20,7 @@ import PerbandinganNilai from "@/components/siswa/b-2/PerbandinganNilai";
 import SiswaProfileCard from "@/components/siswa/b-2/SiswaProfileCard";
 import { useEffect, useState } from "react";
 import { useUser } from "@/context/UserContext";
-import { akademikService, asesmenService, siswaProfileService } from "@/services/b2";
+import { akademikService, asesmenService, PresensiKarakterPayload, siswaProfileService } from "@/services/b2";
 import { Plus, X, CheckCircle2, Loader2 } from "lucide-react";
 import { AkademikMapelRow } from "@/components/siswa/b-2/AkademikTablePanel";
 import { TrendItem } from "@/components/siswa/b-2/AkademikTrendPanel";
@@ -60,23 +60,21 @@ function Breadcrumb({ tab }: { tab: SiswaTab }) {
 }
 
 
-function ComingSoon({ label }: { label: string }) {
-  return (
-    <div className="min-h-72 rounded-[24px] border-2 border-dashed border-[#5F089E]/30 bg-[#EFE6F5]/40 flex flex-col items-center justify-center gap-3 p-8 text-center">
-      <p
-        className="font-bold text-slate-600"
-        style={{ fontFamily: "Montserrat, sans-serif" }}
-      >
-        {label}
-      </p>
-      <p
-        className="text-sm text-slate-400"
-        style={{ fontFamily: "Montserrat, sans-serif" }}
-      >
-        Halaman ini belum tersedia pada tahap ini.
-      </p>
-    </div>
-  );
+interface RawNilaiRaporItem {
+  mata_pelajaran_id?: number;
+  mata_pelajaran?: { nama_mata_pelajaran?: string };
+  semester: number;
+  nilai_akhir: string | number;
+}
+
+interface RawCatatanKarakterItem {
+  id: number | string;
+  siswa_id?: number | string;
+  semester?: number;
+  jenis_catatan?: string;
+  poin_disiplin?: number;
+  deskripsi?: string;
+  tanggal_pencatatan?: string;
 }
 
 export default function SiswaDashboardPage() {
@@ -111,16 +109,21 @@ export default function SiswaDashboardPage() {
 
   useEffect(() => {
     let isMounted = true;
-    setIsLoadingAkademik(true);
 
     const isStudent = currentPreset === "siswa_aktif" || currentUser.role === "siswa";
     const queryParams = isStudent ? undefined : { siswa_id: 1 };
 
-    Promise.all([
-      akademikService.getAkademik(queryParams).catch(() => null),
-      asesmenService.getAsesmen(queryParams).catch(() => null),
-    ])
-      .then(([resAkademik, resAsesmen]) => {
+    const loadAkademik = async () => {
+      await Promise.resolve();
+      if (!isMounted) return;
+      setIsLoadingAkademik(true);
+
+      try {
+        const [resAkademik, resAsesmen] = await Promise.all([
+          akademikService.getAkademik(queryParams).catch(() => null),
+          asesmenService.getAsesmen(queryParams).catch(() => null),
+        ]);
+
         if (!isMounted) return;
 
         if (resAkademik?.data) {
@@ -140,18 +143,28 @@ export default function SiswaDashboardPage() {
           }
 
           if (Array.isArray(nilai_rapor) && nilai_rapor.length > 0) {
-            const mapelMap = new Map<string, any>();
+            const mapelMap = new Map<
+              string,
+              {
+                id: string;
+                mataPelajaran: string;
+                sem1: string | number;
+                sem2: string | number;
+                sem3: string | number;
+                scores: number[];
+              }
+            >();
             const semTotals: Record<number, { sum: number; count: number }> = {
               1: { sum: 0, count: 0 },
               2: { sum: 0, count: 0 },
               3: { sum: 0, count: 0 },
             };
 
-            nilai_rapor.forEach((nr: any) => {
+            (nilai_rapor as RawNilaiRaporItem[]).forEach((nr) => {
               const name =
                 nr.mata_pelajaran?.nama_mata_pelajaran ||
                 `Mata Pelajaran #${nr.mata_pelajaran_id}`;
-              const scoreNum = parseFloat(nr.nilai_akhir);
+              const scoreNum = parseFloat(String(nr.nilai_akhir));
 
               if (!mapelMap.has(name)) {
                 mapelMap.set(name, {
@@ -160,7 +173,7 @@ export default function SiswaDashboardPage() {
                   sem1: "-",
                   sem2: "-",
                   sem3: "-",
-                  scores: [] as number[],
+                  scores: [],
                 });
               }
 
@@ -208,8 +221,8 @@ export default function SiswaDashboardPage() {
             }));
             setLiveTrends(calculatedTrends);
 
-            const allScores = nilai_rapor
-              .map((nr: any) => parseFloat(nr.nilai_akhir))
+            const allScores = (nilai_rapor as RawNilaiRaporItem[])
+              .map((nr) => parseFloat(String(nr.nilai_akhir)))
               .filter((n: number) => !isNaN(n));
             const overallAvg =
               allScores.length > 0
@@ -247,7 +260,7 @@ export default function SiswaDashboardPage() {
 
           // Sinkronisasi Catatan Karakter jika ada data dari backend
           if (Array.isArray(resAkademik.data.catatan_karakter) && resAkademik.data.catatan_karakter.length > 0) {
-            const liveCatatans: CatatanSiswaItem[] = resAkademik.data.catatan_karakter.map((ck: any) => ({
+            const liveCatatans: CatatanSiswaItem[] = (resAkademik.data.catatan_karakter as RawCatatanKarakterItem[]).map((ck) => ({
               id: String(ck.id),
               idCatatan: String(ck.id),
               idSiswa: String(ck.siswa_id || "1"),
@@ -274,7 +287,7 @@ export default function SiswaDashboardPage() {
         }
 
         if (resAsesmen?.data) {
-          const { karakteristik, riasec, multiple_intelligence, rekomendasi_prodi } = resAsesmen.data;
+          const { karakteristik, riasec, multiple_intelligence } = resAsesmen.data;
 
           if (karakteristik) {
             setLiveKarakteristikSummary((prev) => ({
@@ -327,10 +340,12 @@ export default function SiswaDashboardPage() {
 
           setLiveMetrics(updatedMetrics);
         }
-      })
-      .finally(() => {
+      } finally {
         if (isMounted) setIsLoadingAkademik(false);
-      });
+      }
+    };
+
+    loadAkademik();
 
     return () => {
       isMounted = false;
@@ -352,7 +367,7 @@ export default function SiswaDashboardPage() {
     try {
       setIsSavingNewCatatan(true);
       const isStudent = currentPreset === "siswa_aktif" || currentUser.role === "siswa";
-      const payload: any = {
+      const payload: PresensiKarakterPayload = {
         catatan_karakter: [
           {
             semester: tambahSemester,
@@ -399,8 +414,9 @@ export default function SiswaDashboardPage() {
       setTambahDeskripsi("");
       setCatatanActionFeedback("Catatan karakter siswa berhasil dicatat ke API!");
       setTimeout(() => setCatatanActionFeedback(null), 4000);
-    } catch (err: any) {
-      alert("Gagal menambahkan catatan karakter: " + (err?.message || "Terjadi kesalahan"));
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Terjadi kesalahan";
+      alert("Gagal menambahkan catatan karakter: " + msg);
     } finally {
       setIsSavingNewCatatan(false);
     }
@@ -429,8 +445,9 @@ export default function SiswaDashboardPage() {
       });
       setCatatanActionFeedback("Perubahan catatan karakter berhasil disimpan ke API!");
       setTimeout(() => setCatatanActionFeedback(null), 4000);
-    } catch (err: any) {
-      console.warn("Gagal sinkronisasi catatan karakter ke backend:", err?.message);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.warn("Gagal sinkronisasi catatan karakter ke backend:", msg);
     }
   };
 
@@ -540,8 +557,9 @@ export default function SiswaDashboardPage() {
                     jenis_kelamin: updated.jenisKelamin === "Perempuan" ? "P" : "L",
                     alamat_rumah: updated.alamat?.trim() || undefined,
                   });
-                } catch (err: any) {
-                  console.warn("Gagal menyimpan biodata ke API:", err?.message);
+                } catch (err: unknown) {
+                  const msg = err instanceof Error ? err.message : String(err);
+                  console.warn("Gagal menyimpan biodata ke API:", msg);
                 }
               }}
               onCancel={() => setIsEditingBiodata(false)}
