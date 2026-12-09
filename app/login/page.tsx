@@ -65,11 +65,20 @@ function LoginPageContent() {
       );
       const storedRedirect = consumeIntendedRedirect();
       const candidateRedirect = queryRedirect ?? storedRedirect;
-      const targetRoute = candidateRedirect
-        ? isRouteAllowedForUser(candidateRedirect, loggedInUser)
-          ? candidateRedirect
-          : getHomeRoute(loggedInUser)
-        : '/';
+      const isB2AdminEmail =
+        username.trim().toLowerCase() === 'admin@gmail.com' ||
+        loggedInUser?.profil?.email?.toLowerCase() === 'admin@gmail.com';
+      const effectiveRedirect =
+        candidateRedirect && candidateRedirect !== '/' ? candidateRedirect : null;
+      const targetRoute = effectiveRedirect
+        ? isRouteAllowedForUser(effectiveRedirect, loggedInUser)
+          ? effectiveRedirect
+          : isB2AdminEmail
+            ? '/admin/b2'
+            : getHomeRoute(loggedInUser)
+        : isB2AdminEmail
+          ? '/admin/b2'
+          : '/';
 
       startLoginTransition({
         origin,
