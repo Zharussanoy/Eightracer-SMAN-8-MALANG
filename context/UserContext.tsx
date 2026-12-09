@@ -374,7 +374,6 @@ export function UserProvider({ children }: { children: ReactNode }) {
     };
 
     const switchRole = (preset: PresetKey) => {
-        if (!authReady || isLoggedIn || authUser || getToken()) return;
         setCurrentPreset(preset);
         setCurrentUser(MOCK_USERS[preset]);
     };
