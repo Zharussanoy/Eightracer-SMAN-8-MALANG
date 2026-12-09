@@ -35,7 +35,7 @@ function statusEligible(value: ApiSiswaRingkas["status_eligible"]): boolean | nu
   if (typeof value === "boolean") return value;
   const status = value?.trim().toLowerCase();
   if (status === "eligible") return true;
-  if (status === "tidak eligible") return false;
+  if (status === "tidak eligible" || status === "non-eligible") return false;
   return null;
 }
 
