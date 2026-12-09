@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import InputDataAkademikSiswa from "@/components/admin/b-2/InputDataAkademikSiswa";
+import Footer from "@/components/shared/Footer";
 
 export const metadata = {
   title: "Input Data Akademik Siswa | Admin B2 SMAN 8 Malang",
@@ -20,16 +21,11 @@ export default function EditSiswaPage({ params }: PageProps) {
   return (
     <div className="min-h-screen bg-[#FAF7FC] flex flex-col selection:bg-purple-100">
       <main className="flex-1 w-full">
-        <Suspense
-          fallback={
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-              <div className="h-40 rounded-2xl bg-white border border-purple-100 animate-pulse" />
-            </div>
-          }
-        >
+        <Suspense fallback={<div className="p-8 text-center text-slate-500">Memuat formulir siswa...</div>}>
           <EditSiswaContent params={params} />
         </Suspense>
       </main>
+      <Footer />
     </div>
   );
 }
