@@ -30,6 +30,7 @@ import {
   importExcelService,
   ImportExcelResult,
   siswaAdminService,
+  type SiswaAdminRecord,
 } from "@/services/b2";
 
 interface Props {
@@ -40,7 +41,7 @@ export default function InputDataAkademikSiswa({ siswaId }: Props) {
   const siswa: SiswaDataItem | undefined = DATA_MANAJEMEN_SISWA.find((s) => s.id === siswaId);
   const rawAkademik: AkademikDataItem | undefined = DUMMY_AKADEMIK_DATA[siswaId];
 
-  const [liveSiswa, setLiveSiswa] = useState<any | null>(null);
+  const [liveSiswa, setLiveSiswa] = useState<SiswaAdminRecord | null>(null);
   const [isLoadingSiswa, setIsLoadingSiswa] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -79,8 +80,8 @@ export default function InputDataAkademikSiswa({ siswaId }: Props) {
       const res = await importExcelService.importExcel(selectedImportFile);
       setImportResult(res.data);
       if (fetchData) await fetchData();
-    } catch (err: any) {
-      setImportError(err?.message || "Terjadi kesalahan saat memproses impor berkas Excel.");
+    } catch (err: unknown) {
+      setImportError((err instanceof Error ? err.message : null) || "Terjadi kesalahan saat memproses impor berkas Excel.");
     } finally {
       setIsImporting(false);
     }
@@ -268,8 +269,13 @@ export default function InputDataAkademikSiswa({ siswaId }: Props) {
       }
 
       if (resAkademik?.data?.nilai_rapor && resAkademik.data.nilai_rapor.length > 0) {
-        const grouped: Record<string, any> = {};
-        resAkademik.data.nilai_rapor.forEach((nr: any) => {
+        const grouped: Record<string, NilaiRapor & { mata_pelajaran_id?: number }> = {};
+        resAkademik.data.nilai_rapor.forEach((nr: {
+          mata_pelajaran?: { nama_mata_pelajaran?: string; nama_mapel?: string };
+          mata_pelajaran_id?: number;
+          semester?: number | string;
+          nilai_akhir?: number | string;
+        }) => {
           const mapelName =
             nr.mata_pelajaran?.nama_mata_pelajaran ||
             nr.mata_pelajaran?.nama_mapel ||
@@ -283,7 +289,7 @@ export default function InputDataAkademikSiswa({ siswaId }: Props) {
             };
           }
           const semKey = `s${nr.semester}` as "s1" | "s2" | "s3" | "s4" | "s5";
-          grouped[mapelName].semester[semKey] = parseFloat(nr.nilai_akhir);
+          grouped[mapelName].semester[semKey] = parseFloat(String(nr.nilai_akhir ?? 0));
         });
         setNilaiRaporList(Object.values(grouped));
       }
@@ -307,9 +313,9 @@ export default function InputDataAkademikSiswa({ siswaId }: Props) {
       // Sinkronisasi data Presensi / Kehadiran dari backend
       const presensiList = resAkademik?.data?.presensi || resAkademik?.data?.rekap_presensi;
       if (Array.isArray(presensiList) && presensiList.length > 0) {
-        const semMap: Record<number, any> = {};
-        presensiList.forEach((r: any) => {
-          semMap[r.semester] = r;
+        const semMap: Record<number, { semester?: number; persentase_kehadiran?: number; jumlah_sakit?: number; jumlah_izin?: number; jumlah_alpa?: number }> = {};
+        presensiList.forEach((r: { semester?: number; persentase_kehadiran?: number; jumlah_sakit?: number; jumlah_izin?: number; jumlah_alpa?: number }) => {
+          if (r.semester !== undefined) semMap[r.semester] = r;
         });
         setKehadiranForm({
           semester1: semMap[1]?.persentase_kehadiran ? `${semMap[1].persentase_kehadiran}%` : "97%",
@@ -325,7 +331,14 @@ export default function InputDataAkademikSiswa({ siswaId }: Props) {
 
       // Sinkronisasi data Catatan Karakter dari backend
       if (resAkademik?.data?.catatan_karakter && resAkademik.data.catatan_karakter.length > 0) {
-        const mappedCatatan: CatatanKarakter[] = resAkademik.data.catatan_karakter.map((ck: any) => ({
+        const mappedCatatan: CatatanKarakter[] = resAkademik.data.catatan_karakter.map((ck: {
+          id: number | string;
+          tanggal_pencatatan?: string;
+          semester?: number;
+          jenis_catatan?: string;
+          deskripsi?: string;
+          poin_disiplin?: number;
+        }) => ({
           id: String(ck.id),
           tanggal: ck.tanggal_pencatatan ? ck.tanggal_pencatatan.slice(0, 10) : "2024-03-10",
           semester: `S${ck.semester}`,
@@ -387,8 +400,8 @@ export default function InputDataAkademikSiswa({ siswaId }: Props) {
           }));
         }
       }
-    } catch (err: any) {
-      console.warn("Koneksi data siswa (fallback):", err?.message);
+    } catch (err: unknown) {
+      console.warn("Koneksi data siswa (fallback):", err instanceof Error ? err.message : err);
     } finally {
       setIsLoadingSiswa(false);
     }
@@ -416,7 +429,7 @@ export default function InputDataAkademikSiswa({ siswaId }: Props) {
       }> = [];
 
       nilaiRaporList.forEach((item, idx) => {
-        const mapelId = (item as any).mata_pelajaran_id || idx + 1;
+        const mapelId = (item as NilaiRapor & { mata_pelajaran_id?: number }).mata_pelajaran_id || idx + 1;
         (["s1", "s2", "s3", "s4", "s5"] as const).forEach((semKey, semIdx) => {
           const val = item.semester[semKey];
           if (val !== null && val !== undefined && !isNaN(Number(val))) {
@@ -509,9 +522,9 @@ export default function InputDataAkademikSiswa({ siswaId }: Props) {
 
       setIsSaved(true);
       setTimeout(() => setIsSaved(false), 4500);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Gagal menyimpan data akademik lengkap:", err);
-      setSaveError(err?.message || "Terjadi kesalahan saat menyimpan data ke database.");
+      setSaveError((err instanceof Error ? err.message : null) || "Terjadi kesalahan saat menyimpan data ke database.");
     } finally {
       setIsSaving(false);
     }
@@ -560,8 +573,8 @@ export default function InputDataAkademikSiswa({ siswaId }: Props) {
 
       setPresensiSuccessMsg("Data presensi kehadiran semester 1-5 berhasil disimpan ke database!");
       setTimeout(() => setPresensiSuccessMsg(null), 4000);
-    } catch (err: any) {
-      alert("Gagal menyimpan presensi: " + (err?.message || "Terjadi kesalahan"));
+    } catch (err: unknown) {
+      alert("Gagal menyimpan presensi: " + (err instanceof Error ? err.message : "Terjadi kesalahan"));
     } finally {
       setIsSavingPresensi(false);
     }
@@ -615,8 +628,8 @@ export default function InputDataAkademikSiswa({ siswaId }: Props) {
 
       setCatatanSuccessMsg("Catatan karakter siswa berhasil dicatat dan disimpan ke database!");
       setTimeout(() => setCatatanSuccessMsg(null), 4000);
-    } catch (err: any) {
-      alert("Gagal menambahkan catatan karakter: " + (err?.message || "Terjadi kesalahan"));
+    } catch (err: unknown) {
+      alert("Gagal menambahkan catatan karakter: " + (err instanceof Error ? err.message : "Terjadi kesalahan"));
     } finally {
       setIsAddingCatatan(false);
     }
@@ -628,7 +641,7 @@ export default function InputDataAkademikSiswa({ siswaId }: Props) {
       setTkaPilihan([
         ...tkaPilihan,
         {
-          mataUji: mataUji.trim() as any,
+          mataUji: mataUji.trim() as NilaiTkaPilihan["mataUji"],
           nilai: 85,
           tanggalUjian: "2024-10-15",
         },

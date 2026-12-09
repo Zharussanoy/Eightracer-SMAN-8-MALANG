@@ -60,9 +60,10 @@ export default function LoginPage() {
       } else {
         router.push('/siswa');
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : undefined;
       setErrorMessage(
-        err?.message || 'Login gagal. Silakan periksa kembali username dan kata sandi Anda.'
+        msg || 'Login gagal. Silakan periksa kembali username dan kata sandi Anda.'
       );
     } finally {
       setIsLoading(false);

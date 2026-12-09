@@ -8,7 +8,6 @@ import {
   Download,
   Eye,
   FileSpreadsheet,
-  Filter,
   FolderOpen,
   GraduationCap,
   Info,
@@ -34,8 +33,36 @@ import {
   eligibilitasService,
   importExcelService,
   ImportExcelResult,
-  siswaAdminService
+  siswaAdminService,
+  type ExportPdfRow,
+  type RankingListItem,
+  type SiswaAdminRecord
 } from "@/services/b2";
+
+interface RankingRowItem {
+  id?: string | number;
+  rank: number;
+  nama: string;
+  nisn: string;
+  kelas?: string;
+  nilaiRataRata: number;
+  skor: number;
+  status: string;
+}
+
+interface LiveSiswaRowItem extends SiswaDataItem {
+  rawItem?: SiswaAdminRecord;
+}
+
+type SiswaApiRow = SiswaAdminRecord & {
+  nama?: string;
+  kelas?: string;
+  gender?: string;
+  statusKelengkapan?: string;
+  kelengkapanDetail?: string;
+  nilai_rapor_avg?: string;
+  rekomendasi_prodi?: Array<{ klaster?: { nama_klaster?: string } }>;
+};
 import {
   DATA_MANAJEMEN_SISWA,
   DATA_MINAT_RIASEC,
@@ -163,7 +190,6 @@ export default function AdminB2Dashboard() {
   const [filterStatus, setFilterStatus] = useState("Semua Status");
   const [filterGender, setFilterGender] = useState("Semua Gender");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [currentPage, setCurrentPage] = useState(1);
 
 
   const [selectedDetailSiswa, setSelectedDetailSiswa] = useState<SiswaDataItem | null>(null);
@@ -187,10 +213,10 @@ export default function AdminB2Dashboard() {
       });
       // Segera sinkronkan ulang tabel ranking dengan data hasil kalkulasi terbaru
       await fetchLiveRanking(1, searchRanking);
-    } catch (err: any) {
+    } catch (err: unknown) {
       setCalcNotification({
         type: "error",
-        message: err?.message || "Terjadi kesalahan saat memproses kalkulasi eligibilitas di backend.",
+        message: (err instanceof Error ? err.message : null) || "Terjadi kesalahan saat memproses kalkulasi eligibilitas di backend.",
       });
     } finally {
       setIsCalculating(false);
@@ -198,7 +224,7 @@ export default function AdminB2Dashboard() {
   };
 
   // Integrasi Backend: Live Data Ranking Eligibilitas (RankingController)
-  const [rankingData, setRankingData] = useState<any[]>(DATA_RANKING_ELIGIBILITAS);
+  const [rankingData, setRankingData] = useState<RankingRowItem[]>(DATA_RANKING_ELIGIBILITAS);
   const [isRankingLoading, setIsRankingLoading] = useState(false);
   const [rankingPage, setRankingPage] = useState(1);
   const [rankingPagination, setRankingPagination] = useState({
@@ -219,7 +245,7 @@ export default function AdminB2Dashboard() {
 
       if (res?.data?.data && Array.isArray(res.data.data)) {
         const paginated = res.data;
-        const mapped = paginated.data.map((item: any) => ({
+        const mapped = paginated.data.map((item: RankingListItem) => ({
           id: item.siswa?.id || String(item.rank),
           rank: item.rank,
           nama: item.siswa?.nama_lengkap || "Siswa",
@@ -243,8 +269,8 @@ export default function AdminB2Dashboard() {
         });
         setRankingPage(page);
       }
-    } catch (err: any) {
-      console.warn("Koneksi Backend Ranking (fallback ke mock):", err?.message);
+    } catch (err: unknown) {
+      console.warn("Koneksi Backend Ranking (fallback ke mock):", err instanceof Error ? err.message : err);
     } finally {
       setIsRankingLoading(false);
     }
@@ -298,7 +324,7 @@ export default function AdminB2Dashboard() {
       tanggal_unduh: string;
       total_siswa: number;
     };
-    daftar_peringkat: any[];
+    daftar_peringkat: ExportPdfRow[];
   } | null>(null);
 
   const handleDownloadExcel = async (params?: { kelas?: string; jurusan_id?: number | string }) => {
@@ -309,10 +335,10 @@ export default function AdminB2Dashboard() {
         type: "success",
         message: "Laporan eligibilitas format Excel/CSV berhasil diunduh dari backend!",
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       setCalcNotification({
         type: "error",
-        message: err?.message || "Gagal mengunduh laporan Excel.",
+        message: (err instanceof Error ? err.message : null) || "Gagal mengunduh laporan Excel.",
       });
     } finally {
       setIsExportingExcel(false);
@@ -331,10 +357,10 @@ export default function AdminB2Dashboard() {
       } else {
         throw new Error("Gagal mengambil data laporan eligibilitas dari backend.");
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setCalcNotification({
         type: "error",
-        message: err?.message || "Gagal memuat pratinjau dokumen PDF laporan eligibilitas.",
+        message: (err instanceof Error ? err.message : null) || "Gagal memuat pratinjau dokumen PDF laporan eligibilitas.",
       });
     } finally {
       setIsExportingPdf(false);
@@ -513,8 +539,8 @@ export default function AdminB2Dashboard() {
         fetchLiveSiswa(1, searchSiswa, filterKelas),
         fetchLiveRanking(1, searchRanking),
       ]);
-    } catch (err: any) {
-      setImportError(err?.message || "Terjadi kesalahan saat memproses impor berkas Excel.");
+    } catch (err: unknown) {
+      setImportError((err instanceof Error ? err.message : null) || "Terjadi kesalahan saat memproses impor berkas Excel.");
     } finally {
       setIsImporting(false);
     }
@@ -533,7 +559,7 @@ export default function AdminB2Dashboard() {
     URL.revokeObjectURL(url);
   };
 
-  const [liveSiswaList, setLiveSiswaList] = useState<any[]>([]);
+  const [liveSiswaList, setLiveSiswaList] = useState<LiveSiswaRowItem[]>([]);
   const [isSiswaLoading, setIsSiswaLoading] = useState(false);
   const [siswaPage, setSiswaPage] = useState(1);
   const [siswaPagination, setSiswaPagination] = useState({
@@ -591,7 +617,7 @@ export default function AdminB2Dashboard() {
       setIsAddingSiswa(true);
       setAddSiswaError(null);
 
-      const payload: any = {
+      const payload: Parameters<typeof siswaAdminService.create>[0] = {
         nisn: formSiswaNisn.trim(),
         nama_lengkap: formSiswaNama.trim(),
         jenis_kelamin: formSiswaGender,
@@ -612,8 +638,8 @@ export default function AdminB2Dashboard() {
       alert(res?.message || `Siswa "${formSiswaNama}" berhasil didaftarkan ke sistem.`);
       setIsAddSiswaModalOpen(false);
       fetchLiveSiswa(1, "", "");
-    } catch (err: any) {
-      setAddSiswaError(err?.message || "Gagal menambahkan data siswa ke sistem.");
+    } catch (err: unknown) {
+      setAddSiswaError((err instanceof Error ? err.message : null) || "Gagal menambahkan data siswa ke sistem.");
     } finally {
       setIsAddingSiswa(false);
     }
@@ -631,7 +657,7 @@ export default function AdminB2Dashboard() {
       if (res?.data) {
         const paginatedData = res.data.data || res.data;
         if (Array.isArray(paginatedData)) {
-          const mapped = paginatedData.map((item: any) => {
+          const mapped = paginatedData.map((item: SiswaApiRow) => {
             const namaKelas = item.riwayat_kelas?.[0]?.kelas?.nama_kelas || item.kelas || "-";
             const initials = item.nama_lengkap
               ? item.nama_lengkap
@@ -648,8 +674,8 @@ export default function AdminB2Dashboard() {
               nama: item.nama_lengkap || item.nama || "Siswa",
               nisn: item.nisn || "-",
               kelas: namaKelas,
-              gender: item.jenis_kelamin === "L" ? "Laki-laki" : item.jenis_kelamin === "P" ? "Perempuan" : item.gender || "Laki-laki",
-              statusKelengkapan: item.statusKelengkapan || "Lengkap",
+              gender: (item.jenis_kelamin === "P" || item.gender === "Perempuan" ? "Perempuan" : "Laki-laki") as "Laki-laki" | "Perempuan",
+              statusKelengkapan: (item.statusKelengkapan === "Verifikasi Berkas" || item.statusKelengkapan === "Belum Lengkap" ? item.statusKelengkapan : "Lengkap") as "Lengkap" | "Verifikasi Berkas" | "Belum Lengkap",
               kelengkapanDetail: item.kelengkapanDetail || "(100%)",
               rataRapor: item.nilai_rapor_avg ? parseFloat(item.nilai_rapor_avg) : 88.5,
               rekomendasiMinat: item.rekomendasi_prodi?.[0]?.klaster?.nama_klaster || "Riset Saintifik",
@@ -731,8 +757,8 @@ export default function AdminB2Dashboard() {
         await siswaAdminService.delete(id);
         alert(`Data siswa ${nama} berhasil dihapus.`);
         fetchLiveSiswa(siswaPage, searchSiswa, filterKelas);
-      } catch (err: any) {
-        alert(err?.message || "Gagal menghapus data siswa.");
+      } catch (err: unknown) {
+        alert((err instanceof Error ? err.message : null) || "Gagal menghapus data siswa.");
       }
     }
   };
@@ -1388,7 +1414,7 @@ export default function AdminB2Dashboard() {
                             title="Lihat Detail Skor 6 Komponen"
                             onClick={() =>
                               handleOpenDetailSkor({
-                                id: row.id,
+                                id: row.id ?? row.rank,
                                 rank: row.rank,
                                 nama: row.nama,
                                 nisn: row.nisn,

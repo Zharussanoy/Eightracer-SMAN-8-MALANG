@@ -12,12 +12,19 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { SiswaDataItem } from "./mockDataAdminB2";
-import { akademikService, siswaAdminService } from "@/services/b2";
+import { akademikService, type AkademikSiswaResponse } from "@/services/b2";
+
+type SiswaModalSubject = Partial<SiswaDataItem> & {
+  id: string | number;
+  nama_lengkap?: string;
+  nilai_tka?: number | string | null;
+  riwayat_kelas?: Array<{ kelas?: { nama_kelas?: string } }>;
+};
 
 interface DetailSiswaModalProps {
   isOpen: boolean;
   onClose: () => void;
-  siswa: SiswaDataItem | any | null;
+  siswa: SiswaModalSubject | null;
 }
 
 export default function DetailSiswaModal({
@@ -26,31 +33,35 @@ export default function DetailSiswaModal({
   siswa,
 }: DetailSiswaModalProps) {
   const [downloadSuccess, setDownloadSuccess] = useState<string | null>(null);
-  const [liveData, setLiveData] = useState<any | null>(null);
+  const [liveData, setLiveData] = useState<AkademikSiswaResponse | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
-    if (!isOpen || !siswa?.id) {
-      setLiveData(null);
-      return;
-    }
-
     let isMounted = true;
-    setIsLoading(true);
 
-    akademikService
-      .getAkademik({ siswa_id: siswa.id })
-      .then((res) => {
+    const loadAkademik = async () => {
+      await Promise.resolve();
+      if (!isMounted) return;
+
+      if (!isOpen || !siswa?.id) {
+        setLiveData(null);
+        return;
+      }
+
+      setIsLoading(true);
+      try {
+        const res = await akademikService.getAkademik({ siswa_id: siswa.id });
         if (isMounted && res?.data) {
           setLiveData(res.data);
         }
-      })
-      .catch((err) => {
+      } catch (err) {
         console.warn("Gagal memuat detail akademik live:", err);
-      })
-      .finally(() => {
+      } finally {
         if (isMounted) setIsLoading(false);
-      });
+      }
+    };
+
+    loadAkademik();
 
     return () => {
       isMounted = false;
@@ -69,7 +80,7 @@ export default function DetailSiswaModal({
   const rataRaporLive =
     nilaiRapor.length > 0
       ? (
-          nilaiRapor.reduce((acc: number, curr: any) => acc + (parseFloat(curr.nilai_akhir) || 0), 0) /
+          nilaiRapor.reduce((acc: number, curr) => acc + (parseFloat(String(curr.nilai_akhir ?? 0)) || 0), 0) /
           nilaiRapor.length
         ).toFixed(2)
       : siswa?.rataRapor

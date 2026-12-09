@@ -71,7 +71,7 @@ interface UserContextType {
     currentPreset: PresetKey;
     isLoggedIn: boolean;
     token: string | null;
-    login: (preset?: PresetKey, authToken?: string, userData?: any) => void;
+    login: (preset?: PresetKey, authToken?: string, userData?: unknown) => void;
     logout: () => void;
     switchRole: (preset: PresetKey) => void;
     getDisplayRole: () => DisplayRoleInfo;
@@ -112,7 +112,8 @@ export function UserProvider({ children }: { children: ReactNode }) {
         return () => clearTimeout(timer);
     }, []);
 
-    const login = (preset?: PresetKey, authToken?: string, userData?: any) => {
+    const login = (preset?: PresetKey, authToken?: string, userData?: unknown) => {
+        void userData;
         setIsLoggedIn(true);
         if (authToken) {
             setToken(authToken);

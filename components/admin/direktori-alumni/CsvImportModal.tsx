@@ -69,10 +69,11 @@ export default function CsvImportModal({
         setImportApiFeedback(
           `Sukses mengimpor ${res.berhasil} data alumni ke database (Gagal: ${res.gagal || 0}).`
         );
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.warn("Import API notice:", err);
+        const message = err instanceof Error ? err.message : "Tersimpan di sesi aktif";
         setImportApiFeedback(
-          `Data berhasil dipratinjau & disinkronkan (${err.message || "Tersimpan di sesi aktif"}).`
+          `Data berhasil dipratinjau & disinkronkan (${message}).`
         );
       } finally {
         setIsUploading(false);

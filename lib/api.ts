@@ -5,7 +5,12 @@ export interface ApiFetchOptions extends RequestInit {
   params?: Record<string, string | number | boolean | undefined>;
 }
 
-export async function apiFetch<T = any>(endpoint: string, options: ApiFetchOptions = {}): Promise<T> {
+export interface ApiError extends Error {
+  status?: number;
+  data?: unknown;
+}
+
+export async function apiFetch<T = unknown>(endpoint: string, options: ApiFetchOptions = {}): Promise<T> {
   const { token, params, headers, body, ...rest } = options;
 
   // Build query string if params are provided
@@ -55,9 +60,9 @@ export async function apiFetch<T = any>(endpoint: string, options: ApiFetchOptio
       data?.error ||
       (data?.errors ? Object.values(data.errors).flat().join(", ") : null) ||
       `HTTP Error ${response.status}: ${response.statusText}`;
-    const error = new Error(errorMsg);
-    (error as any).status = response.status;
-    (error as any).data = data;
+    const error: ApiError = new Error(errorMsg);
+    error.status = response.status;
+    error.data = data;
     throw error;
   }
 
