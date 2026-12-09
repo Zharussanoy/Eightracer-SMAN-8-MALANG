@@ -1,12 +1,12 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { useRouter } from 'next/navigation';
 import Footer from "@/components/shared/Footer";
-import { useUser, PresetKey } from "@/context/UserContext";
+import { useUser } from "@/context/UserContext";
 import { buildLoginUrl, getCurrentPathWithSearch } from "@/lib/authRedirect";
 import {
   GraduationCap,
@@ -18,7 +18,7 @@ import {
   Briefcase,
   Mail,
   Award,
-  Layers,
+  LogOut,
   ArrowRight,
   CheckCircle2,
   FileSpreadsheet,
@@ -28,7 +28,7 @@ import {
 
 export default function ProfilePage() {
   const router = useRouter();
-  const { currentUser, currentPreset, switchRole, getDisplayRole, isLoggedIn, isLoadingAuth, login, logout } = useUser();
+  const { currentUser, getDisplayRole, isLoggedIn, isLoadingAuth, logout } = useUser();
   useEffect(() => {
     if (!isLoadingAuth && !isLoggedIn) {
       const timer = setTimeout(() => {
@@ -48,69 +48,7 @@ export default function ProfilePage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC] font-sans text-slate-800">
-
-
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
-        <section className="bg-gradient-to-r from-[#390460] via-[#5F089E] to-[#7B1FA2] text-white p-4 sm:p-5 rounded-3xl shadow-lg shadow-purple-950/15 flex flex-col md:flex-row items-center justify-between gap-4 border border-purple-400/30">
-          <div className="flex items-center gap-3 text-center md:text-left">
-            <div className="w-10 h-10 rounded-2xl bg-white/10 flex items-center justify-center shrink-0">
-              <Layers className="text-amber-300 w-5 h-5" />
-            </div>
-            <div>
-              <p className="text-sm font-extrabold flex items-center gap-1.5 justify-center md:justify-start">
-                <span>Simulator Role &amp; Profil</span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full font-black bg-amber-400 text-purple-950">
-                  LIVE DEMO
-                </span>
-              </p>
-              <p className="text-xs text-purple-200">
-                Ganti role untuk melihat perubahan tampilan profil dan badge Navbar secara real-time.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            {isLoggedIn ? (
-              <button
-                type="button"
-                onClick={logout}
-                className="px-3 py-2 rounded-xl text-xs font-bold bg-red-500/25 hover:bg-red-500/35 text-red-100 border border-red-400/30 transition-all cursor-pointer"
-              >
-                Logout
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => router.push('/login')}
-                className="px-3 py-2 rounded-xl text-xs font-bold bg-emerald-500/25 hover:bg-emerald-500/35 text-emerald-100 border border-emerald-400/30 transition-all cursor-pointer"
-              >
-                Login
-              </button>
-            )}
-            {[
-              { key: "siswa_aktif", label: "1. Siswa Aktif" },
-              { key: "siswa_alumni", label: "2. Alumni (Lulus)" },
-              { key: "guru", label: "3. Guru / Wali Kelas" },
-              { key: "admin", label: "4. Admin" },
-            ].map(({ key, label }) => {
-              const active = currentPreset === key;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => switchRole(key as PresetKey)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${active
-                    ? "bg-amber-400 text-purple-950 shadow-md shadow-amber-400/25 scale-105"
-                    : "bg-white/15 hover:bg-white/25 text-white"
-                    }`}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
         {/* ================= HEADER KARTU PROFIL ================= */}
         <motion.div
           key={currentUser.id}
@@ -179,6 +117,17 @@ export default function ProfilePage() {
                 <span>Buka Direktori Alumni </span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </Link>
+
+              {isLoggedIn && (
+                <button
+                  type="button"
+                  onClick={logout}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 font-bold text-xs transition-colors cursor-pointer"
+                >
+                  <LogOut aria-hidden="true" className="w-3.5 h-3.5" />
+                  Logout
+                </button>
+              )}
             </div>
           </div>
         </motion.div>

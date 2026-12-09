@@ -94,7 +94,10 @@ const ROLES: RoleOption[] = [
 
 export default function DevRoleSwitcher() {
   const [isOpen, setIsOpen] = useState(false);
-  const { currentPreset, switchRole, getDisplayRole } = useUser();
+  const { currentPreset, switchRole, getDisplayRole, isLoggedIn, isLoadingAuth } = useUser();
+
+  if (isLoadingAuth || isLoggedIn) return null;
+
   const displayRole = getDisplayRole();
 
   const activeOption =
