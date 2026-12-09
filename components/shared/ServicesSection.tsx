@@ -49,7 +49,7 @@ const services: ServiceItem[] = [
     description:
       "Jalin koneksi dengan alumni dan pantau prospek karir serta perkembangan studi lulusan di dunia profesional.",
     icon: <Laptop2 className="w-12 h-12 text-slate-700 stroke-[1.6]" />,
-    link: "#karir-alumni",
+    link: "/admin/alumni-perguruan-tinggi",
   },
 ];
 
