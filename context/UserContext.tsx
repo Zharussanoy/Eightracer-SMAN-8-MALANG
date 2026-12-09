@@ -67,7 +67,7 @@ interface DisplayRoleInfo {
     roleType: "siswa" | "alumni" | "guru" | "admin";
 }
 
-type LoginFn = ((username: string, password: string) => Promise<void>) &
+type LoginFn = ((username: string, password: string) => Promise<PresetKey>) &
     ((preset?: PresetKey, authToken?: string, userData?: unknown) => void);
 
 function mapRoleToPreset(role?: string): PresetKey {
@@ -163,6 +163,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
                 });
                 const preset = mapRoleToPreset(res.user?.role);
                 applyPresetLogin(preset, res.token);
+                return preset;
             })();
         }
         applyPresetLogin(usernameOrPreset as PresetKey | undefined, passwordOrToken);

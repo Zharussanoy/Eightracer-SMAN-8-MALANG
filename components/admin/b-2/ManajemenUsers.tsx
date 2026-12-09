@@ -74,11 +74,11 @@ export default function ManajemenUsers() {
         });
         setCurrentPage(page);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn("Gagal memuat pengguna dari API:", err);
       setNotification({
         type: "error",
-        message: err?.message || "Gagal memuat data pengguna dari backend.",
+        message: (err instanceof Error ? err.message : null) || "Gagal memuat data pengguna dari backend.",
       });
     } finally {
       setIsLoading(false);
@@ -86,7 +86,9 @@ export default function ManajemenUsers() {
   };
 
   useEffect(() => {
-    fetchUsers(1, "", "SEMUA");
+    Promise.resolve().then(() => {
+      fetchUsers(1, "", "SEMUA");
+    });
   }, []);
 
   // Filtered client view jika paginasi single-page
@@ -120,7 +122,7 @@ export default function ManajemenUsers() {
     setSelectedUser(user);
     setFormUsername(user.username);
     setFormPassword("");
-    setFormRole((user.role === "admin" ? "administrator" : user.role) as any);
+    setFormRole((user.role === "admin" ? "administrator" : user.role) as "administrator" | "guru" | "siswa");
     setModalError(null);
     setIsEditModalOpen(true);
   };
@@ -158,8 +160,8 @@ export default function ManajemenUsers() {
         message: `Pengguna "${formUsername}" berhasil ditambahkan!`,
       });
       fetchUsers(1, searchQuery, roleFilter);
-    } catch (err: any) {
-      setModalError(err?.message || "Gagal membuat pengguna baru.");
+    } catch (err: unknown) {
+      setModalError((err instanceof Error ? err.message : null) || "Gagal membuat pengguna baru.");
     } finally {
       setIsSubmitting(false);
     }
@@ -188,8 +190,8 @@ export default function ManajemenUsers() {
         message: `Data pengguna "${formUsername}" berhasil diperbarui!`,
       });
       fetchUsers(currentPage, searchQuery, roleFilter);
-    } catch (err: any) {
-      setModalError(err?.message || "Gagal memperbarui pengguna.");
+    } catch (err: unknown) {
+      setModalError((err instanceof Error ? err.message : null) || "Gagal memperbarui pengguna.");
     } finally {
       setIsSubmitting(false);
     }
@@ -207,8 +209,8 @@ export default function ManajemenUsers() {
         message: `Pengguna "${selectedUser.username}" berhasil dihapus.`,
       });
       fetchUsers(currentPage, searchQuery, roleFilter);
-    } catch (err: any) {
-      setModalError(err?.message || "Gagal menghapus pengguna.");
+    } catch (err: unknown) {
+      setModalError((err instanceof Error ? err.message : null) || "Gagal menghapus pengguna.");
     } finally {
       setIsSubmitting(false);
     }
@@ -608,7 +610,7 @@ export default function ManajemenUsers() {
                 <label className="font-bold text-slate-700">Peranan (Role) *</label>
                 <select
                   value={formRole}
-                  onChange={(e) => setFormRole(e.target.value as any)}
+                  onChange={(e) => setFormRole(e.target.value as "administrator" | "guru" | "siswa")}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#5F089E] outline-none text-xs font-semibold"
                 >
                   <option value="siswa">Siswa (Akses Dashboard Siswa &amp; Perbandingan)</option>
@@ -691,7 +693,7 @@ export default function ManajemenUsers() {
                 <label className="font-bold text-slate-700">Peranan (Role) *</label>
                 <select
                   value={formRole}
-                  onChange={(e) => setFormRole(e.target.value as any)}
+                  onChange={(e) => setFormRole(e.target.value as "administrator" | "guru" | "siswa")}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-600 outline-none text-xs font-semibold"
                 >
                   <option value="siswa">Siswa</option>

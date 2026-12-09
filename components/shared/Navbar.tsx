@@ -1,20 +1,30 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useSyncExternalStore, Suspense } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { ChevronDown, Menu, X, ArrowUpRight, User, LogOut } from "lucide-react";
 import { useUser } from "@/context/UserContext";
 
-export default function Navbar() {
+const emptySubscribe = () => () => {};
+
+function NavbarContent() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [servicesDropdownOpen, setServicesDropdownOpen] = useState(false);
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
+  // Ensure server and initial client hydration render the same logged-out shell
+  // even if UserProvider updates from localStorage before this Suspense boundary hydrates.
+  const isHydrated = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
   const pathname = usePathname();
   const { isLoggedIn, currentUser, logout } = useUser();
+  const showLoggedIn = isHydrated && isLoggedIn;
 
   const isHome = pathname === "/";
   const isTeam = pathname === "/tim-pengembang";
@@ -143,7 +153,7 @@ export default function Navbar() {
           </nav>
 
           {/* Sudut Kanan Atas: Hanya Menampilkan Foto/Inisial Saja */}
-          {isLoggedIn ? (
+          {showLoggedIn ? (
             <div className="hidden md:flex items-center gap-3 relative" ref={dropdownRef}>
               <button
                 onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
@@ -232,7 +242,7 @@ export default function Navbar() {
       {/* Menu Mobile */}
       {mobileMenuOpen && (
         <div className="md:hidden border-t border-purple-100 bg-white px-4 pt-4 pb-6 space-y-4 animate-in slide-in-from-top-2 duration-150">
-          {isLoggedIn && (
+          {showLoggedIn && (
             <div className="p-3 bg-purple-50/70 rounded-2xl border border-purple-100 space-y-3">
               <div className="flex items-center gap-3">
                 <div className="relative w-10 h-10 rounded-full overflow-hidden border border-purple-300 shrink-0 flex items-center justify-center bg-white">
@@ -315,7 +325,7 @@ export default function Navbar() {
             </Link>
           </div>
 
-          {!isLoggedIn && (
+          {!showLoggedIn && (
             <div className="pt-4 border-t border-purple-100 flex flex-col gap-2">
               <Link
                 href="/login"
@@ -329,5 +339,19 @@ export default function Navbar() {
         </div>
       )}
     </header>
+  );
+}
+
+export default function Navbar() {
+  return (
+    <Suspense
+      fallback={
+        <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-purple-100 h-20 transition-all">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between" />
+        </header>
+      }
+    >
+      <NavbarContent />
+    </Suspense>
   );
 }

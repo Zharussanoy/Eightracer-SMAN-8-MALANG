@@ -1,8 +1,9 @@
 /**
- * API Client Eightracer - Pure Frontend Mode (Mock Data)
- * 
- * Mode ini 100% berjalan di sisi client/browser tanpa memerlukan Backend Laravel aktif.
- * Tidak ada network request ke http://127.0.0.1:8000 sehingga tidak ada error ERR_CONNECTION_REFUSED.
+ * API Client Eightracer - Hybrid Mode (Real Backend Laravel API + Mock Fallback)
+ *
+ * Secara default melakukan request asli ke Backend Laravel API (API_BASE_URL).
+ * Jika NEXT_PUBLIC_API_MODE=mock diaktifkan atau server backend sedang tidak aktif (network error),
+ * otomatis fallback ke data mock lokal agar demo frontend tetap berjalan tanpa crash.
  */
 
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8000/api";
@@ -12,7 +13,12 @@ export interface ApiFetchOptions extends RequestInit {
   params?: Record<string, string | number | boolean | undefined>;
 }
 
-// ─── DATA DUMMY MOCK UNTUK SELURUH ENDPOINT ────────────────────────────────────
+export interface ApiError extends Error {
+  status?: number;
+  data?: unknown;
+}
+
+// ─── DATA DUMMY MOCK UNTUK FALLBACK / MODE PURE FRONTEND ───────────────────────
 
 const MOCK_PRODI_LIST = [
   {
@@ -239,7 +245,7 @@ const MOCK_PTN_LIST = [
 ];
 
 // Helper mock resolver tanpa melakukan fetch jaringan ke localhost:8000
-export async function apiFetch<T = any>(endpoint: string, options: ApiFetchOptions = {}): Promise<T> {
+async function mockApiFetch<T = unknown>(endpoint: string, options: ApiFetchOptions = {}): Promise<T> {
   const cleanEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
 
   // Simulasi latency asinkron halus (60ms) agar terasa natural tanpa delay berlebih
@@ -247,9 +253,9 @@ export async function apiFetch<T = any>(endpoint: string, options: ApiFetchOptio
 
   // 1. Endpoint Otentikasi
   if (cleanEndpoint === "/login") {
-    let bodyObj: any = {};
+    let bodyObj: Record<string, unknown> = {};
     try {
-      if (typeof options.body === "string") bodyObj = JSON.parse(options.body);
+      if (typeof options.body === "string") bodyObj = JSON.parse(options.body) as Record<string, unknown>;
     } catch {}
 
     const uname = String(bodyObj.username || bodyObj.email || "Pengguna").toLowerCase();
@@ -285,7 +291,7 @@ export async function apiFetch<T = any>(endpoint: string, options: ApiFetchOptio
       token: "mock-jwt-token-b2",
       user: mockUser,
       message: "Login berhasil (Mode Frontend Lokal)",
-    } as any;
+    } as unknown as T;
   }
 
   if (cleanEndpoint === "/logout") {
@@ -293,7 +299,7 @@ export async function apiFetch<T = any>(endpoint: string, options: ApiFetchOptio
       localStorage.removeItem("eightracer_token");
       localStorage.removeItem("eightracer_user");
     }
-    return { status: "success", message: "Logout berhasil" } as any;
+    return { status: "success", message: "Logout berhasil" } as unknown as T;
   }
 
   if (cleanEndpoint === "/me") {
@@ -313,19 +319,19 @@ export async function apiFetch<T = any>(endpoint: string, options: ApiFetchOptio
         } catch {}
       }
     }
-    return { status: "success", data: user } as any;
+    return { status: "success", data: user } as unknown as T;
   }
 
   // 2. Endpoint Master Prodi Admin
   if (cleanEndpoint.startsWith("/v1/admin/prodi")) {
     if (options.method === "POST") {
-      return { status: "success", message: "Program studi berhasil ditambahkan!", data: { id: Date.now() } } as any;
+      return { status: "success", message: "Program studi berhasil ditambahkan!", data: { id: Date.now() } } as unknown as T;
     }
     if (options.method === "PUT") {
-      return { status: "success", message: "Program studi berhasil diperbarui!" } as any;
+      return { status: "success", message: "Program studi berhasil diperbarui!" } as unknown as T;
     }
     if (options.method === "DELETE") {
-      return { status: "success", message: "Program studi berhasil dihapus!" } as any;
+      return { status: "success", message: "Program studi berhasil dihapus!" } as unknown as T;
     }
     return {
       status: "success",
@@ -336,7 +342,7 @@ export async function apiFetch<T = any>(endpoint: string, options: ApiFetchOptio
         current_page: 1,
         last_page: 1,
       },
-    } as any;
+    } as unknown as T;
   }
 
   // 3. Endpoint Perguruan Tinggi
@@ -344,19 +350,19 @@ export async function apiFetch<T = any>(endpoint: string, options: ApiFetchOptio
     return {
       status: "success",
       data: MOCK_PTN_LIST,
-    } as any;
+    } as unknown as T;
   }
 
   // 4. Endpoint Manajemen User Admin
   if (cleanEndpoint.startsWith("/v1/admin/users")) {
     if (options.method === "POST") {
-      return { status: "success", message: "User baru berhasil dibuat!", data: { id: Date.now() } } as any;
+      return { status: "success", message: "User baru berhasil dibuat!", data: { id: Date.now() } } as unknown as T;
     }
     if (options.method === "PUT") {
-      return { status: "success", message: "Data user berhasil diperbarui!" } as any;
+      return { status: "success", message: "Data user berhasil diperbarui!" } as unknown as T;
     }
     if (options.method === "DELETE") {
-      return { status: "success", message: "User berhasil dihapus!" } as any;
+      return { status: "success", message: "User berhasil dihapus!" } as unknown as T;
     }
     return {
       status: "success",
@@ -367,7 +373,7 @@ export async function apiFetch<T = any>(endpoint: string, options: ApiFetchOptio
         current_page: 1,
         last_page: 1,
       },
-    } as any;
+    } as unknown as T;
   }
 
   // 5. Endpoint Bobot Kriteria
@@ -381,7 +387,7 @@ export async function apiFetch<T = any>(endpoint: string, options: ApiFetchOptio
         { id: 4, nama_kriteria: "Catatan Karakter & Kedisiplinan", bobot: 15, deskripsi: "Rekam jejak kepribadian P5 & presensi" },
       ],
       message: "Data bobot berhasil diambil",
-    } as any;
+    } as unknown as T;
   }
 
   // 6. Endpoint Engine Kalkulasi
@@ -389,7 +395,7 @@ export async function apiFetch<T = any>(endpoint: string, options: ApiFetchOptio
     return {
       success: true,
       message: "Kalkulasi eligibilitas otomatis berhasil diperbarui!",
-    } as any;
+    } as unknown as T;
   }
 
   // 7. Endpoint Ranking Eligibilitas & Detail
@@ -414,7 +420,7 @@ export async function apiFetch<T = any>(endpoint: string, options: ApiFetchOptio
           { prodi: "Farmasi Klinis", ptn: "Institut Teknologi Bandung (ITB)", pilihan: "Pil 2" },
         ],
       },
-    } as any;
+    } as unknown as T;
   }
 
   // 8. Default Success Fallback untuk Endpoint Lainnya (Akademik, Asesmen, Profil, dll.)
@@ -423,5 +429,74 @@ export async function apiFetch<T = any>(endpoint: string, options: ApiFetchOptio
     success: true,
     message: "Operasi berhasil (Mode Frontend Lokal)",
     data: {},
-  } as any;
+  } as unknown as T;
+}
+
+export async function apiFetch<T = unknown>(endpoint: string, options: ApiFetchOptions = {}): Promise<T> {
+  if (process.env.NEXT_PUBLIC_API_MODE === "mock") {
+    return mockApiFetch<T>(endpoint, options);
+  }
+
+  const { token, params, headers, body, ...rest } = options;
+
+  // Build query string if params are provided
+  let url = `${API_BASE_URL}${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`;
+  if (params) {
+    const searchParams = new URLSearchParams();
+    Object.entries(params).forEach(([key, val]) => {
+      if (val !== undefined && val !== null) {
+        searchParams.append(key, String(val));
+      }
+    });
+    const qs = searchParams.toString();
+    if (qs) {
+      url += (url.includes("?") ? "&" : "?") + qs;
+    }
+  }
+
+  // Token fallback from localStorage in client-side
+  const authToken =
+    token ||
+    (typeof window !== "undefined"
+      ? localStorage.getItem("eightracer_token") || localStorage.getItem("auth_token")
+      : null);
+
+  const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
+
+  const defaultHeaders: Record<string, string> = {
+    Accept: "application/json",
+    ...(isFormData ? {} : { "Content-Type": "application/json" }),
+    ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+  };
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      headers: {
+        ...defaultHeaders,
+        ...(headers as Record<string, string>),
+      },
+      body,
+      ...rest,
+    });
+  } catch {
+    // Fallback otomatis ke mock lokal jika server backend Laravel tidak dapat dijangkau (offline/Vercel)
+    return mockApiFetch<T>(endpoint, options);
+  }
+
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const errorMsg =
+      data?.message ||
+      data?.error ||
+      (data?.errors ? Object.values(data.errors).flat().join(", ") : null) ||
+      `HTTP Error ${response.status}: ${response.statusText}`;
+    const error: ApiError = new Error(errorMsg);
+    error.status = response.status;
+    error.data = data;
+    throw error;
+  }
+
+  return data as T;
 }

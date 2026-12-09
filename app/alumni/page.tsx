@@ -250,7 +250,7 @@ function AlumniPageContent() {
             is_pelamar_kipk: alumniData.isKipk,
             status_penerimaan: "diterima",
           });
-        } catch (err: any) {
+        } catch (err: unknown) {
           console.warn("Update alumni API warning:", err);
         }
       }
@@ -278,7 +278,7 @@ function AlumniPageContent() {
         if (res.data) {
           createdItem = mapTracerToAlumniItem(res.data);
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.warn("Create alumni API notice:", err);
       }
 

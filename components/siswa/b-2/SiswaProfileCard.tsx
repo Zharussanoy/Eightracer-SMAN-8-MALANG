@@ -29,21 +29,21 @@ export default function SiswaProfileCard({
       >
 
         {profile.fotoUrl ? (
-          <div className="w-[105px] h-[155px] relative overflow-hidden rounded-[2px] shadow-sm shrink-0 bg-red-600 mt-2">
+          <div className="w-[114px] aspect-[3/4] relative overflow-hidden rounded-[10px] border border-[#DECFE8] shadow-sm shrink-0 bg-white mt-2">
             <Image
               src={profile.fotoUrl}
               alt={profile.nama}
-              width={105}
-              height={155}
-              className="w-full h-full object-cover"
+              fill
+              sizes="114px"
+              className="object-cover object-top"
               priority
             />
           </div>
         ) : (
-          <div className="w-[100px] h-[142px] rounded-[10px] border-2 border-dashed border-[#DECFE8] bg-white flex flex-col items-center justify-center text-slate-300 shrink-0 shadow-2xs mt-2">
+          <div className="w-[114px] aspect-[3/4] rounded-[10px] border-2 border-dashed border-[#DECFE8] bg-white flex flex-col items-center justify-center text-slate-300 shrink-0 shadow-2xs mt-2">
             <User className="w-9 h-9 text-slate-300 stroke-[1.5]" />
             <span className="text-[10px] text-slate-400 mt-1.5 font-medium tracking-wide">
-              Foto Siswa
+              Foto Siswa 3:4
             </span>
           </div>
         )}

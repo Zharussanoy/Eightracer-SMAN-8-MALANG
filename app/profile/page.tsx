@@ -32,7 +32,6 @@ import {
   Pencil,
   X,
   User,
-  Calendar,
   MapPin,
 } from "lucide-react";
 import {
@@ -48,7 +47,6 @@ export default function ProfilePage() {
 
   // State Live Data Siswa dari Backend
   const [liveProfile, setLiveProfile] = useState<SiswaProfileData | null>(null);
-  const [isLoadingProfile, setIsLoadingProfile] = useState(false);
 
   // State Modal Edit Profil
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -94,23 +92,23 @@ export default function ProfilePage() {
   }, [isLoggedIn, login]);
 
   // Muat data profil live dari backend jika token tersedia
-  const fetchLiveProfile = async () => {
-    try {
-      setIsLoadingProfile(true);
-      const res = await siswaProfileService.getProfile();
-      if (res?.data) {
-        setLiveProfile(res.data);
-      }
-    } catch (err: any) {
-      // Jika belum login token atau role bukan siswa, fallback ke mock currentUser
-      console.warn("Koneksi API Profil Siswa (fallback mode):", err?.message);
-    } finally {
-      setIsLoadingProfile(false);
-    }
-  };
-
   useEffect(() => {
-    fetchLiveProfile();
+    let active = true;
+    siswaProfileService
+      .getProfile()
+      .then((res) => {
+        if (active && res?.data) {
+          setLiveProfile(res.data);
+        }
+      })
+      .catch((err: unknown) => {
+        // Jika belum login token atau role bukan siswa, fallback ke mock currentUser
+        const msg = err instanceof Error ? err.message : String(err);
+        console.warn("Koneksi API Profil Siswa (fallback mode):", msg);
+      });
+    return () => {
+      active = false;
+    };
   }, [currentPreset]);
 
   const displayRole = getDisplayRole();
@@ -150,7 +148,6 @@ export default function ProfilePage() {
         nama_lengkap: formNamaLengkap.trim(),
         nama_panggilan: formNamaPanggilan.trim() || undefined,
         username: formUsername.trim() || undefined,
-        nis: formNis.trim() || undefined,
         jenis_kelamin: formJenisKelamin,
         tempat_lahir: formTempatLahir.trim() || undefined,
         tanggal_lahir: formTanggalLahir || undefined,
@@ -159,10 +156,6 @@ export default function ProfilePage() {
         alamat_rumah: formAlamat.trim() || undefined,
         catatan: formCatatan.trim() || undefined,
       };
-
-      if (formNilaiTka.trim() && !isNaN(Number(formNilaiTka))) {
-        payload.nilai_tka = Number(formNilaiTka);
-      }
 
       const res = await siswaProfileService.updateProfile(payload);
       if (res?.data) {
@@ -174,9 +167,10 @@ export default function ProfilePage() {
         message: res?.message || "Data profil siswa berhasil diperbarui ke database!",
       });
       setIsEditModalOpen(false);
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : undefined;
       setEditProfileError(
-        err?.message || "Terjadi kesalahan saat menyimpan perubahan profil siswa."
+        msg || "Terjadi kesalahan saat menyimpan perubahan profil siswa."
       );
     } finally {
       setIsSubmittingProfile(false);
@@ -229,9 +223,10 @@ export default function ProfilePage() {
         message: res?.message || "Password akun berhasil diperbarui! Silakan gunakan password baru saat login berikutnya.",
       });
       setIsPasswordModalOpen(false);
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : undefined;
       setPasswordError(
-        err?.message || "Password saat ini tidak sesuai atau format password baru belum memenuhi syarat."
+        msg || "Password saat ini tidak sesuai atau format password baru belum memenuhi syarat."
       );
     } finally {
       setIsSubmittingPassword(false);
@@ -854,13 +849,15 @@ export default function ProfilePage() {
 
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">
-                    NIS (Nomor Induk)
+                    NIS (Terkunci)
                   </label>
                   <input
                     type="text"
+                    readOnly
+                    disabled
                     value={formNis}
-                    onChange={(e) => setFormNis(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-purple-500/20 focus:border-[#5F089E]"
+                    title="NIS dikelola oleh Administrator/Operator Sekolah"
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-100 text-slate-500 cursor-not-allowed"
                   />
                 </div>
 
@@ -932,16 +929,15 @@ export default function ProfilePage() {
 
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">
-                    Nilai TKA
+                    Nilai TKA (Terkunci)
                   </label>
                   <input
                     type="number"
-                    step="0.1"
-                    min="0"
-                    max="100"
+                    readOnly
+                    disabled
                     value={formNilaiTka}
-                    onChange={(e) => setFormNilaiTka(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-slate-900"
+                    title="Nilai TKA dikelola oleh Administrator/Guru BK"
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-100 text-slate-500 cursor-not-allowed"
                   />
                 </div>
               </div>
