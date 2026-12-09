@@ -10,6 +10,7 @@ import { labelKepercayaan, type HasilPilihan, type OperatorRole, type ProfilSisw
 import { cariSiswaKalkulator, labelPrestasi } from "./profile-api";
 import { useProfilKalkulator } from "./use-student-profile";
 import { LiveHistory, LiveSimulator } from "./LiveAnalysis";
+import { CalculatorSkeleton, ProfileCardSkeleton } from "./CalculatorSkeleton";
 import {
   DAFTAR_PTN, DAFTAR_PRODI, KELAS_AKTIF, TAHUN_AKTIF, cariSiswa, hitung,
   infoProdi, listProdi, pilihanTersimpan, profilSiswa, rekapAdmin, riwayatSiswa,
@@ -407,7 +408,7 @@ export default function OperatorAnalysisCalculator({ role }: { role: OperatorRol
   const tabs: Tab[] = role === "admin" ? ["simulator", "riwayat", "rekap"] : ["simulator", "riwayat"];
   const perluSiswa = tab === "simulator" || tab === "riwayat";
 
-  if (!demo && isLoadingAuth) return <p role="status" className={PANEL}>Memuat sesi…</p>;
+  if (!demo && isLoadingAuth) return <CalculatorSkeleton showPicker />;
   if (!demo && !accountId) {
     return <section className={`${PANEL} grid gap-3`}>
       <p>Masuk dengan akun Admin atau Guru untuk membuka data siswa.</p>
@@ -416,7 +417,7 @@ export default function OperatorAnalysisCalculator({ role }: { role: OperatorRol
   }
 
   return (
-    <section className="grid gap-6" aria-labelledby="kalkulator-analisis-heading">
+    <section className="grid gap-6 animate-in fade-in duration-300" aria-labelledby="kalkulator-analisis-heading">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0 grow basis-[25rem]">
           <h2 id="kalkulator-analisis-heading" className="text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">Kalkulator Peluang Masuk</h2>
@@ -431,7 +432,7 @@ export default function OperatorAnalysisCalculator({ role }: { role: OperatorRol
       {perluSiswa && <StudentPicker key={accountId ?? "demo"} selected={selected}
         onSelect={(item) => setSelection({ accountId, siswa: item })} demo={demo} />}
       {perluSiswa && !selected && <p className="rounded-xl bg-purple-50 p-4 text-sm text-slate-700">Pilih siswa kelas 12 untuk melihat {tab === "riwayat" ? "riwayatnya" : "profil dan pilihan prodi"}.</p>}
-      {perluSiswa && loading && <p role="status" className={PANEL}>Memuat Data Siswa…</p>}
+      {perluSiswa && loading && <ProfileCardSkeleton />}
       {perluSiswa && error && <div role="alert" className={`${PANEL} grid gap-3`}>
         <p>Data siswa gagal diambil dari server.</p>
         <button type="button" onClick={retry} className={`${BUTTON} justify-self-start`}>Coba lagi</button>

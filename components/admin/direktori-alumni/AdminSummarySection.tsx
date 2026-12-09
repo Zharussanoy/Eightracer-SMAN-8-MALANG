@@ -70,7 +70,29 @@ export default function AdminSummarySection({
           )}
         </div>
       )}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+      {isLoading ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+          {Array.from({ length: 4 }).map((_, idx) => (
+            <div
+              key={`summary-skel-${idx}`}
+              className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col justify-between animate-pulse"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-2.5 flex-1">
+                  <div className="h-3 w-28 rounded bg-slate-200" />
+                  <div className="h-8 w-20 rounded-lg bg-purple-100" />
+                  <div className="h-3 w-32 rounded bg-slate-100" />
+                </div>
+                <div className="w-11 h-11 rounded-xl bg-purple-50 border border-purple-100 shrink-0" />
+              </div>
+              <div className="w-full bg-slate-100 h-1.5 rounded-full mt-4 overflow-hidden">
+                <div className="bg-purple-200 h-full w-2/3 rounded-full" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 animate-in fade-in duration-300">
         <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/90 shadow-2xs hover:shadow-md transition-shadow flex flex-col justify-between">
           <div className="flex items-start justify-between">
             <div>
@@ -171,6 +193,7 @@ export default function AdminSummarySection({
           </div>
         </div>
       </div>
+      )}
 
       <div className="p-4 sm:p-5 rounded-2xl bg-purple-50/70 border border-purple-200/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">

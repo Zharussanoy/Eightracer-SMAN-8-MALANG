@@ -102,6 +102,10 @@ export default function AdminAlumniTable({
     : hasLoadError
       ? "Data alumni belum dapat ditampilkan."
       : "Tidak ada data alumni yang cocok dengan pencarian atau filter.";
+  // Pagination States
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(50);
+
   // Filter States
   const [filterKategoriPt, setFilterKategoriPt] = useState<string>("SEMUA");
   const [filterKampus, setFilterKampus] = useState("SEMUA");
@@ -266,6 +270,30 @@ export default function AdminAlumniTable({
     filterKipk,
   ]);
 
+  const totalItems = filteredAlumni.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * pageSize;
+  const endIndex = Math.min(startIndex + pageSize, totalItems);
+  const paginatedAlumni = useMemo(
+    () => filteredAlumni.slice(startIndex, endIndex),
+    [filteredAlumni, startIndex, endIndex]
+  );
+
+  const pageNumbers = useMemo(() => {
+    if (totalPages <= 7) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1);
+    }
+    const pages: Array<number | "ellipsis"> = [1];
+    const left = Math.max(2, safePage - 1);
+    const right = Math.min(totalPages - 1, safePage + 1);
+    if (left > 2) pages.push("ellipsis");
+    for (let p = left; p <= right; p++) pages.push(p);
+    if (right < totalPages - 1) pages.push("ellipsis");
+    pages.push(totalPages);
+    return pages;
+  }, [totalPages, safePage]);
+
   const handleExportPDF = async () => {
     try {
       setIsExporting(true);
@@ -352,14 +380,20 @@ export default function AdminAlumniTable({
             <input
               type="text"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
               placeholder="Cari nama, NISN, kls, prodi..."
               className="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-[#5F089E]/20 focus:border-[#5F089E] transition-all"
             />
             {searchQuery && (
               <button
                 type="button"
-                onClick={() => setSearchQuery("")}
+                onClick={() => {
+                  setSearchQuery("");
+                  setCurrentPage(1);
+                }}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
               >
                 <X className="w-3.5 h-3.5" />
@@ -371,7 +405,10 @@ export default function AdminAlumniTable({
           <div>
             <select
               value={filterKategoriPt}
-              onChange={(e) => setFilterKategoriPt(e.target.value)}
+              onChange={(e) => {
+                setFilterKategoriPt(e.target.value);
+                setCurrentPage(1);
+              }}
               className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 text-slate-700 font-medium focus:outline-hidden focus:ring-2 focus:ring-[#5F089E]/20 focus:border-[#5F089E] transition-all cursor-pointer"
             >
               <option value="SEMUA">Kategori PT (Semua)</option>
@@ -390,6 +427,7 @@ export default function AdminAlumniTable({
               onChange={(val) => {
                 setFilterKampus(val);
                 setFilterProdi("SEMUA");
+                setCurrentPage(1);
               }}
               placeholder="Pilih Kampus (Semua)"
             />
@@ -400,7 +438,10 @@ export default function AdminAlumniTable({
             <SearchableSelect
               options={prodiOptions}
               value={filterProdi}
-              onChange={(val) => setFilterProdi(val)}
+              onChange={(val) => {
+                setFilterProdi(val);
+                setCurrentPage(1);
+              }}
               placeholder="Pilih Prodi (Semua)"
             />
           </div>
@@ -409,7 +450,10 @@ export default function AdminAlumniTable({
           <div>
             <select
               value={filterJalur}
-              onChange={(e) => setFilterJalur(e.target.value)}
+              onChange={(e) => {
+                setFilterJalur(e.target.value);
+                setCurrentPage(1);
+              }}
               className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 text-slate-700 font-medium focus:outline-hidden focus:ring-2 focus:ring-[#5F089E]/20 focus:border-[#5F089E] transition-all cursor-pointer"
             >
               {jalurOptions.map((opt) => (
@@ -424,7 +468,10 @@ export default function AdminAlumniTable({
           <div>
             <select
               value={filterKipk}
-              onChange={(e) => setFilterKipk(e.target.value)}
+              onChange={(e) => {
+                setFilterKipk(e.target.value);
+                setCurrentPage(1);
+              }}
               className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 text-slate-700 font-medium focus:outline-hidden focus:ring-2 focus:ring-[#5F089E]/20 focus:border-[#5F089E] transition-all cursor-pointer"
             >
               <option value="SEMUA">Status KIP-K (Semua)</option>
@@ -457,13 +504,27 @@ export default function AdminAlumniTable({
 
         {/* Mobile View (< md) */}
         <div className="md:hidden divide-y divide-slate-100">
-          {filteredAlumni.length === 0 ? (
+          {isLoading && filteredAlumni.length === 0 ? (
+            Array.from({ length: 4 }).map((_, i) => (
+              <div key={`mob-skel-${i}`} className="p-4 space-y-3 animate-pulse">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-5 h-5 rounded-full bg-purple-100" />
+                  <div className="space-y-1.5 flex-1">
+                    <div className="h-3.5 w-40 rounded bg-slate-200" />
+                    <div className="h-2.5 w-24 rounded bg-slate-100" />
+                  </div>
+                </div>
+                <div className="h-16 rounded-xl bg-purple-50/60" />
+              </div>
+            ))
+          ) : paginatedAlumni.length === 0 ? (
             <div className="py-12 text-center text-slate-400 font-medium text-xs px-4">
               {emptyMessage}
             </div>
           ) : (
-            filteredAlumni.map((alumni, idx) => {
+            paginatedAlumni.map((alumni, idx) => {
               const isSelected = selectedIds.includes(alumni.id);
+              const rowNum = startIndex + idx + 1;
               return (
                 <div
                   key={alumni.id}
@@ -485,7 +546,7 @@ export default function AdminAlumniTable({
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="w-5 h-5 rounded-full bg-slate-100 text-slate-700 font-bold text-[10px] flex items-center justify-center shrink-0">
-                            {idx + 1}
+                            {rowNum}
                           </span>
                           <h4 className="text-sm font-bold text-slate-900 leading-snug">
                             {alumni.nama}
@@ -639,7 +700,55 @@ export default function AdminAlumniTable({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-              {filteredAlumni.length === 0 ? (
+              {isLoading && filteredAlumni.length === 0 ? (
+                Array.from({ length: 6 }).map((_, i) => (
+                  <tr key={`desk-skel-${i}`} className="animate-pulse">
+                    {role === "admin" && (
+                      <td className="py-3.5 px-3 text-center">
+                        <div className="w-4 h-4 mx-auto rounded bg-slate-200" />
+                      </td>
+                    )}
+                    <td className="py-3.5 px-3 text-center">
+                      <div className="h-3 w-5 mx-auto rounded bg-slate-200" />
+                    </td>
+                    <td className="py-3.5 px-4 space-y-1.5">
+                      <div className="h-3.5 w-32 rounded bg-slate-200" />
+                      <div className="h-2.5 w-20 rounded bg-slate-100" />
+                    </td>
+                    <td className="py-3.5 px-3 text-center">
+                      <div className="h-5 w-12 mx-auto rounded bg-slate-100" />
+                    </td>
+                    <td className="py-3.5 px-4 space-y-1.5">
+                      <div className="h-3.5 w-28 rounded bg-slate-200" />
+                      <div className="h-2.5 w-10 rounded bg-purple-100" />
+                    </td>
+                    <td className="py-3.5 px-4 space-y-1.5">
+                      <div className="h-3.5 w-40 rounded bg-slate-200" />
+                      <div className="h-2.5 w-24 rounded bg-purple-100" />
+                    </td>
+                    <td className="py-3.5 px-3 text-center">
+                      <div className="h-3.5 w-10 mx-auto rounded bg-slate-200" />
+                    </td>
+                    <td className="py-3.5 px-3 text-center">
+                      <div className="h-5 w-12 mx-auto rounded-full bg-slate-100" />
+                    </td>
+                    <td className="py-3.5 px-3 text-center">
+                      <div className="h-6 w-6 mx-auto rounded-full bg-purple-100" />
+                    </td>
+                    <td className="py-3.5 px-3 text-center">
+                      <div className="h-5 w-14 mx-auto rounded bg-purple-100" />
+                    </td>
+                    <td className="py-3.5 px-3 text-center">
+                      <div className="h-6 w-20 mx-auto rounded-lg bg-purple-100" />
+                    </td>
+                    {role === "admin" && (
+                      <td className="py-3.5 px-3 text-center">
+                        <div className="h-5 w-12 mx-auto rounded bg-slate-100" />
+                      </td>
+                    )}
+                  </tr>
+                ))
+              ) : paginatedAlumni.length === 0 ? (
                 <tr>
                   <td
                     colSpan={role === "admin" ? 12 : 11}
@@ -649,8 +758,9 @@ export default function AdminAlumniTable({
                   </td>
                 </tr>
               ) : (
-                filteredAlumni.map((alumni, idx) => {
+                paginatedAlumni.map((alumni, idx) => {
                   const isSelected = selectedIds.includes(alumni.id);
+                  const rowNum = startIndex + idx + 1;
                   return (
                     <tr
                       key={alumni.id}
@@ -669,7 +779,7 @@ export default function AdminAlumniTable({
                       )}
 
                       <td className="py-3 px-3 text-center font-bold text-slate-600 text-xs">
-                        {idx + 1}
+                        {rowNum}
                       </td>
 
                       <td className="py-3 px-4">
@@ -805,33 +915,69 @@ export default function AdminAlumniTable({
 
         {/* Footer Pagination */}
         <div className="px-4 py-3.5 bg-slate-50/70 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
-          <span>
-            Menampilkan{filteredAlumni.length} dari {alumniList.length} total data alumni
-          </span>
+          <div className="flex flex-wrap items-center gap-3">
+            <span>
+              {totalItems === 0
+                ? "Menampilkan 0 alumni"
+                : `Menampilkan ${startIndex + 1}–${endIndex} dari ${totalItems} alumni`}
+            </span>
+            <label className="inline-flex items-center gap-1.5 text-slate-600 font-medium">
+              <span>Baris:</span>
+              <select
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setCurrentPage(1);
+                }}
+                aria-label="Jumlah baris per halaman"
+                className="px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 font-bold text-xs focus:outline-hidden focus:ring-2 focus:ring-[#5F089E]/20 focus:border-[#5F089E] cursor-pointer"
+              >
+                <option value={25}>25</option>
+                <option value={50}>50</option>
+                <option value={100}>100</option>
+              </select>
+            </label>
+          </div>
           <div className="flex items-center gap-1">
             <button
               type="button"
-              className="p-1.5 rounded-lg border border-slate-200 text-slate-400 hover:text-slate-600 hover:bg-white disabled:opacity-40"
-              disabled
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              disabled={safePage <= 1}
+              aria-label="Halaman sebelumnya"
+              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-purple-50 hover:text-[#5F089E] disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer font-semibold"
             >
               <ChevronLeft className="w-4 h-4" />
+              <span className="hidden sm:inline">Sebelumnya</span>
             </button>
+            {pageNumbers.map((page, index) =>
+              page === "ellipsis" ? (
+                <span key={`ellipsis-${index}`} className="px-1.5 text-slate-400 select-none">
+                  …
+                </span>
+              ) : (
+                <button
+                  key={page}
+                  type="button"
+                  onClick={() => setCurrentPage(page)}
+                  aria-current={page === safePage ? "page" : undefined}
+                  className={`min-w-7 h-7 px-2 rounded-lg font-bold text-xs flex items-center justify-center transition-colors cursor-pointer ${
+                    page === safePage
+                      ? "bg-[#5F089E] text-white shadow-2xs"
+                      : "hover:bg-purple-50 text-slate-600 hover:text-[#5F089E]"
+                  }`}
+                >
+                  {page}
+                </button>
+              )
+            )}
             <button
               type="button"
-              className="w-7 h-7 rounded-lg bg-[#5F089E] text-white font-bold text-xs flex items-center justify-center shadow-2xs"
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              disabled={safePage >= totalPages}
+              aria-label="Halaman berikutnya"
+              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-purple-50 hover:text-[#5F089E] disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer font-semibold"
             >
-              1
-            </button>
-            <button
-              type="button"
-              className="w-7 h-7 rounded-lg hover:bg-slate-200 text-slate-600 font-bold text-xs flex items-center justify-center transition-colors"
-            >
-              2
-            </button>
-            <button
-              type="button"
-              className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-white transition-colors"
-            >
+              <span className="hidden sm:inline">Berikutnya</span>
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>

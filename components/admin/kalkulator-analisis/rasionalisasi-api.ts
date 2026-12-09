@@ -77,7 +77,14 @@ export interface MapelPendukung {
   nama_mapel: string;
 }
 
+const CATALOG_CACHE_TTL_MS = 120_000;
+let kampusCache: { expiresAt: number; data: PerguruanTinggi[] } | null = null;
+const prodiCache = new Map<number, { expiresAt: number; data: ProgramStudi[] }>();
+
 export async function daftarKampus(signal: AbortSignal): Promise<PerguruanTinggi[]> {
+  if (kampusCache && kampusCache.expiresAt > Date.now()) {
+    return kampusCache.data;
+  }
   const kampus: PerguruanTinggi[] = [];
   let halaman = 1;
   let halamanTerakhir = 1;
@@ -90,14 +97,20 @@ export async function daftarKampus(signal: AbortSignal): Promise<PerguruanTinggi
     halamanTerakhir = meta.last_page;
     halaman += 1;
   } while (halaman <= halamanTerakhir);
+  kampusCache = { expiresAt: Date.now() + CATALOG_CACHE_TTL_MS, data: kampus };
   return kampus;
 }
 
 export async function daftarProdi(kampusId: number, signal: AbortSignal): Promise<ProgramStudi[]> {
+  const cached = prodiCache.get(kampusId);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.data;
+  }
   const { data } = await apiFetch<{ data: ProgramStudi[] }>(
     `/prodi?perguruan_tinggi_id=${kampusId}`,
     { signal, cache: "no-store" },
   );
+  prodiCache.set(kampusId, { expiresAt: Date.now() + CATALOG_CACHE_TTL_MS, data });
   return data;
 }
 

@@ -1,5 +1,9 @@
-import { apiFetch } from "@/lib/api";
+import { apiFetch, getToken } from "@/lib/api";
 import type { PrestasiSiswa, ProfilSiswa, SiswaRingkas } from "./calculator";
+
+const PROFILE_CACHE_TTL_MS = 60_000;
+const profileCache = new Map<string, { expiresAt: number; data: ProfilSiswa }>();
+const searchCache = new Map<string, { expiresAt: number; data: { data: SiswaRingkas[]; kelas: string[] } }>();
 
 type ApiNumber = number | string | null;
 
@@ -55,13 +59,19 @@ export function labelPrestasi(prestasi: PrestasiSiswa): string {
 }
 
 export async function getProfilSiswa(signal: AbortSignal, siswaId?: number): Promise<ProfilSiswa> {
+  const cacheKey = `${getToken() ?? "anon"}:${siswaId ?? "sendiri"}`;
+  const cached = profileCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.data;
+  }
+
   const path = siswaId === undefined ? "/rasionalisasi/profil" : `/rasionalisasi/profil?siswa_id=${siswaId}`;
   const { data } = await apiFetch<{ data: ApiProfilSiswa }>(path, { signal, cache: "no-store" });
   if (!Number.isSafeInteger(data.siswa_id) || data.siswa_id <= 0 ||
       (siswaId !== undefined && data.siswa_id !== siswaId)) {
     throw new Error("Identitas profil siswa tidak cocok.");
   }
-  return {
+  const mapped: ProfilSiswa = {
     ...mapSiswa(data),
     rata_rapor_semester_1_5: angka(data.rata_rapor_semester_1_5),
     rata_per_semester: Array.from({ length: 5 }, (_, index) => angka(data.rata_per_semester?.[index])),
@@ -75,6 +85,8 @@ export async function getProfilSiswa(signal: AbortSignal, siswaId?: number): Pro
       tahun: angka(item.tahun),
     })).filter((item) => labelPrestasi(item)),
   };
+  profileCache.set(cacheKey, { expiresAt: Date.now() + PROFILE_CACHE_TTL_MS, data: mapped });
+  return mapped;
 }
 
 export async function cariSiswaKalkulator(search: string, kelas: string, signal: AbortSignal) {
@@ -82,8 +94,16 @@ export async function cariSiswaKalkulator(search: string, kelas: string, signal:
   if (search) query.set("search", search);
   if (kelas) query.set("kelas", kelas);
   const suffix = query.size ? `?${query}` : "";
+  const cacheKey = `${getToken() ?? "anon"}:${suffix}`;
+  const cached = searchCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.data;
+  }
+
   const result = await apiFetch<{ data: ApiSiswaRingkas[]; kelas: string[] }>(
     `/rasionalisasi/siswa${suffix}`, { signal, cache: "no-store" },
   );
-  return { data: result.data.map(mapSiswa), kelas: result.kelas };
+  const mapped = { data: result.data.map(mapSiswa), kelas: result.kelas };
+  searchCache.set(cacheKey, { expiresAt: Date.now() + PROFILE_CACHE_TTL_MS, data: mapped });
+  return mapped;
 }

@@ -19,11 +19,10 @@ import {
   AlumniItem,
 } from "@/components/admin/direktori-alumni/types";
 import { INITIAL_ALUMNI } from "@/components/admin/direktori-alumni/mockData";
-import { api } from "@/lib/api";
 import {
-  mapApiAlumniToItem,
+  fetchAlumniDirectory,
+  fetchAlumniStatistik,
   type ApiAlumniFilterOptions,
-  type ApiAlumniPage,
   type ApiAlumniStatistik,
 } from "@/lib/alumni";
 import { FormDataPendataan } from "@/types/user";
@@ -31,31 +30,6 @@ import { mapPendataanToItem, normalizePendataan, pendataanStorageKey, upsertPend
 import { useUser } from "@/context/UserContext";
 import { peranOperator } from "@/components/admin/kalkulator-analisis/calculator";
 import { bisaBukaKalkulatorSiswa } from "@/components/admin/kalkulator-analisis/student-model";
-
-interface DirectoryFetchResult {
-  items: AlumniItem[];
-  total: number;
-  filterOptions: ApiAlumniFilterOptions | null;
-}
-
-async function fetchDirectory(signal: AbortSignal): Promise<DirectoryFetchResult> {
-  const loadPage = (page: number) =>
-    api.get<ApiAlumniPage>("/alumni", { query: { per_page: 250, page }, signal });
-  const firstPage = await loadPage(1);
-  const rows = [...firstPage.data];
-
-  for (let page = 2; page <= firstPage.meta.last_page; page++) {
-    const result = await loadPage(page);
-    rows.push(...result.data);
-  }
-
-  const items = [...new Map(rows.map((row) => [row.id, mapApiAlumniToItem(row)])).values()];
-  return {
-    items,
-    total: firstPage.meta.total ?? items.length,
-    filterOptions: firstPage.filter_options ?? null,
-  };
-}
 
 // B3 records remain local until a backend write contract is available.
 function withSavedPendataan(items: AlumniItem[], userId: string): AlumniItem[] {
@@ -124,19 +98,28 @@ function AlumniPageContent() {
   const [isLoadingAlumni, setIsLoadingAlumni] = useState(true);
   const [alumniLoadError, setAlumniLoadError] = useState(false);
   const [alumniRefresh, setAlumniRefresh] = useState(0);
+  const [hasVisitedStrategy, setHasVisitedStrategy] = useState(
+    () => activeTab === "AI Strategi Jurusan"
+  );
+
+  useEffect(() => {
+    if (activeTab === "AI Strategi Jurusan" && !hasVisitedStrategy) {
+      const t = setTimeout(() => setHasVisitedStrategy(true), 0);
+      return () => clearTimeout(t);
+    }
+  }, [activeTab, hasVisitedStrategy]);
 
   useEffect(() => {
     const controller = new AbortController();
+    const forceRefresh = alumniRefresh > 0;
     const timer = setTimeout(async () => {
       setIsLoadingAlumni(true);
       setAlumniLoadError(false);
       try {
         if (process.env.NEXT_PUBLIC_API_URL) {
           const [dirResult, statResult] = await Promise.all([
-            fetchDirectory(controller.signal),
-            api
-              .get<ApiAlumniStatistik>("/alumni/statistik", { signal: controller.signal })
-              .catch(() => null),
+            fetchAlumniDirectory(controller.signal, forceRefresh),
+            fetchAlumniStatistik(controller.signal, forceRefresh).catch(() => null),
           ]);
           if (!controller.signal.aborted) {
             const merged = withSavedPendataan(dirResult.items, currentUser.id);
@@ -302,10 +285,14 @@ function AlumniPageContent() {
           />
         )}
 
-        {/* Konten Tab 3: AI Strategi Jurusan */}
-        {activeTab === "AI Strategi Jurusan" && (showStudentCalculator
-          ? <StudentAnalysisCalculator />
-          : <AdminAiStrategiSection key={currentUser.id} operatorRole={operatorRole} />)}
+        {/* Konten Tab 3: AI Strategi Jurusan (tetap ter-mount setelah dikunjungi agar perpindahan tab instan) */}
+        {(activeTab === "AI Strategi Jurusan" || hasVisitedStrategy) && canViewStrategyTab && (
+          <div hidden={activeTab !== "AI Strategi Jurusan"}>
+            {showStudentCalculator
+              ? <StudentAnalysisCalculator />
+              : <AdminAiStrategiSection key={currentUser.id} operatorRole={operatorRole} />}
+          </div>
+        )}
 
         {/* Konten Tab 4: Formulir Pendataan Mandiri (Khusus Alumni & Admin) */}
         {activeTab === "Formulir Pendataan" && (

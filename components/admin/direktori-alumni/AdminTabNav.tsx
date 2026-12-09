@@ -61,7 +61,11 @@ export default function AdminTabNav({
               : "bg-slate-100 text-slate-600"
           }`}
         >
-          {isLoadingAlumni ? "…" : alumniCount.toLocaleString("id-ID")}
+          {isLoadingAlumni ? (
+            <span className="inline-block w-5 h-2.5 rounded-full bg-purple-200/80 animate-pulse align-middle" />
+          ) : (
+            alumniCount.toLocaleString("id-ID")
+          )}
         </span>
       </button>
 

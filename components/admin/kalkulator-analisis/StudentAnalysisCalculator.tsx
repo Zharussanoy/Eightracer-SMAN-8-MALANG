@@ -6,6 +6,7 @@ import { lazy, Suspense, useState, type ReactNode } from "react";
 import { useUser } from "@/context/UserContext";
 import { useLoginHref } from "@/lib/useLoginHref";
 import { LiveHistory, LiveSimulator } from "./LiveAnalysis";
+import { CalculatorSkeleton } from "./CalculatorSkeleton";
 import { labelPrestasi } from "./profile-api";
 import { bisaBukaKalkulatorSiswa, kunciRiwayatContoh, profilDariAkun, type ProfilSendiri } from "./student-model";
 import { useProfilKalkulator } from "./use-student-profile";
@@ -65,7 +66,7 @@ function ProfilCard({ profil }: { profil: ProfilSendiri }) {
 
 function StudentView({ profil, historyKey }: { profil: ProfilSendiri; historyKey?: string }) {
   const [tab, setTab] = useState<"simulator" | "riwayat">("simulator");
-  return <section className="grid gap-6" aria-labelledby="kalkulator-siswa-heading">
+  return <section className="grid gap-6 animate-in fade-in duration-300" aria-labelledby="kalkulator-siswa-heading">
     <div className="flex flex-wrap items-center justify-between gap-4">
       <div>
         <h2 id="kalkulator-siswa-heading" className="text-2xl font-extrabold text-slate-950 sm:text-3xl">Kalkulator Peluang Masuk</h2>
@@ -100,7 +101,7 @@ export default function StudentAnalysisCalculator() {
     : null;
   const { profile, loading, error, retry } = useProfilKalkulator(accountId);
 
-  if (isLoadingAuth || loading) return <p role="status" className={PANEL}>Memuat profil siswa…</p>;
+  if (isLoadingAuth || loading) return <CalculatorSkeleton />;
   if (!isStudent || (!accountId && !demo)) {
     return <div className={`${PANEL} grid gap-3`}>
       <p>Masuk dengan akun siswa untuk membuka kalkulator.</p>
