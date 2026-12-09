@@ -186,7 +186,12 @@ export default function ManajemenMasterProdi() {
   const fetchProdiList = async (page = 1) => {
     try {
       setIsLoadingProdi(true);
-      const params: any = { page };
+      const params: {
+        page?: number;
+        nama_prodi?: string;
+        kelompok_rumpun?: string;
+        kode_riasec?: string;
+      } = { page };
       if (searchProdi.trim()) params.nama_prodi = searchProdi.trim();
       if (filterRumpun !== "SEMUA") params.kelompok_rumpun = filterRumpun;
       if (filterRiasec !== "SEMUA") params.kode_riasec = filterRiasec;
@@ -201,8 +206,8 @@ export default function ManajemenMasterProdi() {
         });
         setCurrentPage(res.data.current_page);
       }
-    } catch (err: any) {
-      console.warn("Gagal mengambil data prodi dari backend:", err?.message);
+    } catch (err: unknown) {
+      console.warn("Gagal mengambil data prodi dari backend:", err instanceof Error ? err.message : err);
     } finally {
       setIsLoadingProdi(false);
     }
@@ -219,20 +224,24 @@ export default function ManajemenMasterProdi() {
       if (res?.data && Array.isArray(res.data)) {
         setPtnList(res.data);
       }
-    } catch (err: any) {
-      console.warn("Gagal mengambil data PTN:", err?.message);
+    } catch (err: unknown) {
+      console.warn("Gagal mengambil data PTN:", err instanceof Error ? err.message : err);
     } finally {
       setIsLoadingPtn(false);
     }
   };
 
   useEffect(() => {
-    fetchProdiList(1);
+    Promise.resolve().then(() => {
+      fetchProdiList(1);
+    });
   }, [filterRumpun, filterRiasec]);
 
   useEffect(() => {
     if (activeTab === "ptn") {
-      fetchPtnList();
+      Promise.resolve().then(() => {
+        fetchPtnList();
+      });
     }
   }, [activeTab]);
 
@@ -313,8 +322,8 @@ export default function ManajemenMasterProdi() {
 
       setIsModalOpen(false);
       fetchProdiList(currentPage);
-    } catch (err: any) {
-      setFormError(err?.message || "Gagal menyimpan data program studi ke backend.");
+    } catch (err: unknown) {
+      setFormError((err instanceof Error ? err.message : null) || "Gagal menyimpan data program studi ke backend.");
     } finally {
       setIsSubmitting(false);
     }
@@ -331,10 +340,10 @@ export default function ManajemenMasterProdi() {
       });
       setDeletingProdi(null);
       fetchProdiList(currentPage);
-    } catch (err: any) {
+    } catch (err: unknown) {
       setNotification({
         type: "error",
-        message: err?.message || "Gagal menghapus program studi dari database.",
+        message: (err instanceof Error ? err.message : null) || "Gagal menghapus program studi dari database.",
       });
     } finally {
       setIsDeleting(false);
@@ -352,10 +361,10 @@ export default function ManajemenMasterProdi() {
           res?.message ||
           "Kalkulasi daya tampung dan kuota eligibilitas SNBP berhasil disinkronkan!",
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       setNotification({
         type: "error",
-        message: err?.message || "Terjadi kesalahan saat menyinkronkan kuota SNBP.",
+        message: (err instanceof Error ? err.message : null) || "Terjadi kesalahan saat menyinkronkan kuota SNBP.",
       });
     } finally {
       setIsSyncingKuota(false);

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { KarakteristikProfileSummary, KARAKTERISTIK_SUMMARY } from "./mockDataSiswa";
 import { Check, User } from "lucide-react";
 
@@ -17,12 +18,24 @@ export default function KarakteristikProfileCard({ summary }: KarakteristikProfi
 
         <div className="flex items-start gap-4">
 
-          <div className="w-[76px] h-[90px] rounded-[10px] border-2 border-dashed border-[#DECFE8] bg-white flex flex-col items-center justify-center text-slate-300 shrink-0 shadow-2xs">
-            <User className="w-6 h-6 text-slate-300 stroke-[1.5]" />
-            <span className="text-[9px] text-slate-400 mt-1 font-medium tracking-wide">
-              Foto Siswa
-            </span>
-          </div>
+          {data.fotoUrl ? (
+            <div className="w-[76px] aspect-[3/4] relative overflow-hidden rounded-[10px] border border-[#DECFE8] bg-white shrink-0 shadow-2xs">
+              <Image
+                src={data.fotoUrl}
+                alt={data.nama}
+                fill
+                sizes="76px"
+                className="object-cover object-top"
+              />
+            </div>
+          ) : (
+            <div className="w-[76px] aspect-[3/4] rounded-[10px] border-2 border-dashed border-[#DECFE8] bg-white flex flex-col items-center justify-center text-slate-300 shrink-0 shadow-2xs">
+              <User className="w-6 h-6 text-slate-300 stroke-[1.5]" />
+              <span className="text-[9px] text-slate-400 mt-1 font-medium tracking-wide">
+                Foto 3:4
+              </span>
+            </div>
+          )}
 
 
           <div className="flex flex-col justify-center min-w-0 flex-1 pt-1">

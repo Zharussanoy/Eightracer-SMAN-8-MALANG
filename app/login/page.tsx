@@ -50,18 +50,18 @@ function LoginPageContent() {
       const rect = submitBtnRef.current?.getBoundingClientRect();
       const origin: PortalOrigin = rect
         ? {
-            x: rect.left + rect.width / 2,
-            y: rect.top + rect.height / 2,
-          }
+          x: rect.left + rect.width / 2,
+          y: rect.top + rect.height / 2,
+        }
         : {
-            x: typeof window !== 'undefined' ? window.innerWidth / 2 : 0,
-            y: typeof window !== 'undefined' ? window.innerHeight / 2 : 0,
-          };
+          x: typeof window !== 'undefined' ? window.innerWidth / 2 : 0,
+          y: typeof window !== 'undefined' ? window.innerHeight / 2 : 0,
+        };
 
       const queryRedirect = getSafeRedirectPath(
         searchParams.get('redirect') ??
-          searchParams.get('callbackUrl') ??
-          searchParams.get('next')
+        searchParams.get('callbackUrl') ??
+        searchParams.get('next')
       );
       const storedRedirect = consumeIntendedRedirect();
       const candidateRedirect = queryRedirect ?? storedRedirect;

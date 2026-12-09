@@ -1,7 +1,7 @@
 "use client";
 
 import { useUser } from "@/context/UserContext";
-import { alumniAdminService, benchmarkService } from "@/services/b2";
+import { alumniAdminService, benchmarkService, type BenchmarkAlumniResponse } from "@/services/b2";
 import { AlertCircle, CheckCircle2, ChevronDown, Download, Filter, Loader2, RotateCcw, Search, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
@@ -106,8 +106,8 @@ export default function PerbandinganNilai() {
   const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
 
-
-  const [benchmarkData, setBenchmarkData] = useState<any>(null);
+  // Live Backend State
+  const [benchmarkData, setBenchmarkData] = useState<BenchmarkAlumniResponse | null>(null);
   const [alumniList, setAlumniList] = useState<AlumniRow[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingAlumni, setIsLoadingAlumni] = useState(false);
@@ -143,11 +143,12 @@ export default function PerbandinganNilai() {
           message: `Analisis perbandingan live berhasil dihitung! Ditemukan ${total} alumni pembanding untuk target "${targetProdi}" di "${targetPtn}".`,
         });
       }
-    } catch (err: any) {
-      console.warn("Backend benchmark alumni (fallback):", err?.message);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : null;
+      console.warn("Backend benchmark alumni (fallback):", msg);
       setNotification({
         type: "error",
-        message: err?.message || "Gagal memuat analisis perbandingan dari backend.",
+        message: msg || "Gagal memuat analisis perbandingan dari backend.",
       });
     } finally {
       setIsLoading(false);
@@ -243,8 +244,10 @@ export default function PerbandinganNilai() {
   };
 
   useEffect(() => {
-    fetchBenchmark(programStudi, ptnTarget);
-    fetchAlumniList();
+    Promise.resolve().then(() => {
+      fetchBenchmark(programStudi, ptnTarget);
+      fetchAlumniList();
+    });
   }, [currentUser]);
 
   // Gabungan opsi PTN & Prodi untuk dropdown filter
@@ -370,13 +373,17 @@ export default function PerbandinganNilai() {
   // ── Data Grafik Rincian Mata Pelajaran ──
   const grafikItems: MataPelajaranBar[] =
     benchmarkData?.gap_analisis?.rincian_per_mapel &&
-      benchmarkData.gap_analisis.rincian_per_mapel.length > 0
-      ? benchmarkData.gap_analisis.rincian_per_mapel.map((m: any) => ({
-        nama: m.nama_mapel,
-        nilaiku: Number(m.nilai_siswa) || 0,
-        nilaiAlumni: Number(m.rata_rata_alumni) || 0,
-        maxNilai: 100,
-      }))
+    benchmarkData.gap_analisis.rincian_per_mapel.length > 0
+      ? benchmarkData.gap_analisis.rincian_per_mapel.map((m: {
+          nama_mapel: string;
+          nilai_siswa: number | string;
+          rata_rata_alumni: number | string | null;
+        }) => ({
+          nama: m.nama_mapel,
+          nilaiku: Number(m.nilai_siswa) || 0,
+          nilaiAlumni: Number(m.rata_rata_alumni) || 0,
+          maxNilai: 100,
+        }))
       : DATA_GRAFIK;
 
   return (

@@ -31,6 +31,7 @@ import {
   importExcelService,
   ImportExcelResult,
   siswaAdminService,
+  type SiswaAdminRecord,
 } from "@/services/b2";
 import {
   getImportConfig,
@@ -47,9 +48,103 @@ export default function InputDataAkademikSiswa({ siswaId }: Props) {
   const siswa: SiswaDataItem | undefined = DATA_MANAJEMEN_SISWA.find((s) => s.id === siswaId);
   const rawAkademik: AkademikDataItem | undefined = DUMMY_AKADEMIK_DATA[siswaId];
 
-  const [liveSiswa, setLiveSiswa] = useState<any | null>(null);
+  const [liveSiswa, setLiveSiswa] = useState<SiswaAdminRecord | null>(null);
   const [isLoadingSiswa, setIsLoadingSiswa] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+
+  // Edit Biodata & Kelas Siswa oleh Admin (PUT /v1/admin/siswa/{id})
+  const [biodataForm, setBiodataForm] = useState({
+    nama_lengkap: "",
+    nisn: "",
+    nis: "",
+    jenis_kelamin: "L" as "L" | "P",
+    kelas: "",
+  });
+  const [isSavingBiodata, setIsSavingBiodata] = useState(false);
+  const [biodataSuccessMsg, setBiodataSuccessMsg] = useState<string | null>(null);
+  const [biodataErrorMsg, setBiodataErrorMsg] = useState<string | null>(null);
+
+  const handleSaveBiodata = async () => {
+    setBiodataErrorMsg(null);
+    setBiodataSuccessMsg(null);
+
+    if (!biodataForm.nama_lengkap.trim() || !biodataForm.nisn.trim()) {
+      setBiodataErrorMsg("Nama lengkap dan NISN wajib diisi.");
+      return;
+    }
+
+    try {
+      setIsSavingBiodata(true);
+      const res = await siswaAdminService.update(siswaId, {
+        nama_lengkap: biodataForm.nama_lengkap.trim(),
+        nisn: biodataForm.nisn.trim(),
+        nis: biodataForm.nis.trim() || null,
+        jenis_kelamin: biodataForm.jenis_kelamin,
+        kelas: biodataForm.kelas.trim() || null,
+      });
+      if (res?.data) {
+        setLiveSiswa(res.data);
+      }
+      setBiodataSuccessMsg(res?.message || "Biodata dan kelas siswa berhasil diperbarui.");
+      setTimeout(() => setBiodataSuccessMsg(null), 4000);
+    } catch (err: unknown) {
+      setBiodataErrorMsg(
+        (err instanceof Error ? err.message : null) ||
+          "Gagal memperbarui biodata dan kelas siswa."
+      );
+    } finally {
+      setIsSavingBiodata(false);
+    }
+  };
+
+  // Upload Pas Foto Siswa Khusus Admin (POST /v1/admin/siswa/{id}/foto)
+  const [fotoUrlOverride, setFotoUrlOverride] = useState<string | null>(null);
+  const [isUploadingFoto, setIsUploadingFoto] = useState(false);
+  const [fotoUploadError, setFotoUploadError] = useState<string | null>(null);
+  const [fotoUploadSuccess, setFotoUploadSuccess] = useState<string | null>(null);
+
+  const activeFotoUrl = fotoUrlOverride || liveSiswa?.foto_profil_url || null;
+
+  const handleUploadFotoSiswa = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    setFotoUploadError(null);
+    setFotoUploadSuccess(null);
+
+    const allowedTypes = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
+    if (!allowedTypes.includes(file.type)) {
+      setFotoUploadError("Format foto tidak valid. Gunakan format JPG, PNG, atau WEBP.");
+      return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      setFotoUploadError("Ukuran file melebihi 2 MB. Kompres foto terlebih dahulu.");
+      return;
+    }
+
+    try {
+      setIsUploadingFoto(true);
+      const res = await siswaAdminService.uploadFoto(siswaId, file);
+      const newUrl = res?.data?.foto_profil_url;
+      if (newUrl) {
+        setFotoUrlOverride(newUrl);
+        setLiveSiswa((prev) => (prev ? { ...prev, foto_profil_url: newUrl } : prev));
+      } else {
+        setFotoUrlOverride(URL.createObjectURL(file));
+      }
+      setFotoUploadSuccess(res?.message || "Pas foto siswa berhasil diunggah dan diperbarui.");
+      setTimeout(() => setFotoUploadSuccess(null), 4500);
+    } catch (err: unknown) {
+      setFotoUploadError(
+        (err instanceof Error ? err.message : null) ||
+          "Gagal mengunggah pas foto siswa ke server."
+      );
+    } finally {
+      setIsUploadingFoto(false);
+    }
+  };
 
   // Live Import Massal Excel Siswa & Nilai
   const fileImportRef = useRef<HTMLInputElement>(null);
@@ -330,8 +425,8 @@ export default function InputDataAkademikSiswa({ siswaId }: Props) {
         rincian_gagal: [],
       });
       if (fetchData) await fetchData();
-    } catch (err: any) {
-      setImportError(err?.message || "Terjadi kesalahan saat memproses impor berkas CSV.");
+    } catch (err: unknown) {
+      setImportError((err instanceof Error ? err.message : null) || "Terjadi kesalahan saat memproses impor berkas CSV.");
     } finally {
       setIsImporting(false);
     }
@@ -355,7 +450,14 @@ export default function InputDataAkademikSiswa({ siswaId }: Props) {
     initialsBg: "#E0D7F5",
     nama: liveSiswa?.nama_lengkap || siswa?.nama || "Siswa",
     nisn: liveSiswa?.nisn || siswa?.nisn || "-",
-    kelas: liveSiswa?.riwayat_kelas?.[0]?.kelas?.nama_kelas || siswa?.kelas || "XII",
+    kelas:
+      biodataForm.kelas.trim() ||
+      (liveSiswa?.riwayat_kelas && liveSiswa.riwayat_kelas.length > 0
+        ? liveSiswa.riwayat_kelas[liveSiswa.riwayat_kelas.length - 1]?.kelas?.nama_kelas ||
+          liveSiswa.riwayat_kelas[0]?.kelas?.nama_kelas
+        : undefined) ||
+      siswa?.kelas ||
+      "-",
     gender: liveSiswa?.jenis_kelamin === "L" ? "Laki-laki" : liveSiswa?.jenis_kelamin === "P" ? "Perempuan" : siswa?.gender || "Laki-laki",
     statusKelengkapan: siswa?.statusKelengkapan || "Lengkap",
     kelengkapanDetail: siswa?.kelengkapanDetail || "(100%)",
@@ -517,11 +619,29 @@ export default function InputDataAkademikSiswa({ siswaId }: Props) {
 
       if (resSiswa?.data) {
         setLiveSiswa(resSiswa.data);
+        const s = resSiswa.data;
+        const rkList = s.riwayat_kelas || [];
+        const latestKelas =
+          rkList.length > 0
+            ? rkList[rkList.length - 1]?.kelas?.nama_kelas || rkList[0]?.kelas?.nama_kelas || ""
+            : "";
+        setBiodataForm({
+          nama_lengkap: s.nama_lengkap || "",
+          nisn: s.nisn || "",
+          nis: s.nis || "",
+          jenis_kelamin: s.jenis_kelamin === "P" ? "P" : "L",
+          kelas: latestKelas,
+        });
       }
 
       if (resAkademik?.data?.nilai_rapor && resAkademik.data.nilai_rapor.length > 0) {
-        const grouped: Record<string, any> = {};
-        resAkademik.data.nilai_rapor.forEach((nr: any) => {
+        const grouped: Record<string, NilaiRapor & { mata_pelajaran_id?: number }> = {};
+        resAkademik.data.nilai_rapor.forEach((nr: {
+          mata_pelajaran?: { nama_mata_pelajaran?: string; nama_mapel?: string };
+          mata_pelajaran_id?: number;
+          semester?: number | string;
+          nilai_akhir?: number | string;
+        }) => {
           const mapelName =
             nr.mata_pelajaran?.nama_mata_pelajaran ||
             nr.mata_pelajaran?.nama_mapel ||
@@ -535,7 +655,7 @@ export default function InputDataAkademikSiswa({ siswaId }: Props) {
             };
           }
           const semKey = `s${nr.semester}` as "s1" | "s2" | "s3" | "s4" | "s5";
-          grouped[mapelName].semester[semKey] = parseFloat(nr.nilai_akhir);
+          grouped[mapelName].semester[semKey] = parseFloat(String(nr.nilai_akhir ?? 0));
         });
         setNilaiRaporList(Object.values(grouped));
       }
@@ -559,9 +679,9 @@ export default function InputDataAkademikSiswa({ siswaId }: Props) {
       // Sinkronisasi data Presensi / Kehadiran dari backend
       const presensiList = resAkademik?.data?.presensi || resAkademik?.data?.rekap_presensi;
       if (Array.isArray(presensiList) && presensiList.length > 0) {
-        const semMap: Record<number, any> = {};
-        presensiList.forEach((r: any) => {
-          semMap[r.semester] = r;
+        const semMap: Record<number, { semester?: number; persentase_kehadiran?: number; jumlah_sakit?: number; jumlah_izin?: number; jumlah_alpa?: number }> = {};
+        presensiList.forEach((r: { semester?: number; persentase_kehadiran?: number; jumlah_sakit?: number; jumlah_izin?: number; jumlah_alpa?: number }) => {
+          if (r.semester !== undefined) semMap[r.semester] = r;
         });
         setKehadiranForm({
           semester1: semMap[1]?.persentase_kehadiran ? `${semMap[1].persentase_kehadiran}%` : "97%",
@@ -577,7 +697,14 @@ export default function InputDataAkademikSiswa({ siswaId }: Props) {
 
       // Sinkronisasi data Catatan Karakter dari backend
       if (resAkademik?.data?.catatan_karakter && resAkademik.data.catatan_karakter.length > 0) {
-        const mappedCatatan: CatatanKarakter[] = resAkademik.data.catatan_karakter.map((ck: any) => ({
+        const mappedCatatan: CatatanKarakter[] = resAkademik.data.catatan_karakter.map((ck: {
+          id: number | string;
+          tanggal_pencatatan?: string;
+          semester?: number;
+          jenis_catatan?: string;
+          deskripsi?: string;
+          poin_disiplin?: number;
+        }) => ({
           id: String(ck.id),
           tanggal: ck.tanggal_pencatatan ? ck.tanggal_pencatatan.slice(0, 10) : "2024-03-10",
           semester: `S${ck.semester}`,
@@ -639,8 +766,8 @@ export default function InputDataAkademikSiswa({ siswaId }: Props) {
           }));
         }
       }
-    } catch (err: any) {
-      console.warn("Koneksi data siswa (fallback):", err?.message);
+    } catch (err: unknown) {
+      console.warn("Koneksi data siswa (fallback):", err instanceof Error ? err.message : err);
     } finally {
       setIsLoadingSiswa(false);
     }
@@ -668,7 +795,7 @@ export default function InputDataAkademikSiswa({ siswaId }: Props) {
       }> = [];
 
       nilaiRaporList.forEach((item, idx) => {
-        const mapelId = (item as any).mata_pelajaran_id || idx + 1;
+        const mapelId = (item as NilaiRapor & { mata_pelajaran_id?: number }).mata_pelajaran_id || idx + 1;
         (["s1", "s2", "s3", "s4", "s5"] as const).forEach((semKey, semIdx) => {
           const val = item.semester[semKey];
           if (val !== null && val !== undefined && !isNaN(Number(val))) {
@@ -761,9 +888,9 @@ export default function InputDataAkademikSiswa({ siswaId }: Props) {
 
       setIsSaved(true);
       setTimeout(() => setIsSaved(false), 4500);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Gagal menyimpan data akademik lengkap:", err);
-      setSaveError(err?.message || "Terjadi kesalahan saat menyimpan data ke database.");
+      setSaveError((err instanceof Error ? err.message : null) || "Terjadi kesalahan saat menyimpan data ke database.");
     } finally {
       setIsSaving(false);
     }
@@ -812,8 +939,8 @@ export default function InputDataAkademikSiswa({ siswaId }: Props) {
 
       setPresensiSuccessMsg("Data presensi kehadiran semester 1-5 berhasil disimpan ke database!");
       setTimeout(() => setPresensiSuccessMsg(null), 4000);
-    } catch (err: any) {
-      alert("Gagal menyimpan presensi: " + (err?.message || "Terjadi kesalahan"));
+    } catch (err: unknown) {
+      alert("Gagal menyimpan presensi: " + (err instanceof Error ? err.message : "Terjadi kesalahan"));
     } finally {
       setIsSavingPresensi(false);
     }
@@ -867,8 +994,8 @@ export default function InputDataAkademikSiswa({ siswaId }: Props) {
 
       setCatatanSuccessMsg("Catatan karakter siswa berhasil dicatat dan disimpan ke database!");
       setTimeout(() => setCatatanSuccessMsg(null), 4000);
-    } catch (err: any) {
-      alert("Gagal menambahkan catatan karakter: " + (err?.message || "Terjadi kesalahan"));
+    } catch (err: unknown) {
+      alert("Gagal menambahkan catatan karakter: " + (err instanceof Error ? err.message : "Terjadi kesalahan"));
     } finally {
       setIsAddingCatatan(false);
     }
@@ -880,7 +1007,7 @@ export default function InputDataAkademikSiswa({ siswaId }: Props) {
       setTkaPilihan([
         ...tkaPilihan,
         {
-          mataUji: mataUji.trim() as any,
+          mataUji: mataUji.trim() as NilaiTkaPilihan["mataUji"],
           nilai: 85,
           tanggalUjian: "2024-10-15",
         },
@@ -967,35 +1094,234 @@ export default function InputDataAkademikSiswa({ siswaId }: Props) {
 
         <div className="space-y-1.5">
           <label className="text-[12px] font-medium text-[#4B5563]">
-            Nama Siswa
+            Identitas &amp; Pas Foto Siswa
           </label>
-          <div className="bg-white border border-[#E9D5FF] rounded-xl p-4 shadow-xs flex items-center justify-between">
-            <div className="flex items-center gap-3.5">
-              <div
-                className="w-11 h-11 rounded-lg flex items-center justify-center font-bold text-[15px] shrink-0"
-                style={{
-                  backgroundColor: defaultSiswa.initialsBg || "#E0D7F5",
-                  color: "#6305B0",
-                }}
-              >
-                {defaultSiswa.initials}
+          <div className="bg-white border border-[#E9D5FF] rounded-xl p-4 sm:p-5 shadow-xs space-y-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex items-center gap-4">
+                {/* Kotak Pas Foto 3:4 */}
+                <div
+                  className="w-[72px] aspect-[3/4] rounded-lg border-2 border-[#E9D5FF] overflow-hidden flex items-center justify-center font-bold text-[15px] shrink-0 bg-[#FAF7FD]"
+                  style={{
+                    backgroundColor: activeFotoUrl ? "#FAF7FD" : defaultSiswa.initialsBg || "#E0D7F5",
+                    color: "#6305B0",
+                  }}
+                >
+                  {activeFotoUrl ? (
+                    <img
+                      src={activeFotoUrl}
+                      alt={defaultSiswa.nama}
+                      className="w-full h-full object-cover object-top"
+                    />
+                  ) : (
+                    defaultSiswa.initials
+                  )}
+                </div>
+
+                <div>
+                  <p className="text-[15px] font-bold text-[#1F2937] uppercase tracking-wide">
+                    {defaultSiswa.nama}
+                  </p>
+                  <p className="text-[12px] text-[#6B7280] mt-0.5">
+                    {defaultSiswa.kelas} | NISN {defaultSiswa.nisn} | {defaultSiswa.gender} (2024/2025)
+                  </p>
+                  <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                    <label
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F4EBFF] hover:bg-[#E9D7FE] border border-[#D6BBFB] text-[#5F089E] text-[12px] font-semibold transition-colors cursor-pointer ${
+                        isUploadingFoto ? "opacity-60 pointer-events-none" : ""
+                      }`}
+                    >
+                      {isUploadingFoto ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <span>Mengunggah Foto...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Upload className="w-3.5 h-3.5" />
+                          <span>{activeFotoUrl ? "Ganti Pas Foto" : "Unggah Pas Foto"}</span>
+                        </>
+                      )}
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        onChange={handleUploadFotoSiswa}
+                        disabled={isUploadingFoto}
+                        className="hidden"
+                      />
+                    </label>
+                    <span className="text-[11px] text-[#6B7280]">
+                      Rasio <strong>3:4</strong> &bull; <strong>JPG/PNG/WEBP</strong> &bull; Maks.{" "}
+                      <strong>2 MB</strong>
+                    </span>
+                  </div>
+                </div>
               </div>
-              <div>
-                <p className="text-[15px] font-bold text-[#1F2937] uppercase tracking-wide">
-                  {defaultSiswa.nama}
-                </p>
-                <p className="text-[12px] text-[#6B7280] mt-0.5">
-                  {defaultSiswa.kelas} | NISN {defaultSiswa.nisn} | {defaultSiswa.gender} (2024/2025)
+
+              <div className="text-left md:text-right">
+                <span className="inline-block px-2.5 py-1 rounded-md text-[11px] font-medium bg-[#F4EBFF] text-[#6941C6] border border-[#D6BBFB]">
+                  {defaultSiswa.statusKelengkapan} {defaultSiswa.kelengkapanDetail}
+                </span>
+                <p className="text-[12px] text-[#6B7280] mt-1 font-medium">
+                  Rata-rata: <span className="text-[#6305B0] font-bold">{defaultSiswa.rataRapor}</span>
                 </p>
               </div>
             </div>
-            <div className="text-right hidden sm:block">
-              <span className="inline-block px-2.5 py-1 rounded-md text-[11px] font-medium bg-[#F4EBFF] text-[#6941C6] border border-[#D6BBFB]">
-                {defaultSiswa.statusKelengkapan} {defaultSiswa.kelengkapanDetail}
+
+            <div className="p-2.5 px-3 rounded-lg bg-[#FAF7FD] border border-[#E9D7FE] text-[11px] text-[#5B4B70] flex items-start gap-2">
+              <Info className="w-3.5 h-3.5 text-[#7F56D9] shrink-0 mt-0.5" />
+              <span>
+                <strong>Ketentuan Pas Foto Siswa (Khusus Admin):</strong> Gunakan pas foto formal
+                berasio <strong>3:4</strong> (potret, wajah terlihat jelas), format berkas{" "}
+                <strong>JPG, PNG, atau WEBP</strong>, dengan ukuran maksimal <strong>2 MB</strong>.
+                Foto akan otomatis ditampilkan pada Dashboard, Biodata, dan Rapor Portal Siswa.
               </span>
-              <p className="text-[12px] text-[#6B7280] mt-1 font-medium">
-                Rata-rata: <span className="text-[#6305B0] font-bold">{defaultSiswa.rataRapor}</span>
+            </div>
+
+            {fotoUploadError && (
+              <div className="p-2.5 px-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-[12px] font-medium flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-red-500 shrink-0" />
+                <span>{fotoUploadError}</span>
+              </div>
+            )}
+
+            {fotoUploadSuccess && (
+              <div className="p-2.5 px-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-[12px] font-medium flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>{fotoUploadSuccess}</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* BIODATA & KELAS SISWA */}
+        <div className="bg-white border border-[#E9D5FF] rounded-2xl p-5 shadow-xs space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#F3E8FF] pb-3.5">
+            <div>
+              <h3 className="text-[16px] font-bold text-[#1F2937]">Biodata &amp; Kelas Siswa</h3>
+              <p className="text-[12px] text-[#6B7280] mt-0.5">
+                Lengkapi identitas siswa dan penetapan kelas aktif (XII MIPA / XII IPS) untuk kalkulasi SNBP.
               </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleSaveBiodata}
+              disabled={isSavingBiodata}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#6305B0] hover:bg-[#530494] text-white text-[12px] font-semibold cursor-pointer disabled:opacity-50 self-start sm:self-auto transition-all"
+            >
+              {isSavingBiodata ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>Menyimpan...</span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Simpan Biodata &amp; Kelas</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          {biodataErrorMsg && (
+            <div className="p-2.5 px-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-[12px] font-medium flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-red-500 shrink-0" />
+              <span>{biodataErrorMsg}</span>
+            </div>
+          )}
+
+          {biodataSuccessMsg && (
+            <div className="p-2.5 px-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-[12px] font-medium flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>{biodataSuccessMsg}</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+            <div className="lg:col-span-2">
+              <label className="block text-[11px] font-semibold text-[#4B5563] mb-1">
+                Nama Lengkap <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                value={biodataForm.nama_lengkap}
+                onChange={(e) => setBiodataForm((prev) => ({ ...prev, nama_lengkap: e.target.value }))}
+                placeholder="Nama lengkap siswa"
+                className="w-full h-9 px-3 rounded-lg border border-[#D8B4FE] bg-white text-[13px] text-[#1F2937] focus:outline-none focus:border-[#6305B0]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-[#4B5563] mb-1">
+                NISN <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                value={biodataForm.nisn}
+                onChange={(e) => setBiodataForm((prev) => ({ ...prev, nisn: e.target.value }))}
+                placeholder="10 digit NISN"
+                className="w-full h-9 px-3 rounded-lg border border-[#D8B4FE] bg-white text-[13px] text-[#1F2937] focus:outline-none focus:border-[#6305B0]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-[#4B5563] mb-1">
+                NIS
+              </label>
+              <input
+                type="text"
+                value={biodataForm.nis}
+                onChange={(e) => setBiodataForm((prev) => ({ ...prev, nis: e.target.value }))}
+                placeholder="Nomor Induk Siswa"
+                className="w-full h-9 px-3 rounded-lg border border-[#D8B4FE] bg-white text-[13px] text-[#1F2937] focus:outline-none focus:border-[#6305B0]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-[#4B5563] mb-1">
+                Jenis Kelamin
+              </label>
+              <select
+                value={biodataForm.jenis_kelamin}
+                onChange={(e) =>
+                  setBiodataForm((prev) => ({
+                    ...prev,
+                    jenis_kelamin: e.target.value === "P" ? "P" : "L",
+                  }))
+                }
+                className="w-full h-9 px-3 rounded-lg border border-[#D8B4FE] bg-white text-[13px] text-[#1F2937] focus:outline-none focus:border-[#6305B0]"
+              >
+                <option value="L">Laki-laki (L)</option>
+                <option value="P">Perempuan (P)</option>
+              </select>
+            </div>
+
+            <div className="sm:col-span-2 lg:col-span-2">
+              <label className="block text-[11px] font-semibold text-[#4B5563] mb-1">
+                Kelas Aktif
+              </label>
+              <input
+                type="text"
+                list="daftar-kelas-b2-options"
+                value={biodataForm.kelas}
+                onChange={(e) => setBiodataForm((prev) => ({ ...prev, kelas: e.target.value }))}
+                placeholder="Contoh: XII MIPA 1 atau XII IPS 1"
+                className="w-full h-9 px-3 rounded-lg border border-[#D8B4FE] bg-white text-[13px] text-[#1F2937] focus:outline-none focus:border-[#6305B0]"
+              />
+              <datalist id="daftar-kelas-b2-options">
+                <option value="XII MIPA 1" />
+                <option value="XII MIPA 2" />
+                <option value="XII MIPA 3" />
+                <option value="XII MIPA 4" />
+                <option value="XII MIPA 5" />
+                <option value="XII MIPA 6" />
+                <option value="XII IPS 1" />
+                <option value="XII IPS 2" />
+                <option value="XII IPS 3" />
+                <option value="XI MIPA 1" />
+                <option value="XI IPS 1" />
+                <option value="X MIPA 1" />
+              </datalist>
             </div>
           </div>
         </div>

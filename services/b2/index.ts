@@ -3,9 +3,253 @@ import { apiFetch, API_BASE_URL } from "@/lib/api";
 // ==========================================
 // 1. AUTH SERVICE
 // ==========================================
+export interface JsonRecord {
+  [key: string]: string | number | boolean | null | undefined | JsonRecord | JsonRecord[] | Array<string | number>;
+}
+
+export interface BobotEligibilitasData {
+  bobot_rapor: number;
+  bobot_tka: number;
+  bobot_prestasi: number;
+  bobot_presensi: number;
+  bobot_karakter: number;
+  bobot_organisasi: number;
+}
+
+export interface BobotResponseData {
+  bobot_eligibilitas?: BobotEligibilitasData;
+  bobot_mapel_klaster?: Array<{
+    id: number;
+    nama_klaster: string;
+    mata_pelajaran?: Array<{ id: number; nama_mapel?: string; nama_mata_pelajaran?: string }>;
+  }>;
+}
+
+export interface RankingListItem {
+  rank: number;
+  skor_akhir: number;
+  status_eligible: string;
+  siswa?: {
+    id: number | string | null;
+    nama_lengkap?: string | null;
+    nisn?: string | null;
+    kelas?: string | null;
+  } | null;
+}
+
+export interface PaginatedData<T> {
+  current_page?: number;
+  data: T[];
+  from?: number | null;
+  last_page?: number;
+  per_page?: number;
+  to?: number | null;
+  total?: number;
+}
+
+export interface DetailSkorSiswaResponse {
+  siswa: {
+    id: number | string;
+    nisn: string;
+    nama_lengkap: string;
+  };
+  hasil_eligibilitas: {
+    periode: string | null;
+    peringkat: number;
+    total_skor_akhir: number;
+    status_eligible: string;
+    tanggal_kalkulasi: string | null;
+  };
+  rincian_komponen: {
+    rapor: { raw: number; normalisasi: number };
+    tka: { raw: number; normalisasi: number };
+    prestasi: { raw: number; normalisasi: number };
+    presensi: { raw: number; normalisasi: number };
+    karakter: { raw: number; normalisasi: number };
+    organisasi: { raw: number; normalisasi: number };
+  };
+}
+
+export interface ExportPdfRow {
+  peringkat: number;
+  total_skor_akhir: number;
+  status_eligible: string;
+  siswa: {
+    id: number | null;
+    nisn: string | null;
+    nis: string | null;
+    nama_lengkap: string | null;
+    kelas: string | null;
+  };
+  rincian_skor: {
+    rapor: number;
+    tka: number;
+    prestasi: number;
+    presensi: number;
+    karakter: number;
+    organisasi: number;
+  };
+}
+
+export interface BenchmarkAlumniResponse {
+  target_pencarian?: {
+    prodi?: string;
+    ptn?: string;
+  };
+  siswa?: {
+    id?: number;
+    nama_lengkap?: string;
+    nisn?: string;
+    rata_rata_rapor?: number;
+    skor_eligibilitas?: number | null;
+    peringkat_eligibilitas?: number | null;
+    status_eligible?: string | null;
+  };
+  benchmark_alumni?: {
+    total_alumni_pembanding?: number;
+    rata_rata_nilai_alumni?: number | null;
+    nilai_terendah_alumni?: number | null;
+    nilai_tertinggi_alumni?: number | null;
+  };
+  gap_analisis?: {
+    selisih_nilai?: number | null;
+    kategori_peluang?: string;
+    persentase_peluang?: number;
+    estimasi_peluang?: string;
+    estimasi_peluang_persen?: number;
+    rincian_per_mapel?: Array<{
+      nama_mapel: string;
+      nilai_siswa: number;
+      rata_rata_alumni: number | null;
+      gap?: number | null;
+    }>;
+    per_mata_pelajaran?: Array<{
+      mata_pelajaran_id: number;
+      nama_mapel: string;
+      nilai_siswa: number;
+      rata_rata_alumni: number | null;
+      gap: number | null;
+    }>;
+  };
+}
+
+export interface AkademikSiswaResponse {
+  siswa?: {
+    id?: number;
+    nisn?: string;
+    nis?: string | null;
+    nama_lengkap?: string;
+    tempat_lahir?: string | null;
+    tanggal_lahir?: string | null;
+    jenis_kelamin?: "L" | "P" | null;
+    alamat_rumah?: string | null;
+    nilai_tka?: number | null;
+    foto_profil_url?: string | null;
+    kelas?: string | null;
+    email?: string | null;
+    no_telp?: string | null;
+    riwayat_kelas?: Array<{
+      kelas?: { id?: number; nama_kelas?: string; tingkat?: number };
+    }>;
+  };
+  nilai_rapor?: Array<{
+    id?: number;
+    mata_pelajaran_id?: number;
+    mata_pelajaran?: { id?: number; nama_mapel?: string; nama_mata_pelajaran?: string };
+    semester: number;
+    nilai_akhir: string | number;
+  }>;
+  prestasi?: Array<{
+    id?: number;
+    jenis_prestasi?: string;
+    nama_kompetisi?: string;
+    bidang?: string;
+    tingkat?: string;
+    peringkat?: string;
+    penyelenggara?: string;
+    tahun?: number;
+    file_bukti_url?: string;
+    status_verifikasi?: string;
+  }>;
+  prestasi_murid?: Array<{
+    id?: number;
+    jenis_prestasi?: string;
+    nama_kompetisi?: string;
+    bidang?: string;
+    tingkat?: string;
+    peringkat?: string;
+    penyelenggara?: string;
+    tahun?: number;
+    file_bukti_url?: string;
+    status_verifikasi?: string;
+  }>;
+  presensi?: Array<{
+    id?: number;
+    semester?: number;
+    jumlah_hadir?: number;
+    jumlah_sakit?: number;
+    jumlah_izin?: number;
+    jumlah_alpa?: number;
+    persentase_kehadiran?: number;
+  }>;
+  rata_rata_rapor?: number | string;
+  rekap_presensi?: Array<{
+    id?: number;
+    semester?: number;
+    jumlah_hadir?: number;
+    jumlah_sakit?: number;
+    jumlah_izin?: number;
+    jumlah_alpa?: number;
+    persentase_kehadiran?: number;
+  }>;
+  catatan_karakter?: Array<{
+    id: number | string;
+    siswa_id?: number | string;
+    semester?: number;
+    jenis_catatan?: string;
+    poin_disiplin?: number;
+    deskripsi?: string;
+    tanggal_pencatatan?: string;
+  }>;
+  riwayat_organisasi?: Array<{
+    id?: number;
+    jenis_organisasi?: string;
+    nama_organisasi?: string;
+    jabatan?: string;
+    periode_jabatan?: string;
+  }>;
+}
+
+export interface SiswaAdminRecord {
+  id: number;
+  user_id?: number;
+  nisn: string;
+  nis?: string | null;
+  nama_lengkap: string;
+  nama_panggilan?: string | null;
+  jenis_kelamin?: "L" | "P";
+  tempat_lahir?: string | null;
+  tanggal_lahir?: string | null;
+  agama?: string | null;
+  golongan_darah?: string | null;
+  alamat_rumah?: string | null;
+  nilai_tka?: number | null;
+  catatan?: string | null;
+  foto_profil_url?: string | null;
+  status_kelengkapan?: string | null;
+  kelengkapan_persen?: number | null;
+  komponen_kurang?: string[] | null;
+  user?: { id?: number; username?: string; role?: string };
+  riwayat_kelas?: Array<{
+    kelas?: { id?: number; nama_kelas?: string; tingkat?: number };
+  }>;
+  nilai_rapor?: AkademikSiswaResponse["nilai_rapor"];
+  asesmen_karakteristik?: AsesmenData["karakteristik"];
+}
+
 export const authService = {
   login: async (credentials: { email?: string; username?: string; password: string }) => {
-    const res = await apiFetch<{ token: string; user: any; message?: string }>("/login", {
+    const res = await apiFetch<{ token: string; user: { role?: string; [key: string]: unknown }; message?: string }>("/login", {
       method: "POST",
       body: JSON.stringify(credentials),
     });
@@ -34,10 +278,10 @@ export const authService = {
 // ==========================================
 export const bobotService = {
   // GET /v1/admin/bobot
-  getBobot: () => apiFetch<{ success: boolean; data: any }>("/v1/admin/bobot"),
+  getBobot: () => apiFetch<{ success?: boolean; status?: string; data: BobotResponseData }>("/v1/admin/bobot"),
   // PUT /v1/admin/bobot
-  updateBobot: (data: any) =>
-    apiFetch<{ success: boolean; message: string; data?: any }>("/v1/admin/bobot", {
+  updateBobot: (data: Partial<BobotEligibilitasData> & { bobot_mapel?: Array<{ klaster_id: number; mata_pelajaran_id: number; bobot_persentase: number }> }) =>
+    apiFetch<{ success?: boolean; status?: string; message: string; data?: BobotResponseData }>("/v1/admin/bobot", {
       method: "PUT",
       body: JSON.stringify(data),
     }),
@@ -50,7 +294,7 @@ export const bobotService = {
 export const eligibilitasService = {
   // POST /v1/admin/engine/kalkulasi-eligibilitas
   kalkulasiOtomatis: () =>
-    apiFetch<{ success: boolean; message: string; data?: any }>(
+    apiFetch<{ success?: boolean; status?: string; message: string; data?: RankingListItem[] }>(
       "/v1/admin/engine/kalkulasi-eligibilitas",
       { method: "POST" }
     ),
@@ -63,15 +307,15 @@ export const eligibilitasService = {
     status?: string;
     search?: string;
   }) =>
-    apiFetch<{ status: string; message?: string; data: any }>("/v1/ranking", { params }),
+    apiFetch<{ status: string; message?: string; data: PaginatedData<RankingListItem> }>("/v1/ranking", { params }),
 
   // GET /v1/siswa/ranking/detail (untuk siswa aktif)
   getDetailSkorSiswaSaya: () =>
-    apiFetch<{ success: boolean; data: any }>("/v1/siswa/ranking/detail"),
+    apiFetch<{ success?: boolean; status?: string; data: DetailSkorSiswaResponse }>("/v1/siswa/ranking/detail"),
 
   // GET /v1/admin/ranking/{siswaId}/detail (untuk admin inspect siswa)
   getDetailSkorSiswaAdmin: (siswaId: string | number) =>
-    apiFetch<{ success: boolean; data: any }>(`/v1/admin/ranking/${siswaId}/detail`),
+    apiFetch<{ success?: boolean; status?: string; data: DetailSkorSiswaResponse }>(`/v1/admin/ranking/${siswaId}/detail`),
 
   getExportPdfUrl: () => `${API_BASE_URL}/v1/admin/ranking/export/pdf`,
   getExportExcelUrl: () => `${API_BASE_URL}/v1/admin/ranking/export/excel`,
@@ -87,26 +331,7 @@ export const eligibilitasService = {
           tanggal_unduh: string;
           total_siswa: number;
         };
-        daftar_peringkat: Array<{
-          peringkat: number;
-          total_skor_akhir: number;
-          status_eligible: string;
-          siswa: {
-            id: number | null;
-            nisn: string | null;
-            nis: string | null;
-            nama_lengkap: string | null;
-            kelas: string | null;
-          };
-          rincian_skor: {
-            rapor: number;
-            tka: number;
-            prestasi: number;
-            presensi: number;
-            karakter: number;
-            organisasi: number;
-          };
-        }>;
+        daftar_peringkat: ExportPdfRow[];
       };
     }>("/v1/admin/ranking/export/pdf", { params }),
 
@@ -141,7 +366,7 @@ export const eligibilitasService = {
 export const benchmarkService = {
   // GET /v1/siswa/benchmark-alumni
   compareWithAlumni: (params?: { nama_prodi?: string; ptn?: string; siswa_id?: string | number }) =>
-    apiFetch<{ status: string; message: string; data: any }>("/v1/siswa/benchmark-alumni", { params }),
+    apiFetch<{ status: string; message: string; data: BenchmarkAlumniResponse }>("/v1/siswa/benchmark-alumni", { params }),
 };
 
 export interface PresensiKarakterPayload {
@@ -173,7 +398,7 @@ export interface PresensiKarakterPayload {
 export const akademikService = {
   // GET /v1/siswa/akademik
   getAkademik: (params?: { siswa_id?: string | number }) =>
-    apiFetch<{ status: string; message: string; data: any }>("/v1/siswa/akademik", { params }),
+    apiFetch<{ status: string; message: string; data: AkademikSiswaResponse }>("/v1/siswa/akademik", { params }),
 
   // POST /v1/siswa/akademik/rapor
   storeOrUpdateNilaiRapor: (payload: {
@@ -185,7 +410,7 @@ export const akademikService = {
       nilai_akhir: number;
     }>;
   }) =>
-    apiFetch<{ status: string; message: string; data?: any }>("/v1/siswa/akademik/rapor", {
+    apiFetch<{ status: string; message: string; data?: AkademikSiswaResponse }>("/v1/siswa/akademik/rapor", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
@@ -204,14 +429,18 @@ export const akademikService = {
     tahun: number;
     file_bukti_url?: string;
   }) =>
-    apiFetch<{ status: string; message: string; data?: any }>("/v1/siswa/akademik/prestasi", {
+    apiFetch<{ status: string; message: string; data?: { id?: number } }>("/v1/siswa/akademik/prestasi", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
 
   // POST /v1/siswa/akademik/presensi-karakter
   storePresensiKarakter: (payload: PresensiKarakterPayload) =>
-    apiFetch<{ status: string; message: string; data?: any }>(
+    apiFetch<{
+      status: string;
+      message: string;
+      data?: { catatan_karakter?: Array<{ id: number | string }> };
+    }>(
       "/v1/siswa/akademik/presensi-karakter",
       {
         method: "POST",
@@ -302,22 +531,22 @@ export const asesmenService = {
 export const siswaAdminService = {
   // GET /v1/admin/siswa
   getAll: (params?: { nama_lengkap?: string; nisn?: string; kelas?: string; page?: number }) =>
-    apiFetch<{ status: string; message: string; data: any }>("/v1/admin/siswa", { params }),
+    apiFetch<{ status: string; message: string; data: PaginatedData<SiswaAdminRecord> }>("/v1/admin/siswa", { params }),
 
   // GET /v1/admin/siswa/{id}
   getById: (id: string | number) =>
-    apiFetch<{ status: string; message: string; data: any }>(`/v1/admin/siswa/${id}`),
+    apiFetch<{ status: string; message: string; data: SiswaAdminRecord }>(`/v1/admin/siswa/${id}`),
 
   // POST /v1/admin/siswa
-  create: (payload: any) =>
-    apiFetch<{ success?: boolean; status?: string; message: string; data?: any }>("/v1/admin/siswa", {
+  create: (payload: JsonRecord) =>
+    apiFetch<{ success?: boolean; status?: string; message: string; data?: SiswaAdminRecord }>("/v1/admin/siswa", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
 
   // PUT /v1/admin/siswa/{id}
-  update: (id: string | number, payload: any) =>
-    apiFetch<{ success: boolean; message: string; data?: any }>(`/v1/admin/siswa/${id}`, {
+  update: (id: string | number, payload: JsonRecord) =>
+    apiFetch<{ success: boolean; message: string; data?: SiswaAdminRecord }>(`/v1/admin/siswa/${id}`, {
       method: "PUT",
       body: JSON.stringify(payload),
     }),
@@ -327,6 +556,25 @@ export const siswaAdminService = {
     apiFetch<{ success: boolean; message: string }>(`/v1/admin/siswa/${id}`, {
       method: "DELETE",
     }),
+
+  // POST /v1/admin/siswa/{id}/foto
+  uploadFoto: (id: string | number, file: File) => {
+    const formData = new FormData();
+    formData.append("foto", file);
+    return apiFetch<{
+      status?: string;
+      success?: boolean;
+      message: string;
+      data?: {
+        id?: number;
+        foto_profil?: string;
+        foto_profil_url?: string;
+      };
+    }>(`/v1/admin/siswa/${id}/foto`, {
+      method: "POST",
+      body: formData,
+    });
+  },
 };
 
 // ==========================================
@@ -536,6 +784,13 @@ export interface SiswaProfileData {
   permainan_offline?: string | null;
   nilai_tka?: string | number | null;
   catatan?: string | null;
+  foto_profil_url?: string | null;
+  kelas?: string | null;
+  email?: string | null;
+  no_telp?: string | null;
+  riwayat_kelas?: Array<{
+    kelas?: { id?: number; nama_kelas?: string; tingkat?: number };
+  }>;
   user?: {
     id: number;
     username: string;
@@ -802,7 +1057,7 @@ export const alumniAdminService = {
       message: string;
       berhasil: number;
       gagal: number;
-      error_detail?: any[];
+      error_detail?: unknown[];
     }>("/alumni/import", {
       method: "POST",
       body: formData,
