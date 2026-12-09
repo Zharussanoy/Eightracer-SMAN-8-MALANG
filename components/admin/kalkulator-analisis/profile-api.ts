@@ -55,8 +55,11 @@ export function labelPrestasi(prestasi: PrestasiSiswa): string {
 }
 
 export async function getProfilSiswa(signal: AbortSignal, siswaId?: number): Promise<ProfilSiswa> {
-  const path = siswaId === undefined ? "/rasionalisasi/profil" : `/rasionalisasi/profil?siswa_id=${siswaId}`;
-  const { data } = await apiFetch<{ data: ApiProfilSiswa }>(path, { signal, cache: "no-store" });
+  const { data } = await apiFetch<{ data: ApiProfilSiswa }>("/rasionalisasi/profil", {
+    signal,
+    cache: "no-store",
+    params: siswaId === undefined ? undefined : { siswa_id: siswaId },
+  });
   if (!Number.isSafeInteger(data.siswa_id) || data.siswa_id <= 0 ||
       (siswaId !== undefined && data.siswa_id !== siswaId)) {
     throw new Error("Identitas profil siswa tidak cocok.");
@@ -78,12 +81,9 @@ export async function getProfilSiswa(signal: AbortSignal, siswaId?: number): Pro
 }
 
 export async function cariSiswaKalkulator(search: string, kelas: string, signal: AbortSignal) {
-  const query = new URLSearchParams();
-  if (search) query.set("search", search);
-  if (kelas) query.set("kelas", kelas);
-  const suffix = query.size ? `?${query}` : "";
   const result = await apiFetch<{ data: ApiSiswaRingkas[]; kelas: string[] }>(
-    `/rasionalisasi/siswa${suffix}`, { signal, cache: "no-store" },
+    "/rasionalisasi/siswa",
+    { signal, cache: "no-store", params: { search, kelas } },
   );
   return { data: result.data.map(mapSiswa), kelas: result.kelas };
 }

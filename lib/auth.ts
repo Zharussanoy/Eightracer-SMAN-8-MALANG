@@ -15,8 +15,9 @@ export interface ApiUser {
 }
 
 export type LoginCredentials = { password: string } & (
-  | { email: string; nisn?: never }
-  | { nisn: string; email?: never }
+  | { email: string; nisn?: never; username?: never }
+  | { nisn: string; email?: never; username?: never }
+  | { username: string; email?: never; nisn?: never }
 );
 
 export interface AuthSession {
@@ -24,13 +25,14 @@ export interface AuthSession {
   expires_at?: string;
 }
 
-export function loginIdentifier(value: string): { email: string } | { nisn: string } | null {
+export function loginIdentifier(value: string): { email: string } | { nisn: string } | { username: string } | null {
   const identifier = value.trim();
+  if (!identifier) return null;
   if (/^\d{10}$/.test(identifier)) return { nisn: identifier };
   if (identifier.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)) {
     return { email: identifier };
   }
-  return null;
+  return { username: identifier };
 }
 
 export function isApiUser(value: unknown): value is ApiUser {
