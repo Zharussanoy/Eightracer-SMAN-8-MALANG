@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { apiFetch } from "@/lib/api";
 import {
   X,
   Upload,
@@ -70,27 +71,10 @@ export default function CsvImportModal({
     formData.append("file", selectedFile);
 
     try {
-      const token =
-        typeof window !== "undefined"
-          ? localStorage.getItem("eightracer_token")
-          : null;
-
-      const res = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/alumni/import`,
-        {
-          method: "POST",
-          headers: {
-            Accept: "application/json",
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
-          body: formData,
-        }
-      );
-
-      const json = await res.json();
-      if (!res.ok) {
-        throw new Error(json.message || `Request failed: ${res.status}`);
-      }
+      const json = await apiFetch<ImportResult>("/alumni/import", {
+        method: "POST",
+        body: formData,
+      });
 
       setImportResult(json);
       setImportStep(3);
