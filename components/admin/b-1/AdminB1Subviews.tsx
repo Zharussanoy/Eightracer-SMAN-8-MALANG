@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useRef } from "react";
 import { apiRequest } from "@/lib/api";
+import { setB1Cache } from "@/lib/b1Cache";
 import {
   Users,
   ClipboardList,
@@ -52,7 +53,7 @@ interface AdminB1SubviewsProps {
   onShowToast?: (msg: string) => void;
 }
 
-type BKTeacher = { id: number; initials: string; nama: string; nip: string; color: string };
+type BKTeacher = { id: number; initials: string; nama: string; nip: string; color: string; fotoProfilUrl?: string | null };
 
 type MapelDistItem = {
   name: string;
@@ -94,6 +95,8 @@ export default function AdminB1Subviews({
   const [editingTeacher, setEditingTeacher] = useState<BKTeacher | null>(null);
   const [profileForm, setProfileForm] = useState({ nama: "", nip: "" });
   const [profilePhotoUrl, setProfilePhotoUrl] = useState<string | null>(null);
+  const [profilePhotoFile, setProfilePhotoFile] = useState<File | null>(null);
+  const [removeProfilePhoto, setRemoveProfilePhoto] = useState(false);
   const photoInputRef = useRef<HTMLInputElement>(null);
 
   // ── Dashboard Konseling state (dari backend /api/admin/dashboard-konseling) ──
@@ -305,6 +308,7 @@ export default function AdminB1Subviews({
             inisial?: string;
             nama_lengkap: string;
             nip: string;
+            foto_profil_url?: string | null;
           }>;
         }>("/admin/guru-bk");
         if (!active || !res?.data) return;
@@ -321,6 +325,7 @@ export default function AdminB1Subviews({
             nama: g.nama_lengkap,
             nip: g.nip || "-",
             color: "bg-purple-300",
+            fotoProfilUrl: g.foto_profil_url || null,
           }))
         );
       } catch {
@@ -407,17 +412,25 @@ export default function AdminB1Subviews({
     setEditingTeacher(null);
     setProfileForm({ nama: "", nip: "" });
     setProfilePhotoUrl(null);
+    setProfilePhotoFile(null);
+    setRemoveProfilePhoto(false);
     setShowProfileModal(true);
   };
   const openEditModal = (teacher: BKTeacher) => {
     setEditingTeacher(teacher);
     setProfileForm({ nama: teacher.nama, nip: teacher.nip });
-    setProfilePhotoUrl(null);
+    setProfilePhotoUrl(teacher.fotoProfilUrl || null);
+    setProfilePhotoFile(null);
+    setRemoveProfilePhoto(false);
     setShowProfileModal(true);
   };
   const handleProfilePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) setProfilePhotoUrl(URL.createObjectURL(file));
+    if (file) {
+      setProfilePhotoFile(file);
+      setProfilePhotoUrl(URL.createObjectURL(file));
+      setRemoveProfilePhoto(false);
+    }
   };
   const handleSaveProfile = async () => {
     const initials = profileForm.nama
@@ -425,38 +438,82 @@ export default function AdminB1Subviews({
       .slice(0, 2)
       .map((w) => w[0]?.toUpperCase() ?? "")
       .join("");
+    const body = new FormData();
+    body.append("nama_lengkap", profileForm.nama.trim());
+    body.append("nip", profileForm.nip.trim());
+    if (profilePhotoFile) {
+      body.append("foto_profil", profilePhotoFile);
+    }
+
     if (editingTeacher) {
+      let updatedPhotoUrl = profilePhotoUrl;
       try {
-        await apiRequest(`/admin/guru-bk/${editingTeacher.id}`, {
-          method: "PUT",
-          body: { nama_lengkap: profileForm.nama, nip: profileForm.nip },
+        if (removeProfilePhoto && !profilePhotoFile) {
+          await apiRequest(`/admin/guru-bk/${editingTeacher.id}/foto`, {
+            method: "DELETE",
+          });
+          updatedPhotoUrl = null;
+        }
+        const res = await apiRequest<{
+          data?: { id?: number; foto_profil_url?: string | null };
+        }>(`/admin/guru-bk/${editingTeacher.id}`, {
+          method: "POST",
+          body,
         });
+        if (res?.data && res.data.foto_profil_url !== undefined) {
+          updatedPhotoUrl = res.data.foto_profil_url;
+        }
       } catch {
         // Fallback lokal
       }
-      setBkTeachers((prev) =>
-        prev.map((t) =>
+      setBkTeachers((prev) => {
+        const next = prev.map((t) =>
           t.id === editingTeacher.id
-            ? { ...t, nama: profileForm.nama, nip: profileForm.nip, initials }
+            ? {
+              ...t,
+              nama: profileForm.nama,
+              nip: profileForm.nip,
+              initials,
+              fotoProfilUrl: updatedPhotoUrl,
+            }
             : t
-        )
-      );
+        );
+        setB1Cache("admin:guru_bk", next);
+        return next;
+      });
       onShowToast?.("Profil guru BK berhasil diperbarui.");
     } else {
       let createdId = Date.now();
+      let createdPhotoUrl = profilePhotoUrl;
       try {
-        const res = await apiRequest<{ guru?: { id: number } }>("/admin/guru-bk", {
+        const res = await apiRequest<{
+          data?: { id?: number; foto_profil_url?: string | null };
+        }>("/admin/guru-bk", {
           method: "POST",
-          body: { nama_lengkap: profileForm.nama, nip: profileForm.nip },
+          body,
         });
-        if (res?.guru?.id) createdId = res.guru.id;
+        if (res?.data?.id) createdId = res.data.id;
+        if (res?.data?.foto_profil_url !== undefined) {
+          createdPhotoUrl = res.data.foto_profil_url;
+        }
       } catch {
         // Fallback lokal
       }
-      setBkTeachers((prev) => [
-        ...prev,
-        { id: createdId, initials, nama: profileForm.nama, nip: profileForm.nip, color: "bg-purple-300" },
-      ]);
+      setBkTeachers((prev) => {
+        const next = [
+          ...prev,
+          {
+            id: createdId,
+            initials,
+            nama: profileForm.nama,
+            nip: profileForm.nip,
+            color: "bg-purple-300",
+            fotoProfilUrl: createdPhotoUrl,
+          },
+        ];
+        setB1Cache("admin:guru_bk", next);
+        return next;
+      });
       onShowToast?.("Profil guru BK baru berhasil ditambahkan.");
     }
     setShowProfileModal(false);
@@ -704,7 +761,7 @@ export default function AdminB1Subviews({
           </div>
 
           {/* Right Column: Analisis Keselarasan Peminatan (5 cols) */}
-          <div className="lg:col-span-5">
+          <div className="lg:col-span-5 lg:sticky lg:top-24">
             <AdminB1AlignmentChart data={alignmentData} />
           </div>
         </div>
@@ -1102,8 +1159,16 @@ export default function AdminB1Subviews({
               className="text-left p-5 rounded-2xl border border-slate-200 bg-white hover:border-[#5F089E]/50 hover:shadow-xl hover:shadow-purple-950/5 hover:-translate-y-1.5 active:scale-[0.98] transition-all duration-300 cursor-pointer group space-y-3"
             >
               {/* Avatar */}
-              <div className={`w-12 h-12 rounded-full ${teacher.color} flex items-center justify-center text-white font-bold text-sm shrink-0 transition-transform duration-300 group-hover:scale-110 shadow-2xs`}>
-                {teacher.initials}
+              <div className={`w-12 h-12 rounded-full ${teacher.color} flex items-center justify-center text-white font-bold text-sm shrink-0 transition-transform duration-300 group-hover:scale-110 shadow-2xs overflow-hidden`}>
+                {teacher.fotoProfilUrl ? (
+                  <img
+                    src={teacher.fotoProfilUrl}
+                    alt={teacher.nama}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  teacher.initials
+                )}
               </div>
               <div>
                 <p className="font-semibold text-sm text-[#1E1E1E] group-hover:text-[#5F089E] transition-colors">{teacher.nama}</p>
@@ -1175,7 +1240,12 @@ export default function AdminB1Subviews({
                     {profilePhotoUrl && (
                       <button
                         type="button"
-                        onClick={() => setProfilePhotoUrl(null)}
+                        onClick={() => {
+                          setProfilePhotoUrl(null);
+                          setProfilePhotoFile(null);
+                          setRemoveProfilePhoto(true);
+                          if (photoInputRef.current) photoInputRef.current.value = "";
+                        }}
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-red-200 text-red-600 text-xs font-semibold hover:bg-red-50 transition-colors cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />

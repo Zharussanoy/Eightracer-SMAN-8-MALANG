@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { ChevronDown, Menu, X, ArrowUpRight, User, LogOut } from "lucide-react";
-import { useUser } from "@/context/UserContext";
+import { getHomeRoute, useUser } from "@/context/UserContext";
 import { useLoginHref } from "@/lib/useLoginHref";
 
 export default function Navbar() {
@@ -15,8 +15,18 @@ export default function Navbar() {
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const pathname = usePathname();
-  const { isLoggedIn, currentUser, logout } = useUser();
+  const { isLoggedIn, authUser, currentUser, logout } = useUser();
   const { loginHref, rememberCurrentPath } = useLoginHref();
+
+  const pemetaanProfilNilaiHref = !isLoggedIn
+    ? "/login"
+    : authUser
+    ? getHomeRoute(authUser)
+    : currentUser.role === "siswa"
+    ? "/siswa/b-1"
+    : currentUser.role === "guru"
+    ? "/guru/b-1"
+    : "/admin/b-1";
 
   const isHome = pathname === "/";
   const isTeam = pathname === "/tim-pengembang";
@@ -103,7 +113,7 @@ export default function Navbar() {
                 <div className="absolute top-full left-0 w-64 pt-2 animate-in fade-in slide-in-from-top-2 duration-150 z-50">
                   <div className="bg-white rounded-2xl shadow-xl shadow-purple-950/10 border border-purple-100 p-2 space-y-1">
                     <Link
-                      href={isHome ? "#layanan" : "/#layanan"}
+                      href={pemetaanProfilNilaiHref}
                       className="flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-purple-50 text-slate-700 hover:text-[#5F089E] text-xs font-semibold transition-colors"
                       onClick={() => setServicesDropdownOpen(false)}
                     >

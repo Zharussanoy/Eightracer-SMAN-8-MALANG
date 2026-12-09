@@ -57,7 +57,7 @@ export interface StudentB1 {
   namaPanggilan?: string;
   kelas: string;
   nilaiRapor: number;
-  riasec: RiasecType;
+  riasec: RiasecType | string;
   riasecScores: {
     R: number;
     I: number;
