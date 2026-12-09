@@ -2,7 +2,9 @@
 
 import React, { createContext, useCallback, useContext, useState, useEffect, ReactNode } from "react";
 import { UserProfile } from "@/types/user";
-import { api, getToken, setToken } from "@/lib/api";
+import { getToken, setToken } from "@/lib/api";
+import { useB4Session } from "@/lib/useB4Session";
+import { normalizeSharedAuthUser, sharedSignIn } from "@/lib/shared-auth";
 
 export const MOCK_USERS: Record<string, UserProfile> = {
     siswa_aktif: {
@@ -140,35 +142,10 @@ interface DisplayRoleInfo {
     roleType: "siswa" | "alumni" | "guru" | "admin";
 }
 
-interface ApiUser {
-    id: number;
-    username: string;
-    role: "administrator" | "guru" | "siswa";
-}
-
-interface LoginResponse {
-    message: string;
-    user: ApiUser;
-    token: string;
-}
-
-function mapApiUserToProfile(apiUser: ApiUser): UserProfile {
-    const roleMap: Record<string, "admin" | "guru" | "siswa"> = {
-        administrator: "admin",
-        guru: "guru",
-        siswa: "siswa",
-    };
-
-    return {
-        id: String(apiUser.id),
-        name: apiUser.username,
-        email: "-",
-        avatar: "/team/default-avatar.png",
-        role: roleMap[apiUser.role] ?? "siswa",
-    };
-}
-
 interface UserContextType {
+    authStatus: "loading" | "authenticated" | "anonymous" | "unavailable";
+    authMessage: string;
+    refreshSession: () => Promise<void>;
     currentUser: UserProfile;
     currentPreset: PresetKey;
     isLoggedIn: boolean;
@@ -210,7 +187,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
     const [authUser, setAuthUser] = useState<AuthUser | null>(null);
     const [authReady, setAuthReady] = useState<boolean>(false);
 
-    const applyAuthUser = useCallback((user: AuthUser, refreshExpiry = false) => {
+    const applyAuthUser = useCallback((user: AuthUser, expiresAt?: string | null) => {
         setAuthUser(user);
         setCurrentPreset(presetForAuthUser(user));
         setCurrentUser(toUserProfile(user));
@@ -219,9 +196,9 @@ export function UserProvider({ children }: { children: ReactNode }) {
             localStorage.setItem(IS_LOGGED_IN_KEY, "true");
             localStorage.setItem(AUTH_USER_KEY, JSON.stringify(user));
             localStorage.setItem(ROLE_PRESET_KEY, presetForAuthUser(user));
-            if (refreshExpiry || !localStorage.getItem(SESSION_EXPIRES_AT_KEY)) {
-                localStorage.setItem(SESSION_EXPIRES_AT_KEY, String(Date.now() + SESSION_EXPIRY_MS));
-            }
+            const serverExpiry = expiresAt ? Date.parse(expiresAt) : NaN;
+            if (Number.isFinite(serverExpiry)) localStorage.setItem(SESSION_EXPIRES_AT_KEY, String(serverExpiry));
+            else if (!localStorage.getItem(SESSION_EXPIRES_AT_KEY)) localStorage.setItem(SESSION_EXPIRES_AT_KEY, String(Date.now() + SESSION_EXPIRY_MS));
         } catch {
             // Ignore
         }
@@ -231,6 +208,8 @@ export function UserProvider({ children }: { children: ReactNode }) {
         setToken(null);
         setAuthUser(null);
         setIsLoggedIn(false);
+        // Close only the legacy local cookie; do not issue another BE logout.
+        void fetch("/api/auth/session", { method:"DELETE", headers:{"Content-Type":"application/json"}, credentials:"same-origin", signal:AbortSignal.timeout(5_000) }).catch(() => undefined);
         try {
             localStorage.setItem(IS_LOGGED_IN_KEY, "false");
             localStorage.removeItem(AUTH_USER_KEY);
@@ -241,28 +220,27 @@ export function UserProvider({ children }: { children: ReactNode }) {
         }
     }, []);
 
+    const b4Session = useB4Session(authReady, authUser?.id ?? null, clearAuth, authUser?.role);
+    const sharedUser = { ...currentUser,
+        backendRole:b4Session.user?.backendRole,
+        emailVerified:b4Session.user?.emailVerified,
+        accountActive:b4Session.user?.accountActive,
+        schoolStaff:b4Session.user?.schoolStaff === true,
+        schoolRole:b4Session.user?.schoolRole ?? null,
+    };
+
     useEffect(() => {
         let cancelled = false;
 
-        // 1. Periksa masa kedaluwarsa sesi terlebih dahulu
+        queueMicrotask(() => {
+            if (cancelled) return;
+        // Identitas di localStorage hanya untuk pemulihan tampilan. Sesi resmi
+        // tetap diverifikasi lewat cookie HttpOnly pada endpoint same-origin.
         try {
-            const expiresAtStr = localStorage.getItem(SESSION_EXPIRES_AT_KEY);
-            if (expiresAtStr) {
-                const expiresAt = Number(expiresAtStr);
-                if (Date.now() > expiresAt) {
-                    // Sesi telah kedaluwarsa setelah durasi yang ditentukan (12 jam)
-                    clearAuth();
-                    setAuthReady(true);
-                    return;
-                }
-            }
-
-            // 2. Pulihkan sesi pengguna secara sinkron dari localStorage agar tidak terlogout saat refresh
+            // Pulihkan identitas cache agar navbar tidak berkedip saat sesi diverifikasi.
             const savedUserStr = localStorage.getItem(AUTH_USER_KEY);
-            const token = getToken();
-
-            if (savedUserStr && token) {
-                const parsedUser: AuthUser = JSON.parse(savedUserStr);
+            if (savedUserStr) {
+                const parsedUser = normalizeSharedAuthUser(JSON.parse(savedUserStr));
                 setAuthUser(parsedUser);
                 setCurrentPreset(presetForAuthUser(parsedUser));
                 setCurrentUser(toUserProfile(parsedUser));
@@ -284,22 +262,20 @@ export function UserProvider({ children }: { children: ReactNode }) {
 
         setAuthReady(true);
 
-        // 3. Verifikasi latar belakang ke backend endpoint /me
-        // Sesi HANYA dihapus jika backend memberikan 401 Unauthorized secara eksplisit.
-        // Jika ada kendala jaringan atau server sesaat, sesi lokal tetap dipertahankan.
-        if (getToken()) {
-            api.get<{ user: AuthUser }>("/me")
-                .then((res) => {
-                    if (!cancelled) {
-                        applyAuthUser(res.user, false);
-                    }
-                })
-                .catch((err: any) => {
-                    if (err?.status === 401 && !cancelled) {
-                        clearAuth();
-                    }
-                });
-        }
+        // Pulihkan sesi dari cookie HttpOnly, termasuk saat cache profil lokal kosong.
+        void fetch("/api/auth/me", { cache: "no-store", credentials: "same-origin", signal: AbortSignal.timeout(20_000) })
+            .then(async (response) => {
+                if (cancelled) return;
+                if (response.status === 401) {
+                    if (localStorage.getItem(AUTH_USER_KEY)) clearAuth();
+                    return;
+                }
+                const payload: unknown = await response.json().catch(() => null);
+                if (response.ok) applyAuthUser(normalizeSharedAuthUser(payload));
+            })
+            .catch(() => undefined);
+
+        });
 
         // 4. Timer background pengecekan sesi berkala
         const intervalId = setInterval(() => {
@@ -324,25 +300,23 @@ export function UserProvider({ children }: { children: ReactNode }) {
     }, [applyAuthUser, clearAuth]);
 
     const signIn = async (username: string, password: string): Promise<AuthUser> => {
-        const res = await api.post<{ user: AuthUser; token: string }>("/login", {
-            username: username.trim(),
-            password,
-        });
-        setToken(res.token);
-        applyAuthUser(res.user, true);
+        const res = await sharedSignIn(username, password);
+        setToken(null);
+        applyAuthUser(res.user, res.expiresAt);
         return res.user;
     };
 
     const signOut = async (): Promise<void> => {
         try {
-            if (getToken()) await api.post("/logout");
+            await fetch("/api/auth/logout", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", signal: AbortSignal.timeout(10_000) });
         } catch {
-            // Token mungkin sudah kedaluwarsa; tetap bersihkan sesi lokal
+            // Sesi lokal tetap dibersihkan meskipun server tidak dapat dijangkau.
         }
         clearAuth();
     };
 
     const loginAsPreset = (preset?: PresetKey) => {
+        if (authUser || getToken()) return;
         setIsLoggedIn(true);
         if (preset && MOCK_USERS[preset]) {
             setCurrentPreset(preset);
@@ -366,14 +340,13 @@ export function UserProvider({ children }: { children: ReactNode }) {
     }) as ((username: string, password: string) => Promise<AuthUser>) & ((preset?: PresetKey) => void);
 
     const logout = () => {
-        // Cabut token backend (jika ada) lalu bersihkan sesi lokal
-        if (getToken()) {
-            void api.post("/logout").catch(() => undefined);
-        }
+        // Logout selalu melalui endpoint same-origin agar token HttpOnly dicabut di BE.
+        void fetch("/api/auth/logout", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", signal: AbortSignal.timeout(10_000) }).catch(() => undefined);
         clearAuth();
     };
 
     const switchRole = (preset: PresetKey) => {
+        if (authUser || getToken()) return;
         setCurrentPreset(preset);
         setCurrentUser(MOCK_USERS[preset]);
     };
@@ -422,7 +395,10 @@ export function UserProvider({ children }: { children: ReactNode }) {
     return (
         <UserContext.Provider
             value={{
-                currentUser,
+                currentUser:sharedUser,
+                authStatus:b4Session.authStatus,
+                authMessage:b4Session.authMessage,
+                refreshSession:b4Session.refreshSession,
                 currentPreset,
                 isLoggedIn,
                 isLoadingAuth: !authReady,
@@ -447,10 +423,13 @@ export function useUser(): UserContextType {
     if (!context) {
         return {
             currentUser: MOCK_USERS.siswa_aktif,
+            authStatus: "anonymous",
+            authMessage: "",
+            refreshSession: async () => {},
             currentPreset: "siswa_aktif" as PresetKey,
             isLoggedIn: false,
             isLoadingAuth: false,
-            login: ((async () => ({} as AuthUser)) as any),
+            login: ((async () => ({} as AuthUser)) as UserContextType["login"]),
             loginAsPreset: () => { },
             logout: () => { },
             switchRole: () => { },

@@ -5,78 +5,18 @@
  *   NEXT_PUBLIC_API_URL=http://localhost:8000/api
  */
 
-export const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api"
+const BACKEND_API_BASE_URL = (
+  process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000/api"
 ).replace(/\/+$/, "");
 
+/** Browser requests stay on the app origin; the Next route forwards them to Laravel. */
+export const API_BASE_URL = "/api/backend";
+
 /** Origin backend (tanpa /api) — dipakai untuk URL file storage bila backend mengembalikan path relatif. */
-export const API_ORIGIN = API_BASE_URL.replace(/\/api$/, "");
+export const API_ORIGIN = BACKEND_API_BASE_URL.replace(/\/api$/, "");
 
-const TOKEN_KEY = "eightracer_token";
-const ADMIN_TOKEN_KEY = "eightracer_token_admin";
-const WALI_TOKEN_KEY = "eightracer_token_wali";
-
-export function getToken(path?: string): string | null {
-  if (typeof window === "undefined") return null;
-  try {
-    // 1. Selalu utamakan token sesi aktif dari login pengguna saat ini
-    const activeToken = window.localStorage.getItem(TOKEN_KEY);
-    if (activeToken) {
-      return activeToken;
-    }
-
-    // 2. Fallback kontekstual bila token utama belum tersimpan
-    const isAdminContext =
-      (path &&
-        (path.startsWith("/admin") ||
-          path.startsWith("/siswa/import") ||
-          path.startsWith("/nilai-rapor/import") ||
-          path.startsWith("/asesmen/import"))) ||
-      (!path && window.location.pathname.startsWith("/admin"));
-
-    const isWaliContext =
-      (path && path.startsWith("/wali-kelas")) ||
-      (!path && window.location.pathname.startsWith("/wali-kelas"));
-
-    if (isAdminContext) {
-      return window.localStorage.getItem(ADMIN_TOKEN_KEY);
-    }
-    if (isWaliContext) {
-      return window.localStorage.getItem(WALI_TOKEN_KEY);
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-export function setToken(token: string | null, roleContext?: "admin" | "wali" | "default"): void {
-  if (typeof window === "undefined") return;
-  try {
-    if (roleContext === "admin") {
-      if (token) window.localStorage.setItem(ADMIN_TOKEN_KEY, token);
-      else window.localStorage.removeItem(ADMIN_TOKEN_KEY);
-      return;
-    }
-    if (roleContext === "wali") {
-      if (token) window.localStorage.setItem(WALI_TOKEN_KEY, token);
-      else window.localStorage.removeItem(WALI_TOKEN_KEY);
-      return;
-    }
-    if (token) {
-      window.localStorage.setItem(TOKEN_KEY, token);
-      // Sinkronkan ke token kontekstual agar seluruh request menggunakan token akun yang baru login
-      window.localStorage.setItem(ADMIN_TOKEN_KEY, token);
-      window.localStorage.setItem(WALI_TOKEN_KEY, token);
-    } else {
-      window.localStorage.removeItem(TOKEN_KEY);
-      window.localStorage.removeItem(ADMIN_TOKEN_KEY);
-      window.localStorage.removeItem(WALI_TOKEN_KEY);
-    }
-  } catch {
-    // abaikan jika localStorage tidak tersedia
-  }
-}
+export { getToken, setToken } from "./shared-token";
+import { getToken, setToken } from "./shared-token";
 
 export class ApiError extends Error {
   status: number;
@@ -103,7 +43,14 @@ export interface RequestOptions {
 }
 
 function buildUrl(path: string, query?: Query): string {
-  const url = new URL(`${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`);
+  let url: URL;
+  try {
+    const appOrigin = typeof window !== "undefined" ? window.location.origin : "http://localhost";
+    url = new URL(`${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`, appOrigin);
+    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw new Error("Invalid API URL");
+  } catch {
+    throw new ApiError("Layanan belum siap. Silakan coba lagi beberapa saat.", 0);
+  }
   if (query) {
     for (const [key, value] of Object.entries(query)) {
       if (value !== undefined && value !== null && value !== "") {
@@ -114,54 +61,12 @@ function buildUrl(path: string, query?: Query): string {
   return url.toString();
 }
 
-async function tryAutoAuthenticate(path: string): Promise<string | null> {
-  if (typeof window === "undefined") return null;
-  if (path === "/login" || path.startsWith("/login")) return null;
-
-  const isWaliPath =
-    path.startsWith("/wali-kelas") || window.location.pathname.startsWith("/wali-kelas");
-  const username = isWaliPath ? "walikelas" : "admin";
-
-  try {
-    const res = await fetch(buildUrl("/login"), {
-      method: "POST",
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        username,
-        password: "password123",
-      }),
-    });
-
-    if (!res.ok) return null;
-    const json = (await res.json()) as { token?: string };
-    if (json?.token) {
-      setToken(json.token, isWaliPath ? "wali" : "admin");
-      if (!window.localStorage.getItem(TOKEN_KEY)) {
-        setToken(json.token, "default");
-      }
-      return json.token;
-    }
-  } catch {
-    // ignore auto-auth failure
-  }
-  return null;
-}
-
 async function request<T>(
   method: string,
   path: string,
-  options: RequestOptions = {},
-  isRetry = false
+  options: RequestOptions = {}
 ): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
-  let token = getToken(path);
-  if (!token && !isRetry && path !== "/login") {
-    token = await tryAutoAuthenticate(path);
-  }
-  if (token) headers.Authorization = `Bearer ${token}`;
 
   let body: BodyInit | undefined;
   if (options.body instanceof FormData) {
@@ -177,21 +82,17 @@ async function request<T>(
       method,
       headers,
       body,
+      credentials: "same-origin",
+      cache: "no-store",
       signal: options.signal,
     });
   } catch (err) {
+    if (err instanceof ApiError) throw err;
     if ((err as Error)?.name === "AbortError") throw err;
     throw new ApiError(
-      "Tidak dapat terhubung ke server. Pastikan backend (php artisan serve) dan MySQL sedang berjalan.",
+      "Layanan belum dapat dihubungi. Silakan coba lagi beberapa saat.",
       0
     );
-  }
-
-  if ((response.status === 401 || response.status === 403) && !isRetry && path !== "/login") {
-    const freshToken = await tryAutoAuthenticate(path);
-    if (freshToken) {
-      return request<T>(method, path, options, true);
-    }
   }
 
   const text = await response.text();
@@ -210,19 +111,26 @@ async function request<T>(
       errors?: Record<string, string[]>;
     };
 
-    if (response.status === 401 && token) {
-      // Token kedaluwarsa / tidak valid -> bersihkan sesi
+    if (response.status === 401) {
+      // Sesi cookie kedaluwarsa / tidak valid.
       setToken(null);
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("eightracer:unauthorized"));
       }
     }
 
-    const firstFieldError = payload.errors ? Object.values(payload.errors)[0]?.[0] : undefined;
+    // Jangan tampilkan detail server, kode status, atau konfigurasi internal
+    // kepada pengguna pada kegagalan layanan.
+    const serviceUnavailable = response.status >= 500;
+    const firstFieldError = !serviceUnavailable && payload.errors
+      ? Object.values(payload.errors)[0]?.[0]
+      : undefined;
     throw new ApiError(
-      firstFieldError ?? payload.message ?? `Permintaan gagal (HTTP ${response.status}).`,
+      serviceUnavailable
+        ? "Layanan belum dapat memproses permintaan. Silakan coba lagi beberapa saat."
+        : firstFieldError ?? payload.message ?? "Permintaan belum berhasil. Silakan coba lagi.",
       response.status,
-      payload.errors,
+      serviceUnavailable ? undefined : payload.errors,
       data
     );
   }
@@ -262,7 +170,7 @@ export function getErrorMessage(err: unknown, fallback = "Terjadi kesalahan. Sil
 }
 
 export function isApiConfigured(): boolean {
-  return Boolean(process.env.NEXT_PUBLIC_API_URL);
+  return Boolean(process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_API_BASE_URL);
 }
 
 export function clearToken(): void {
@@ -278,19 +186,35 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
   const { token: explicitToken, params, ...fetchOptions } = options;
   const token = explicitToken ?? getToken(path);
   const isFormData = typeof FormData !== "undefined" && fetchOptions.body instanceof FormData;
-  const res = await fetch(buildUrl(path, params), {
-    ...fetchOptions,
-    headers: {
-      Accept: "application/json",
-      ...(isFormData ? {} : { "Content-Type": "application/json" }),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(fetchOptions.headers || {}),
-    },
-  });
+
+  let res: Response;
+  try {
+    res = await fetch(buildUrl(path, params), {
+      ...fetchOptions,
+      credentials: "same-origin",
+      headers: (() => {
+        const headers = new Headers(fetchOptions.headers);
+        headers.set("Accept", headers.get("Accept") || "application/json");
+        if (!isFormData && !headers.has("Content-Type")) {
+          headers.set("Content-Type", "application/json");
+        }
+        if (token && !headers.has("Authorization")) {
+          headers.set("Authorization", `Bearer ${token}`);
+        }
+        return headers;
+      })(),
+    });
+  } catch (err) {
+    if ((err as Error)?.name === "AbortError") throw err;
+    throw new ApiError("Layanan belum dapat dihubungi. Silakan coba lagi beberapa saat.", 0);
+  }
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error((err as { message?: string }).message || `Request failed: ${res.status}`);
+    const message = res.status >= 500
+      ? "Layanan belum dapat memproses permintaan. Silakan coba lagi beberapa saat."
+      : (err as { message?: string }).message || "Permintaan belum berhasil. Silakan coba lagi.";
+    throw new ApiError(message, res.status);
   }
 
   return res.json();

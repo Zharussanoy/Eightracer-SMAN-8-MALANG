@@ -67,6 +67,9 @@ export default function WaliKelasB1Page() {
   const [nipWaliLabel, setNipWaliLabel] = useState<string>(
     isRealGuru ? (authUser?.profil?.nip || (currentUser as { nip?: string })?.nip || "") : ""
   );
+  const effectiveKelasBinaanLabel = authUser?.profil?.kelas_binaan?.nama_kelas || currentUser?.waliKelas || kelasBinaanLabel;
+  const effectiveNamaWaliLabel = authUser?.profil?.nama_lengkap || authUser?.nama_lengkap || currentUser?.name || namaWaliLabel;
+  const effectiveNipWaliLabel = authUser?.profil?.nip || currentUser?.nip || nipWaliLabel;
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedStudentId, setSelectedStudentId] = useState<string>("");
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -340,18 +343,11 @@ export default function WaliKelasB1Page() {
 
   useEffect(() => {
     if (!ready) return;
-    if (authUser?.profil?.nama_lengkap) {
-      setNamaWaliLabel(authUser.profil.nama_lengkap);
-    }
-    if (authUser?.profil?.nip) {
-      setNipWaliLabel(authUser.profil.nip);
-    }
-    if (authUser?.profil?.kelas_binaan?.nama_kelas) {
-      setKelasBinaanLabel(authUser.profil.kelas_binaan.nama_kelas);
-    }
-    const target = authUser?.profil?.kelas_binaan?.nama_kelas;
+    const target = effectiveKelasBinaanLabel;
+    // Loading is tied to the authenticated teacher and their assigned class.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadDataForKelas(target);
-  }, [ready, authUser?.profil?.nama_lengkap, authUser?.profil?.nip, authUser?.profil?.kelas_binaan?.nama_kelas]);
+  }, [ready, effectiveKelasBinaanLabel]);
 
   const selectedStudent =
     students.find((s) => s.id === selectedStudentId) || students[0] || null;
@@ -699,14 +695,14 @@ export default function WaliKelasB1Page() {
             <div className="inline-flex items-center gap-2 px-3 py-1 bg-purple-50 border border-purple-200 rounded-full text-xs font-semibold text-slate-800 shadow-2xs">
               <span className="w-2 h-2 rounded-full bg-[#5F089E]" />
               <span className="text-slate-500 font-medium">Kelas yang Diampu:</span>
-              <span className="font-extrabold text-xs sm:text-sm text-[#5F089E]">Kelas {kelasBinaanLabel}</span>
+              <span className="font-extrabold text-xs sm:text-sm text-[#5F089E]">Kelas {effectiveKelasBinaanLabel}</span>
             </div>
 
             <div className="inline-flex items-center gap-2 px-3 py-1 bg-white border border-slate-200 rounded-full text-xs font-semibold text-slate-600 shadow-2xs">
               <span className="text-slate-400 font-normal">Wali Kelas:</span>
-              <span className="font-bold text-slate-800">{namaWaliLabel}</span>
-              {nipWaliLabel ? (
-                <span className="text-slate-400 font-medium text-[11px]">(NIP: {nipWaliLabel})</span>
+              <span className="font-bold text-slate-800">{effectiveNamaWaliLabel}</span>
+              {effectiveNipWaliLabel ? (
+                <span className="text-slate-400 font-medium text-[11px]">(NIP: {effectiveNipWaliLabel})</span>
               ) : null}
             </div>
 
@@ -745,7 +741,7 @@ export default function WaliKelasB1Page() {
                       type="button"
                       onClick={() => {
                         setSelectedSemester(sem);
-                        loadDataForKelas(kelasBinaanLabel, sem);
+                        loadDataForKelas(effectiveKelasBinaanLabel, sem);
                       }}
                       className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${selectedSemester === sem
                         ? "bg-[#5F089E] text-white shadow-xs scale-102"
@@ -897,7 +893,7 @@ export default function WaliKelasB1Page() {
             {/* Pagination Bar */}
             <div className="p-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
               <span>
-                Menampilkan {paginatedStudents.length} dari {filteredStudents.length} murid rombel binaan {kelasBinaanLabel}
+                Menampilkan {paginatedStudents.length} dari {filteredStudents.length} murid rombel binaan {effectiveKelasBinaanLabel}
               </span>
               {totalPages > 1 && (
                 <div className="flex items-center gap-1 font-semibold">
@@ -1221,8 +1217,8 @@ export default function WaliKelasB1Page() {
             onClose={() => setIsApproveModalOpen(false)}
             student={selectedStudent}
             onConfirm={handleApproveDiscrepancy}
-            waliName={namaWaliLabel}
-            waliNip={nipWaliLabel}
+            waliName={effectiveNamaWaliLabel}
+            waliNip={effectiveNipWaliLabel}
           />
         </>
       )}

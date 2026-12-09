@@ -107,6 +107,8 @@ export default function AdminB1WaliKelasSection({
   };
 
   useEffect(() => {
+    // The effect starts the initial API load; the request updates loading and data after awaiting.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void fetchWaliKelas();
   }, []);
 

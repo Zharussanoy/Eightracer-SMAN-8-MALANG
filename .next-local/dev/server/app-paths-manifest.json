@@ -1,0 +1,4 @@
+{
+  "/admin/alumni-perguruan-tinggi/page": "app/admin/alumni-perguruan-tinggi/page.js",
+  "/api/auth/me/route": "app/api/auth/me/route.js"
+}

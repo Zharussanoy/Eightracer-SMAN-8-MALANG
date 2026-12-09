@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": [],
+  "sections": [
+    {"offset": {"line": 16, "column": 0}, "map": {"version":3,"sources":["file:///D:/Project/eightracer/app/admin/alumni-perguruan-tinggi/page.tsx"],"sourcesContent":["import type { Metadata } from \"next\";\r\nimport AlumniCollegePage from \"@/components/admin/b-4/AlumniCollegePage\";\r\n\r\nexport const metadata: Metadata = {\r\n  title: \"Alumni di Perguruan Tinggi | Eightracer\",\r\n  description: \"Kelola progres pendidikan alumni SMAN 8 Malang di perguruan tinggi.\",\r\n};\r\n\r\nexport default function Page() {\r\n  return <AlumniCollegePage />;\r\n}\r\n"],"names":["metadata","title","description","Page"],"mappings":";;;;;;;AACA;;;AAEO,MAAMA,WAAqB;IAChCC,OAAO;IACPC,aAAa;AACf;AAEe,SAASC;IACtB,qBAAO,8OAAC,8JAAiB;;;;;AAC3B"}},
+    {"offset": {"line": 48, "column": 0}, "map": {"version":3,"sources":["file:///D:/Project/eightracer/app/favicon.ico.mjs%20(structured%20image%20object)"],"sourcesContent":["import src from \"IMAGE\";\nexport default { src, width: 48, height: 48 }\n"],"names":["src","width","height"],"mappings":";;;;AAAA;;uCACe;IAAEA,KAAAA,mIAAG;IAAEC,OAAO;IAAIC,QAAQ;AAAG"}}]
+}

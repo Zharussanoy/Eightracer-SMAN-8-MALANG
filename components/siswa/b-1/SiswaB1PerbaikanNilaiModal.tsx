@@ -30,6 +30,8 @@ export const SiswaB1PerbaikanNilaiModal: React.FC<
 
   useEffect(() => {
     if (rowItem) {
+      // The selected row changes when the correction modal moves to another subject.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setActiveRowId(rowItem.id);
       setInputVal(rowItem.nilaiRaporSebenarnya || rowItem.nilaiInputSiswa);
     }

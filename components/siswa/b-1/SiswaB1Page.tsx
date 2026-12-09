@@ -98,7 +98,7 @@ export default function SiswaB1Page() {
   });
 
   const [isSuratValidated, setIsSuratValidated] = useState<boolean>(false);
-  const [selectedNisn, setSelectedNisn] = useState<string>(authUser?.profil?.nisn || "");
+  const selectedNisn = authUser?.profil?.nisn || "";
   const [hasVisitedEvaluasi, setHasVisitedEvaluasi] = useState(false);
   const [hasVisitedProfil, setHasVisitedProfil] = useState(false);
   const [hasVisitedDirektori, setHasVisitedDirektori] = useState(false);
@@ -123,18 +123,12 @@ export default function SiswaB1Page() {
     daftar_feedback?: FeedbackStrategiItem[];
   } | null>(null);
 
-  // Sinkronkan selectedNisn ketika akun yang login berubah (mis. login menggunakan NISN siswa hasil impor)
-  useEffect(() => {
-    if (authUser?.profil?.nisn) {
-      setSelectedNisn(authUser.profil.nisn);
-    }
-  }, [authUser?.profil?.nisn]);
-
-  useEffect(() => {
-    if (activeTab === "Evaluasi Nilai Mapel Pilihan") setHasVisitedEvaluasi(true);
-    else if (activeTab === "Profil & Portofolio Akademik") setHasVisitedProfil(true);
-    else if (activeTab === "Direktori Murid" || activeTab === "Direktori Siswa") setHasVisitedDirektori(true);
-  }, [activeTab]);
+  const handleTabChange = (tab: SiswaB1Tab) => {
+    setActiveTab(tab);
+    if (tab === "Evaluasi Nilai Mapel Pilihan") setHasVisitedEvaluasi(true);
+    else if (tab === "Profil & Portofolio Akademik") setHasVisitedProfil(true);
+    else if (tab === "Direktori Murid" || tab === "Direktori Siswa") setHasVisitedDirektori(true);
+  };
 
   // Sinkronisasi data akun & rekomendasi mapel pilihan dari backend Laravel (/api/siswa/rekomendasi-mapel)
   useEffect(() => {
@@ -156,6 +150,8 @@ export default function SiswaB1Page() {
 
     const cached = getB1Cache<RekomendasiCachePayload>(cacheKey);
     if (cached) {
+      // Hydrate the same-account cache before the network refresh to keep the page responsive.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       if (cached.feedbackStrategi) setFeedbackStrategi(cached.feedbackStrategi);
       setIsSuratValidated(cached.isSuratValidated);
       if (cached.headerPatch) {
@@ -893,7 +889,7 @@ export default function SiswaB1Page() {
                 <button
                   key={tab.label}
                   type="button"
-                  onClick={() => setActiveTab(tab.label)}
+                  onClick={() => handleTabChange(tab.label)}
                   className={`py-3.5 px-2 text-sm transition-all duration-200 relative cursor-pointer flex items-center gap-2 active:scale-95 ${isActive
                     ? "text-[#5F089E] font-bold"
                     : "text-slate-600 font-medium hover:text-[#5F089E] hover:-translate-y-0.5"
@@ -1228,8 +1224,8 @@ export default function SiswaB1Page() {
               <SiswaB1EvaluasiLockedState
                 student={currentStudent}
                 accessRules={accessRules}
-                onGoToRekomendasi={() => setActiveTab("Rekomendasi Mapel Pilihan")}
-                onGoToProfil={() => setActiveTab("Profil & Portofolio Akademik")}
+                onGoToRekomendasi={() => handleTabChange("Rekomendasi Mapel Pilihan")}
+                onGoToProfil={() => handleTabChange("Profil & Portofolio Akademik")}
               />
             ) : (
               <SiswaB1EvaluasiSection
@@ -1262,7 +1258,7 @@ export default function SiswaB1Page() {
       <SiswaB1SuratPendingModal
         isOpen={showPendingModal}
         onClose={() => setShowPendingModal(false)}
-        onGoToProfil={() => setActiveTab("Profil & Portofolio Akademik")}
+        onGoToProfil={() => handleTabChange("Profil & Portofolio Akademik")}
       />
 
       <SiswaB1PdfPreviewModal

@@ -12,13 +12,8 @@ interface SiswaB1SubjectDetailModalProps {
 export const SiswaB1SubjectDetailModal: React.FC<
   SiswaB1SubjectDetailModalProps
 > = ({ subject, onClose }) => {
-  const [selectedTopicIndex, setSelectedTopicIndex] = useState<number | null>(
-    null
-  );
-
-  useEffect(() => {
-    setSelectedTopicIndex(null);
-  }, [subject]);
+  const [selectedTopic, setSelectedTopic] = useState<{ subjectId: string; index: number | null }>({ subjectId: "", index: null });
+  const selectedTopicIndex = subject?.id === selectedTopic.subjectId ? selectedTopic.index : null;
 
   // Close on Escape key
   useEffect(() => {
@@ -175,7 +170,7 @@ export const SiswaB1SubjectDetailModal: React.FC<
                           key={topik.nama}
                           type="button"
                           onClick={() =>
-                            setSelectedTopicIndex(isSelected ? null : idx)
+                            setSelectedTopic({ subjectId: subject.id, index: isSelected ? null : idx })
                           }
                           className={`p-2.5 rounded-xl border text-xs text-left transition-all cursor-pointer ${
                             isSelected

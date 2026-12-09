@@ -1,0 +1,161 @@
+/* [project]/components/b4/student-catalog.css.css [app-client] (css) */
+.b4-page:not(.bc4-adminShell) .bc4-catalogCards {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 20px;
+}
+
+.b4-page:not(.bc4-adminShell) .bc4-catalogCards > .bc4-scholarCard {
+  border-radius: 20px;
+  min-width: 0;
+  height: 100%;
+  padding: 22px;
+  display: flex;
+}
+
+.b4-page:not(.bc4-adminShell) .bc4-catalogCards > .bc4-scholarCard > h3 {
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid #e7daf0;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 76px;
+  margin: 0 0 14px;
+  padding: 0 0 14px;
+  font-size: 19px;
+  line-height: 1.4;
+  display: flex;
+}
+
+.b4-page:not(.bc4-adminShell) .bc4-catalogCards > .bc4-scholarCard > h3 img, .b4-page:not(.bc4-adminShell) .bc4-catalogCards > .bc4-scholarCard > h3 svg {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  margin-top: 2px;
+}
+
+.b4-page:not(.bc4-adminShell) .bc4-catalogCards .bc4-cardFacts {
+  background: #f3edfa;
+  border-radius: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 10px;
+  margin: 0;
+  padding: 12px;
+  display: grid;
+}
+
+.b4-page:not(.bc4-adminShell) .bc4-catalogCards .bc4-cardFacts > div {
+  text-align: left;
+  background: #fff;
+  border: 1px solid #e7daf0;
+  border-radius: 12px;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  min-height: 70px;
+  padding: 10px 12px;
+  display: flex;
+}
+
+.b4-page:not(.bc4-adminShell) .bc4-catalogCards .bc4-cardFacts > .bc4-cardPeriod {
+  grid-column: 1 / -1;
+  min-height: 76px;
+}
+
+.b4-page:not(.bc4-adminShell) .bc4-catalogCards .bc4-cardFacts dt {
+  color: #665771;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.b4-page:not(.bc4-adminShell) .bc4-catalogCards .bc4-cardFacts dd {
+  color: #282032;
+  overflow-wrap: anywhere;
+  text-align: left;
+  background: none;
+  border: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+  display: block;
+}
+
+.b4-page:not(.bc4-adminShell) .bc4-catalogCards .bc4-reason {
+  border-radius: 14px;
+  flex: 1 0 174px;
+  min-height: 174px;
+  margin: 14px 0 16px;
+  padding: 14px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.b4-page:not(.bc4-adminShell) .bc4-catalogCards .bc4-reason h4 {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.b4-page:not(.bc4-adminShell) .bc4-catalogCards .bc4-reason .bc4-catalogSummaryText {
+  -webkit-line-clamp: 5;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  -webkit-box-orient: vertical;
+  margin: 0;
+  line-height: 1.55;
+  display: -webkit-box;
+  overflow: hidden;
+}
+
+.b4-page:not(.bc4-adminShell) .bc4-catalogCards .bc4-cardDetail {
+  border-radius: 999px;
+  justify-content: center;
+  min-height: 46px;
+  margin-top: auto;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.b4-page:not(.bc4-adminShell) .bc4-catalogPagination {
+  justify-content: center;
+  min-height: 44px;
+  margin: 0 0 24px;
+  display: flex;
+  position: relative;
+}
+
+.b4-page:not(.bc4-adminShell) .bc4-catalogPagination .b4-pagination {
+  position: static;
+  transform: none;
+}
+
+@media (max-width: 1024px) {
+  .b4-page:not(.bc4-adminShell) .bc4-catalogCards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .b4-page:not(.bc4-adminShell) .bc4-catalogCards {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .b4-page:not(.bc4-adminShell) .bc4-catalogCards > .bc4-scholarCard {
+    padding: 18px;
+  }
+
+  .b4-page:not(.bc4-adminShell) .bc4-catalogCards > .bc4-scholarCard > h3 {
+    min-height: 0;
+  }
+}
+
+/*# sourceMappingURL=components_b4_student-catalog_css_css_1igg3k2-ikub5._.single.css.map*/

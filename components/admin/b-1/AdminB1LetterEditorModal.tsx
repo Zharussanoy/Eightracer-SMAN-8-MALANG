@@ -35,6 +35,8 @@ export const AdminB1LetterEditorModal: React.FC<AdminB1LetterEditorModalProps> =
 
   // Keep formData in sync when letterData changes
   useEffect(() => {
+    // This effect resets the editable draft when the modal is reopened or its source record changes.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setFormData(letterData);
   }, [letterData, isOpen]);
 

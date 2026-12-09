@@ -8,6 +8,12 @@ export interface UserProfile {
   email: string;
   avatar: string;
   role: "siswa" | "guru" | "admin" | "alumni";
+  backendRole?: "administrator" | "siswa" | "guru";
+  emailVerified?: boolean;
+  accountActive?: boolean;
+  schoolStaff?: boolean;
+  schoolRole?: string | null;
+  passwordChangeRecommended?: boolean;
   statusSiswa?: "aktif" | "lulus";
   statusPenanda?: UserStatus | null;
   nisn?: string;

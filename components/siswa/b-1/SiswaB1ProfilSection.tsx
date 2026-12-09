@@ -216,6 +216,8 @@ export const SiswaB1ProfilSection: React.FC<SiswaB1ProfilSectionProps> = ({
   };
 
   useEffect(() => {
+    // Profile data belongs to the selected authenticated student and is loaded when that identity changes.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadProfilFromBackend();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [student?.nisn]);
