@@ -7,6 +7,7 @@ interface AdminTabNavProps {
   activeTab: AdminTab | B3Tab;
   onTabChange: (tab: AdminTab) => void;
   alumniCount: number;
+  isLoadingAlumni?: boolean;
   role?: AdminRole | B3Role;
   canViewStrategyTab: boolean;
   showAnalysisCalculator?: boolean;
@@ -16,6 +17,7 @@ export default function AdminTabNav({
   activeTab,
   onTabChange,
   alumniCount,
+  isLoadingAlumni = false,
   role = "admin",
   canViewStrategyTab,
   showAnalysisCalculator = false,
@@ -59,7 +61,7 @@ export default function AdminTabNav({
               : "bg-slate-100 text-slate-600"
           }`}
         >
-          {alumniCount}
+          {isLoadingAlumni ? "…" : alumniCount.toLocaleString("id-ID")}
         </span>
       </button>
 

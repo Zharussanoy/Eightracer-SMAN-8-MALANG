@@ -36,9 +36,38 @@ export interface ApiAlumni {
   }> | null;
 }
 
+export interface ApiAlumniFilterOptions {
+  univ: string[];
+  prodi: Record<string, string[]>;
+  jalur: string[];
+}
+
 export interface ApiAlumniPage {
   data: ApiAlumni[];
-  meta: { last_page: number };
+  meta: {
+    total?: number;
+    per_page?: number;
+    current_page?: number;
+    last_page: number;
+  };
+  filter_options?: ApiAlumniFilterOptions;
+}
+
+export interface ApiAlumniStatistik {
+  total_alumni_nasional: number;
+  provinsi_null_count: number;
+  per_provinsi: Array<{
+    provinsi: string;
+    total_alumni: number;
+    persentase: number;
+    kampus: Array<{
+      perguruan_tinggi_id: number;
+      nama_pt: string;
+      nama_singkat: string | null;
+      total_alumni: number;
+      prodi_favorit: string | null;
+    }>;
+  }>;
 }
 
 function readScore(value: number | string | null): number | null {

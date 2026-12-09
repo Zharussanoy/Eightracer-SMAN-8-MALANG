@@ -119,9 +119,9 @@ export function SearchableSelect({
       return;
     }
 
-    if (event.key === "Enter" && activeIndex >= 0 && activeIndex < options.length) {
+    if (event.key === "Enter" && event.target === searchInputRef.current) {
       event.preventDefault();
-      handleSelectOption(options[activeIndex]);
+      if (activeIndex >= 0 && activeIndex < options.length) handleSelectOption(options[activeIndex]);
     }
   }
 

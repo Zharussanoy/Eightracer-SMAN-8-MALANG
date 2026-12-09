@@ -17,7 +17,7 @@ import {
 import { AlumniItem, AdminRole, KategoriPerguruanTinggi } from "./types";
 import { exportToPDF } from "@/utils/exportToPdf";
 import { apiFetch } from "@/lib/api";
-import { alumniKipkLabel, mapApiAlumniToItem, type ApiAlumni } from "@/lib/alumni";
+import { alumniKipkLabel, mapApiAlumniToItem, type ApiAlumni, type ApiAlumniFilterOptions } from "@/lib/alumni";
 import SearchableSelect, { Option } from "./SearchableSelect";
 
 function normalizeJalurKey(value: string): string {
@@ -39,6 +39,7 @@ function matchesJalurFilter(itemJalur: string, filterJalur: string): boolean {
 interface AdminAlumniTableProps {
   role: AdminRole;
   alumniList: AlumniItem[];
+  filterOptions?: ApiAlumniFilterOptions | null;
   isLoading: boolean;
   hasLoadError: boolean;
   onRetry: () => void;
@@ -54,6 +55,7 @@ interface AdminAlumniTableProps {
 export default function AdminAlumniTable({
   role,
   alumniList,
+  filterOptions,
   isLoading,
   hasLoadError,
   onRetry,
@@ -103,31 +105,108 @@ export default function AdminAlumniTable({
   // Filter States
   const [filterKategoriPt, setFilterKategoriPt] = useState<string>("SEMUA");
   const [filterKampus, setFilterKampus] = useState("SEMUA");
+  const [filterProdi, setFilterProdi] = useState("SEMUA");
   const [filterJalur, setFilterJalur] = useState("SEMUA");
   const [filterKipk, setFilterKipk] = useState("SEMUA");
   const [isExporting, setIsExporting] = useState(false);
 
-  // 1. Ekstrak Opsi Kampus Dinamis dari alumniList
+  // 1. Ekstrak Opsi Kampus Dinamis dari filterOptions backend + alumniList
   const kampusOptions: Option[] = useMemo(() => {
     const map = new Map<string, string>();
 
     alumniList.forEach((item) => {
-      if (item.kampusKode && item.kampus) {
-        map.set(item.kampusKode, `${item.kampus} (${item.kampusKode})`);
+      if (item.kampus && item.kampus !== "-") {
+        const label =
+          item.kampusKode && item.kampusKode !== "-"
+            ? `${item.kampus} (${item.kampusKode})`
+            : item.kampus;
+        map.set(item.kampus, label);
+      }
+    });
+
+    filterOptions?.univ.forEach((univName) => {
+      if (univName && !map.has(univName)) {
+        map.set(univName, univName);
       }
     });
 
     const dynamicOptions: Option[] = Array.from(map.entries()).map(
-      ([kode, nama]) => ({
-        value: kode,
-        label: nama,
+      ([value, label]) => ({
+        value,
+        label,
       })
     );
 
     dynamicOptions.sort((a, b) => a.label.localeCompare(b.label));
 
     return [{ value: "SEMUA", label: "Pilih Kampus (Semua)" }, ...dynamicOptions];
-  }, [alumniList]);
+  }, [alumniList, filterOptions]);
+
+  // 1b. Ekstrak Opsi Program Studi Dinamis (terfilter oleh kampus jika dipilih)
+  const prodiOptions: Option[] = useMemo(() => {
+    const set = new Set<string>();
+
+    if (filterKampus !== "SEMUA") {
+      filterOptions?.prodi[filterKampus]?.forEach((prodi) => {
+        if (prodi) set.add(prodi);
+      });
+      alumniList.forEach((item) => {
+        if (
+          (item.kampus === filterKampus || item.kampusKode === filterKampus) &&
+          item.jurusan &&
+          item.jurusan !== "-"
+        ) {
+          set.add(item.jurusan);
+        }
+      });
+    } else {
+      if (filterOptions?.prodi) {
+        Object.values(filterOptions.prodi).forEach((list) => {
+          list.forEach((prodi) => {
+            if (prodi) set.add(prodi);
+          });
+        });
+      }
+      alumniList.forEach((item) => {
+        if (item.jurusan && item.jurusan !== "-") {
+          set.add(item.jurusan);
+        }
+      });
+    }
+
+    const dynamicOptions: Option[] = Array.from(set)
+      .sort((a, b) => a.localeCompare(b))
+      .map((prodi) => ({ value: prodi, label: prodi }));
+
+    return [{ value: "SEMUA", label: "Pilih Prodi (Semua)" }, ...dynamicOptions];
+  }, [alumniList, filterOptions, filterKampus]);
+
+  // 1c. Ekstrak Opsi Jalur Masuk Dinamis dari filterOptions backend + standar
+  const jalurOptions: Option[] = useMemo(() => {
+    const defaults: Array<[string, string]> = [
+      ["SNBP", "SNBP (Prestasi)"],
+      ["SNBT", "SNBT (Tes UTBK)"],
+      ["Mandiri", "Mandiri / Swasta"],
+      ["Kedinasan", "Kedinasan (Ikatan Dinas)"],
+      ["SPAN-PTKIN", "SPAN-PTKIN (Keagamaan)"],
+      ["UM-PTKIN", "UM-PTKIN (Ujian Masuk PTKIN)"],
+      ["SIMAMA", "SIMAMA (Poltekkes Bersama)"],
+      ["SIMAMI", "SIMAMI (Mandiri Poltekkes)"],
+      ["ADik", "ADik (Afirmasi Pendidikan Tinggi)"],
+      ["Luar Negeri", "Luar Negeri (International)"],
+    ];
+    const map = new Map<string, string>(defaults);
+    filterOptions?.jalur.forEach((jalur) => {
+      const trimmed = jalur?.trim();
+      if (trimmed && !Array.from(map.keys()).some((k) => k.toLowerCase() === trimmed.toLowerCase())) {
+        map.set(trimmed, trimmed);
+      }
+    });
+    return [
+      { value: "SEMUA", label: "Jalur Masuk (Semua Jalur)" },
+      ...Array.from(map.entries()).map(([value, label]) => ({ value, label })),
+    ];
+  }, [filterOptions]);
 
   // 2. Logika Pemfilteran Data Alumni
   const filteredAlumni = useMemo(() => {
@@ -153,7 +232,13 @@ export default function AdminAlumniTable({
         filterKategoriPt === "SEMUA" || itemKategori === filterKategoriPt;
 
       const matchKampus =
-        filterKampus === "SEMUA" || item.kampusKode === filterKampus;
+        filterKampus === "SEMUA" ||
+        item.kampus === filterKampus ||
+        item.kampusKode === filterKampus;
+
+      const matchProdi =
+        filterProdi === "SEMUA" ||
+        item.jurusan.toLowerCase() === filterProdi.toLowerCase();
 
       const matchJalur = matchesJalurFilter(item.jalur || "", filterJalur);
 
@@ -166,6 +251,7 @@ export default function AdminAlumniTable({
         matchSearch &&
         matchKategoriPt &&
         matchKampus &&
+        matchProdi &&
         matchJalur &&
         matchKipk
       );
@@ -175,6 +261,7 @@ export default function AdminAlumniTable({
     searchQuery,
     filterKategoriPt,
     filterKampus,
+    filterProdi,
     filterJalur,
     filterKipk,
   ]);
@@ -257,8 +344,8 @@ export default function AdminAlumniTable({
           </div>
         </div>
 
-        {/* 5 Filter Controls */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        {/* 6 Filter Controls */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {/* 1. Search Bar Utama */}
           <div className="relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -300,33 +387,40 @@ export default function AdminAlumniTable({
             <SearchableSelect
               options={kampusOptions}
               value={filterKampus}
-              onChange={(val) => setFilterKampus(val)}
+              onChange={(val) => {
+                setFilterKampus(val);
+                setFilterProdi("SEMUA");
+              }}
               placeholder="Pilih Kampus (Semua)"
             />
           </div>
 
-          {/* 4. Filter Jalur Masuk */}
+          {/* 4. Filter Program Studi (Searchable Dropdown Dinamis) */}
+          <div>
+            <SearchableSelect
+              options={prodiOptions}
+              value={filterProdi}
+              onChange={(val) => setFilterProdi(val)}
+              placeholder="Pilih Prodi (Semua)"
+            />
+          </div>
+
+          {/* 5. Filter Jalur Masuk */}
           <div>
             <select
               value={filterJalur}
               onChange={(e) => setFilterJalur(e.target.value)}
               className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 text-slate-700 font-medium focus:outline-hidden focus:ring-2 focus:ring-[#5F089E]/20 focus:border-[#5F089E] transition-all cursor-pointer"
             >
-              <option value="SEMUA">Jalur Masuk (Semua Jalur)</option>
-              <option value="SNBP">SNBP (Prestasi)</option>
-              <option value="SNBT">SNBT (Tes UTBK)</option>
-              <option value="Mandiri">Mandiri / Swasta</option>
-              <option value="Kedinasan">Kedinasan (Ikatan Dinas)</option>
-              <option value="SPAN-PTKIN">SPAN-PTKIN (Keagamaan)</option>
-              <option value="UM-PTKIN">UM-PTKIN (Ujian Masuk PTKIN)</option>
-              <option value="SIMAMA">SIMAMA (Poltekkes Bersama)</option>
-              <option value="SIMAMI">SIMAMI (Mandiri Poltekkes)</option>
-              <option value="ADik">ADik (Afirmasi Pendidikan Tinggi)</option>
-              <option value="Luar Negeri">Luar Negeri (International)</option>
+              {jalurOptions.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
             </select>
           </div>
 
-          {/* 5. Filter KIP-K */}
+          {/* 6. Filter KIP-K */}
           <div>
             <select
               value={filterKipk}
