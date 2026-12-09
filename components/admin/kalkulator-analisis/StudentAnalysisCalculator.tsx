@@ -3,13 +3,22 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Info } from "lucide-react";
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { useUser } from "@/context/UserContext";
 import { useLoginHref } from "@/lib/useLoginHref";
-import type { HasilPilihan } from "./calculator";
+import { getErrorMessage } from "@/lib/api";
+import type { HasilPilihan, PerguruanTinggi, ProgramStudi } from "./calculator";
 import { labelKepercayaan } from "./calculator";
 import { labelPrestasi } from "./profile-api";
 import { useProfilKalkulator } from "./use-student-profile";
+import {
+  fetchPerguruanTinggi,
+  fetchProgramStudi,
+  fetchRiwayatRasionalisasi,
+  hitungRasionalisasiApi,
+  type ApiRiwayatItem,
+  type HasilRasionalisasiView,
+} from "./rasionalisasi-api";
 import { CONTOH_HASIL, infoProdi } from "./mock-catalog";
 import { SearchableSelect, type SearchableOption } from "./SearchableSelect";
 import majorsData from "./majors.json";
@@ -109,51 +118,99 @@ function ProfilCard({ profil }: { profil: ProfilSendiri }) {
   );
 }
 
-function Choice({ nomor, choice, onChange, busy }: {
-  nomor: 1 | 2; choice: PilihanSiswa; onChange: (value: PilihanSiswa) => void; busy: boolean;
+function Choice({ nomor, choice, onChange, busy, demo }: {
+  nomor: 1 | 2; choice: PilihanSiswa; onChange: (value: PilihanSiswa) => void; busy: boolean; demo: boolean;
 }) {
   const ptnInputId = useId();
   const prodiInputId = useId();
 
   const [univQuery, setUnivQuery] = useState("");
   const [majorQuery, setMajorQuery] = useState("");
+  const [apiUnivs, setApiUnivs] = useState<PerguruanTinggi[]>([]);
+  const [apiMajors, setApiMajors] = useState<ProgramStudi[]>([]);
 
-  const selectedUniversityId = choice.universityId ?? "";
-  const selectedMajorId = choice.majorId ?? "";
+  useEffect(() => {
+    if (demo) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      fetchPerguruanTinggi(univQuery, controller.signal)
+        .then((rows) => {
+          if (!controller.signal.aborted) setApiUnivs(rows);
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setApiUnivs([]);
+        });
+    }, 200);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [demo, univQuery]);
+
+  useEffect(() => {
+    if (demo || !choice.ptnId) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      fetchProgramStudi(choice.ptnId, majorQuery, controller.signal)
+        .then((rows) => {
+          if (!controller.signal.aborted) setApiMajors(rows);
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setApiMajors([]);
+        });
+    }, 200);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [demo, choice.ptnId, majorQuery]);
+
+  const selectedUniversityId = demo ? (choice.universityId ?? "") : (choice.ptnId ? String(choice.ptnId) : "");
+  const selectedMajorId = demo ? (choice.majorId ?? "") : (choice.prodiId ? String(choice.prodiId) : "");
 
   const normalizedUnivQuery = univQuery.trim().toLowerCase();
-  const univOptions: SearchableOption[] = (universitiesData as readonly DatasetUniversity[])
-    .filter((item) => {
-      if (!normalizedUnivQuery) return true;
-      return (
-        item.name.toLowerCase().includes(normalizedUnivQuery) ||
-        (item.code ?? "").toLowerCase().includes(normalizedUnivQuery)
-      );
-    })
-    .slice(0, 50)
-    .map((item) => ({
-      value: item.id,
-      label: formatUniversityLabel(item),
-    }));
+  const univOptions: SearchableOption[] = demo
+    ? (universitiesData as readonly DatasetUniversity[])
+        .filter((item) => {
+          if (!normalizedUnivQuery) return true;
+          return (
+            item.name.toLowerCase().includes(normalizedUnivQuery) ||
+            (item.code ?? "").toLowerCase().includes(normalizedUnivQuery)
+          );
+        })
+        .slice(0, 50)
+        .map((item) => ({
+          value: item.id,
+          label: formatUniversityLabel(item),
+        }))
+    : apiUnivs.map((item) => ({
+        value: String(item.id),
+        label: item.nama_singkat ? `${item.nama_pt} (${item.nama_singkat})` : item.nama_pt,
+      }));
 
   const normalizedMajorQuery = majorQuery.trim().toLowerCase();
-  const universityMajors = selectedUniversityId
+  const universityMajors = demo && selectedUniversityId
     ? (majorsData as readonly DatasetMajor[]).filter((item) => item.university_id === selectedUniversityId)
     : [];
 
-  const majorOptions: SearchableOption[] = universityMajors
-    .filter((item) => {
-      if (!normalizedMajorQuery) return true;
-      return (
-        item.name.toLowerCase().includes(normalizedMajorQuery) ||
-        (item.degree ?? "").toLowerCase().includes(normalizedMajorQuery)
-      );
-    })
-    .slice(0, 60)
-    .map((item) => ({
-      value: item.id,
-      label: formatMajorLabel(item),
-    }));
+  const majorOptions: SearchableOption[] = demo
+    ? universityMajors
+        .filter((item) => {
+          if (!normalizedMajorQuery) return true;
+          return (
+            item.name.toLowerCase().includes(normalizedMajorQuery) ||
+            (item.degree ?? "").toLowerCase().includes(normalizedMajorQuery)
+          );
+        })
+        .slice(0, 60)
+        .map((item) => ({
+          value: item.id,
+          label: formatMajorLabel(item),
+        }))
+    : apiMajors.map((item) => ({
+        value: String(item.id),
+        label: item.jenjang ? `${item.nama_prodi} · ${item.jenjang}` : item.nama_prodi,
+      }));
 
   return (
     <fieldset disabled={busy} className="min-w-0">
@@ -172,13 +229,24 @@ function Choice({ nomor, choice, onChange, busy }: {
             emptyMessage="Perguruan tinggi tidak ditemukan."
             onSearchChange={setUnivQuery}
             onSelect={(option) => {
-              const selected = (universitiesData as readonly DatasetUniversity[]).find((item) => item.id === option.value);
               setMajorQuery("");
-              onChange({
-                ...EMPTY,
-                universityId: option.value,
-                universityName: selected ? formatUniversityLabel(selected) : option.label,
-              });
+              if (demo) {
+                const selected = (universitiesData as readonly DatasetUniversity[]).find((item) => item.id === option.value);
+                onChange({
+                  ...EMPTY,
+                  universityId: option.value,
+                  universityName: selected ? formatUniversityLabel(selected) : option.label,
+                });
+              } else {
+                const ptnId = Number(option.value);
+                setApiMajors([]);
+                onChange({
+                  ...EMPTY,
+                  ptnId,
+                  universityId: option.value,
+                  universityName: option.label,
+                });
+              }
             }}
           />
         </div>
@@ -195,19 +263,28 @@ function Choice({ nomor, choice, onChange, busy }: {
             emptyMessage="Program studi tidak ditemukan."
             onSearchChange={setMajorQuery}
             onSelect={(option) => {
-              const selected = universityMajors.find((item) => item.id === option.value);
-              onChange({
-                ...choice,
-                prodiId: 0,
-                majorId: option.value,
-                majorName: selected ? formatMajorLabel(selected) : option.label,
-                dayaTampung: selected?.quota != null ? String(selected.quota) : "",
-                peminat: selected?.applicants != null ? String(selected.applicants) : "",
-              });
+              if (demo) {
+                const selected = universityMajors.find((item) => item.id === option.value);
+                onChange({
+                  ...choice,
+                  prodiId: 0,
+                  majorId: option.value,
+                  majorName: selected ? formatMajorLabel(selected) : option.label,
+                  dayaTampung: selected?.quota != null ? String(selected.quota) : "",
+                  peminat: selected?.applicants != null ? String(selected.applicants) : "",
+                });
+              } else {
+                onChange({
+                  ...choice,
+                  prodiId: Number(option.value),
+                  majorId: option.value,
+                  majorName: option.label,
+                });
+              }
             }}
           />
         </div>
-        {([["dayaTampung", "Daya tampung SNBP", 1], ["peminat", "Peminat", 0]] as const).map(([key, label, min]) => (
+        {([["dayaTampung", "Daya tampung SNBP", 1], ["peminat", "Peminat", 1]] as const).map(([key, label, min]) => (
           <label key={key} className="grid gap-2 font-semibold">
             {label}
             <input className={CONTROL} type="number" inputMode="numeric" required min={min} step={1}
@@ -276,11 +353,13 @@ function Overview({ choice, nomor, hasil }: { choice: PilihanSiswa; nomor: numbe
   );
 }
 
-function Results({ results }: { results: readonly HasilPilihan[] }) {
+function Results({ results }: { results: readonly HasilRasionalisasiView[] }) {
   return <div className="grid gap-4 sm:grid-cols-2">
     {results.map((item) => (
       <article key={item.pilihan_ke} className="grid content-start gap-3 rounded-2xl bg-purple-50 p-4 text-sm">
-        <h4 className="font-bold text-[#5F089E]">Pilihan {item.pilihan_ke} · {infoProdi(item.program_studi_id)?.program_studi.nama_prodi}</h4>
+        <h4 className="font-bold text-[#5F089E]">
+          Pilihan {item.pilihan_ke} · {item.program_studi_nama ?? infoProdi(item.program_studi_id)?.program_studi.nama_prodi}
+        </h4>
         <div className="flex flex-wrap items-center gap-3">
           <strong className="text-2xl text-[#5F089E]">{format(item.peluang_persen)}%</strong>
           <span className={`rounded-full px-3 py-1 font-semibold ${WARNA_KATEGORI[item.kategori]}`}>{item.kategori}</span>
@@ -323,9 +402,33 @@ function StudentView({ profil, demo, historyKey }: { profil: ProfilSendiri; demo
   const [pilihan1, setPilihan1] = useState(EMPTY);
   const [pilihan2, setPilihan2] = useState(EMPTY);
   const [history, setHistory] = useState<string[]>([]);
-  const [result, setResult] = useState<readonly HasilPilihan[] | null>(null);
+  const [apiHistory, setApiHistory] = useState<ApiRiwayatItem[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+  const [result, setResult] = useState<readonly HasilRasionalisasiView[] | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (demo || tab !== "riwayat") return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      setLoadingHistory(true);
+      fetchRiwayatRasionalisasi(undefined, controller.signal)
+        .then((rows) => {
+          if (!controller.signal.aborted) setApiHistory(rows);
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setApiHistory([]);
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setLoadingHistory(false);
+        });
+    }, 0);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [demo, tab]);
 
   function resetResult() {
     setResult(null);
@@ -337,9 +440,37 @@ function StudentView({ profil, demo, historyKey }: { profil: ProfilSendiri; demo
     if (busy) return;
     resetResult();
     const request = permintaanHitung(pilihan1, pilihan2);
-    if (!request) { setError("Lengkapi dua prodi yang berbeda. Daya tampung harus lebih dari nol dan peminat minimal nol."); return; }
+    if (!request) { setError("Lengkapi dua prodi yang berbeda. Daya tampung dan peminat minimal 1."); return; }
     if (profil.status_eligible === false) { setError("Akun ini tidak eligible untuk rasionalisasi SNBP."); return; }
-    if (!demo) { setError("Layanan perhitungan belum terhubung. Data belum dapat dikirim."); return; }
+    if (!demo) {
+      setBusy(true);
+      try {
+        const hasil = await hitungRasionalisasiApi({
+          pilihan: [
+            {
+              perguruan_tinggi_id: pilihan1.ptnId,
+              program_studi_id: pilihan1.prodiId || undefined,
+              program_studi_nama_bebas: !pilihan1.prodiId ? pilihan1.majorName : undefined,
+              daya_tampung_snbp: request.pilihan_1_daya_tampung_snbp,
+              peminat_snbp: request.pilihan_1_peminat_snbp,
+            },
+            {
+              perguruan_tinggi_id: pilihan2.ptnId,
+              program_studi_id: pilihan2.prodiId || undefined,
+              program_studi_nama_bebas: !pilihan2.prodiId ? pilihan2.majorName : undefined,
+              daya_tampung_snbp: request.pilihan_2_daya_tampung_snbp,
+              peminat_snbp: request.pilihan_2_peminat_snbp,
+            },
+          ],
+        });
+        setResult(hasil);
+      } catch (err) {
+        setError(getErrorMessage(err, "Perhitungan gagal diproses oleh server."));
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     setBusy(true);
     try {
       await new Promise<void>((resolve) => setTimeout(resolve, 160));
@@ -377,15 +508,14 @@ function StudentView({ profil, demo, historyKey }: { profil: ProfilSendiri; demo
       {tab === "simulator" ? <>
         <ProfilCard profil={profil} />
         <form className={`${PANEL} grid gap-6`} onSubmit={calculate}>
-          {!demo && <p className="text-sm text-slate-600">Katalog prodi masih berupa contoh. Perhitungan tersedia setelah layanan tersambung.</p>}
           {demo && <button type="button" disabled={busy} className="justify-self-end rounded-lg border border-purple-200 px-3 py-2 text-sm font-semibold text-[#5F089E]"
             onClick={() => {
               setPilihan1(PilihanContoh(CONTOH_HASIL[0]));
               setPilihan2(PilihanContoh(CONTOH_HASIL[1]));
               resetResult();
             }}>Isi data contoh</button>}
-          <Choice nomor={1} choice={pilihan1} busy={busy} onChange={(choice) => { setPilihan1(choice); resetResult(); }} />
-          <Choice nomor={2} choice={pilihan2} busy={busy} onChange={(choice) => { setPilihan2(choice); resetResult(); }} />
+          <Choice nomor={1} choice={pilihan1} busy={busy} demo={demo} onChange={(choice) => { setPilihan1(choice); resetResult(); }} />
+          <Choice nomor={2} choice={pilihan2} busy={busy} demo={demo} onChange={(choice) => { setPilihan2(choice); resetResult(); }} />
           {(pilihan1.prodiId > 0 || Boolean(pilihan1.majorId) || pilihan2.prodiId > 0 || Boolean(pilihan2.majorId)) && <section className="grid gap-4" aria-labelledby="kalkulator-siswa-overview">
             <h3 id="kalkulator-siswa-overview" className="justify-self-start rounded-lg bg-purple-100 px-3 py-2 font-semibold text-[#5F089E]">Overview</h3>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -396,7 +526,9 @@ function StudentView({ profil, demo, historyKey }: { profil: ProfilSendiri; demo
           {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
           <button type="submit" className={BUTTON} disabled={busy}>{busy ? "Memuat hasil…" : "Hitung Peluang"}</button>
           {result && <section className="grid gap-4" aria-live="polite">
-            <h3 className="text-xl font-extrabold text-[#5F089E]">Hasil simulasi contoh</h3>
+            <h3 className="text-xl font-extrabold text-[#5F089E]">
+              {demo ? "Hasil simulasi contoh" : "Hasil rasionalisasi SNBP"}
+            </h3>
             <Results results={result} />
           </section>}
         </form>
@@ -407,8 +539,31 @@ function StudentView({ profil, demo, historyKey }: { profil: ProfilSendiri; demo
             <time dateTime={waktu} className="text-sm text-slate-600">{TANGGAL.format(new Date(waktu))}</time>
             <Results results={CONTOH_HASIL} />
           </article>
-        )) : <p className="text-sm text-slate-600">Belum ada simulasi untuk akun ini.</p>) :
-          <p className="text-sm text-slate-600">Riwayat akan tersedia setelah layanan simulasi terhubung.</p>}
+        )) : <p className="text-sm text-slate-600">Belum ada simulasi untuk akun ini.</p>) : (
+          loadingHistory ? (
+            <p role="status" className="text-sm text-slate-600">Memuat riwayat simulasi…</p>
+          ) : apiHistory.length ? (
+            <div className="grid gap-4">
+              {apiHistory.map((item) => (
+                <article key={item.id} className="grid gap-2 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="font-bold text-[#5F089E]">
+                      Pilihan {item.pilihan_ke} · {item.program_studi?.nama_prodi ?? item.program_studi_nama_bebas ?? "Program Studi"}
+                    </h4>
+                    <span className={`rounded-full px-3 py-1 text-xs font-semibold ${WARNA_KATEGORI[item.kategori]}`}>
+                      {item.kategori} ({format(Number(item.peluang_persen))}%)
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-600">
+                    {TANGGAL.format(new Date(item.tanggal_kalkulasi))} · Skor total {format(Number(item.skor_total))} · Daya tampung {item.daya_tampung_snbp} · Peminat {item.peminat_snbp}
+                  </p>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-slate-600">Belum ada riwayat rasionalisasi untuk akun ini.</p>
+          )
+        )}
       </section>}
     </section>
   );

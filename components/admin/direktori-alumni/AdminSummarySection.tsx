@@ -7,17 +7,69 @@ import {
   Users,
   ClipboardList,
 } from "lucide-react";
-import { AdminTab } from "./types";
+import { AdminTab, AlumniItem } from "./types";
+import type { ApiAlumniStatistik } from "@/lib/alumni";
 
 interface AdminSummarySectionProps {
   onNavigateTab: (tab: AdminTab) => void;
+  alumniList: AlumniItem[];
+  statistik?: ApiAlumniStatistik | null;
+  isLoading?: boolean;
+  hasError?: boolean;
+  onRetry?: () => void;
+}
+
+const numberFormatter = new Intl.NumberFormat("id-ID");
+
+function isAccepted(item: AlumniItem): boolean {
+  const status = (item.statusPenerimaan || "").trim().toLowerCase();
+  return !status || status === "-" || status.includes("diterima");
+}
+
+function isPtn(item: AlumniItem): boolean {
+  if (item.jenisKampus) return item.jenisKampus === "Negeri";
+  const code = (item.kampusKode || "").toUpperCase();
+  return code !== "STAN" && code !== "TELKOM" && code !== "NTU";
 }
 
 export default function AdminSummarySection({
   onNavigateTab,
+  alumniList,
+  statistik,
+  isLoading = false,
+  hasError = false,
+  onRetry,
 }: AdminSummarySectionProps) {
+  const totalAlumni = alumniList.length;
+  const diterimaPtn = alumniList.filter((item) => isAccepted(item) && isPtn(item)).length;
+  const jalurSnbpSnbt = alumniList.filter((item) =>
+    /^(snbp|snbt)$/i.test((item.jalur || "").trim())
+  ).length;
+  const jalurMandiriSwasta = alumniList.filter(
+    (item) =>
+      /mandiri/i.test(item.jalur || "") || item.jenisKampus === "Swasta"
+  ).length;
+
+  const ptnPct = totalAlumni > 0 ? Math.round((diterimaPtn / totalAlumni) * 100) : 0;
+  const snbpSnbtPct = totalAlumni > 0 ? Math.round((jalurSnbpSnbt / totalAlumni) * 100) : 0;
+  const mandiriPct = totalAlumni > 0 ? Math.round((jalurMandiriSwasta / totalAlumni) * 100) : 0;
+  const nasionalDiterima = statistik?.total_alumni_nasional ?? diterimaPtn;
+  const totalBarPct = totalAlumni > 0 ? 100 : 0;
+
+  const formatVal = (val: number) => (isLoading ? "..." : numberFormatter.format(val));
+
   return (
     <section className="space-y-6 animate-in fade-in duration-300">
+      {hasError && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl bg-red-50 border border-red-200 p-3.5 text-sm text-red-800">
+          <span>Gagal mengambil data statistik alumni dari server.</span>
+          {onRetry && (
+            <button type="button" onClick={onRetry} className="font-semibold underline cursor-pointer">
+              Coba lagi
+            </button>
+          )}
+        </div>
+      )}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
         <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/90 shadow-2xs hover:shadow-md transition-shadow flex flex-col justify-between">
           <div className="flex items-start justify-between">
@@ -26,10 +78,10 @@ export default function AdminSummarySection({
                 Total Alumni Terdata
               </span>
               <span className="text-3xl font-black text-slate-900 tracking-tight">
-                1.500
+                {formatVal(totalAlumni)}
               </span>
               <span className="text-xs text-slate-400 font-medium block mt-1">
-                Siswa
+                {isLoading ? "Memuat data..." : `${numberFormatter.format(nasionalDiterima)} diterima nasional`}
               </span>
             </div>
             <div className="w-11 h-11 rounded-xl bg-purple-50 text-[#5F089E] flex items-center justify-center border border-purple-100">
@@ -37,7 +89,10 @@ export default function AdminSummarySection({
             </div>
           </div>
           <div className="w-full bg-slate-100 h-1.5 rounded-full mt-4 overflow-hidden">
-            <div className="bg-[#5F089E] h-full w-[85%] rounded-full" />
+            <div
+              className="bg-[#5F089E] h-full rounded-full transition-all duration-500"
+              style={{ width: `${totalBarPct}%` }}
+            />
           </div>
         </div>
 
@@ -48,10 +103,10 @@ export default function AdminSummarySection({
                 Diterima di PTN
               </span>
               <span className="text-3xl font-black text-slate-900 tracking-tight">
-                1.350
+                {formatVal(diterimaPtn)}
               </span>
               <span className="text-xs text-blue-600 font-semibold block mt-1">
-                90% dari Total Kelulusan
+                {isLoading ? "Memuat..." : `${ptnPct}% dari Total Kelulusan`}
               </span>
             </div>
             <div className="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100">
@@ -59,7 +114,10 @@ export default function AdminSummarySection({
             </div>
           </div>
           <div className="w-full bg-slate-100 h-1.5 rounded-full mt-4 overflow-hidden">
-            <div className="bg-blue-600 h-full w-[90%] rounded-full" />
+            <div
+              className="bg-blue-600 h-full rounded-full transition-all duration-500"
+              style={{ width: `${ptnPct}%` }}
+            />
           </div>
         </div>
 
@@ -70,10 +128,10 @@ export default function AdminSummarySection({
                 Jalur SNBP & SNBT
               </span>
               <span className="text-3xl font-black text-slate-900 tracking-tight">
-                900
+                {formatVal(jalurSnbpSnbt)}
               </span>
               <span className="text-xs text-emerald-600 font-semibold block mt-1">
-                60% Seleksi Nasional
+                {isLoading ? "Memuat..." : `${snbpSnbtPct}% Seleksi Nasional`}
               </span>
             </div>
             <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100">
@@ -81,7 +139,10 @@ export default function AdminSummarySection({
             </div>
           </div>
           <div className="w-full bg-slate-100 h-1.5 rounded-full mt-4 overflow-hidden">
-            <div className="bg-emerald-500 h-full w-[60%] rounded-full" />
+            <div
+              className="bg-emerald-500 h-full rounded-full transition-all duration-500"
+              style={{ width: `${snbpSnbtPct}%` }}
+            />
           </div>
         </div>
 
@@ -92,10 +153,10 @@ export default function AdminSummarySection({
                 Jalur Mandiri & Swasta
               </span>
               <span className="text-3xl font-black text-slate-900 tracking-tight">
-                98
+                {formatVal(jalurMandiriSwasta)}
               </span>
               <span className="text-xs text-amber-600 font-semibold block mt-1">
-                Kemitraan Mandiri
+                {isLoading ? "Memuat..." : `${mandiriPct}% Kemitraan Mandiri & PTS`}
               </span>
             </div>
             <div className="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center border border-amber-100">
@@ -103,7 +164,10 @@ export default function AdminSummarySection({
             </div>
           </div>
           <div className="w-full bg-slate-100 h-1.5 rounded-full mt-4 overflow-hidden">
-            <div className="bg-amber-500 h-full w-[25%] rounded-full" />
+            <div
+              className="bg-amber-500 h-full rounded-full transition-all duration-500"
+              style={{ width: `${mandiriPct}%` }}
+            />
           </div>
         </div>
       </div>

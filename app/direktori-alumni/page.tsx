@@ -19,17 +19,28 @@ import {
   AlumniItem,
 } from "@/components/admin/direktori-alumni/types";
 import { INITIAL_ALUMNI } from "@/components/admin/direktori-alumni/mockData";
-import { apiFetch } from "@/lib/api";
-import { mapApiAlumniToItem, type ApiAlumniPage } from "@/lib/alumni";
+import { api } from "@/lib/api";
+import {
+  mapApiAlumniToItem,
+  type ApiAlumniFilterOptions,
+  type ApiAlumniPage,
+  type ApiAlumniStatistik,
+} from "@/lib/alumni";
 import { FormDataPendataan } from "@/types/user";
 import { mapPendataanToItem, normalizePendataan, pendataanStorageKey, upsertPendataan, validatePendataan } from "@/lib/pendataan";
 import { useUser } from "@/context/UserContext";
 import { peranOperator } from "@/components/admin/kalkulator-analisis/calculator";
 import { bisaBukaKalkulatorSiswa } from "@/components/admin/kalkulator-analisis/student-model";
 
-async function fetchDirectory(signal: AbortSignal): Promise<AlumniItem[]> {
+interface DirectoryFetchResult {
+  items: AlumniItem[];
+  total: number;
+  filterOptions: ApiAlumniFilterOptions | null;
+}
+
+async function fetchDirectory(signal: AbortSignal): Promise<DirectoryFetchResult> {
   const loadPage = (page: number) =>
-    apiFetch<ApiAlumniPage>(`/alumni?per_page=250&page=${page}`, { signal });
+    api.get<ApiAlumniPage>("/alumni", { query: { per_page: 250, page }, signal });
   const firstPage = await loadPage(1);
   const rows = [...firstPage.data];
 
@@ -38,7 +49,12 @@ async function fetchDirectory(signal: AbortSignal): Promise<AlumniItem[]> {
     rows.push(...result.data);
   }
 
-  return [...new Map(rows.map((row) => [row.id, mapApiAlumniToItem(row)])).values()];
+  const items = [...new Map(rows.map((row) => [row.id, mapApiAlumniToItem(row)])).values()];
+  return {
+    items,
+    total: firstPage.meta.total ?? items.length,
+    filterOptions: firstPage.filter_options ?? null,
+  };
 }
 
 // B3 records remain local until a backend write contract is available.
@@ -102,6 +118,9 @@ function AlumniPageContent() {
       ? "Ringkasan"
       : requestedTab;
   const [alumniList, setAlumniList] = useState<AlumniItem[]>([]);
+  const [totalAlumniCount, setTotalAlumniCount] = useState(0);
+  const [filterOptions, setFilterOptions] = useState<ApiAlumniFilterOptions | null>(null);
+  const [statistik, setStatistik] = useState<ApiAlumniStatistik | null>(null);
   const [isLoadingAlumni, setIsLoadingAlumni] = useState(true);
   const [alumniLoadError, setAlumniLoadError] = useState(false);
   const [alumniRefresh, setAlumniRefresh] = useState(0);
@@ -112,10 +131,29 @@ function AlumniPageContent() {
       setIsLoadingAlumni(true);
       setAlumniLoadError(false);
       try {
-        const items = process.env.NEXT_PUBLIC_API_URL
-          ? await fetchDirectory(controller.signal)
-          : INITIAL_ALUMNI;
-        if (!controller.signal.aborted) setAlumniList(withSavedPendataan(items, currentUser.id));
+        if (process.env.NEXT_PUBLIC_API_URL) {
+          const [dirResult, statResult] = await Promise.all([
+            fetchDirectory(controller.signal),
+            api
+              .get<ApiAlumniStatistik>("/alumni/statistik", { signal: controller.signal })
+              .catch(() => null),
+          ]);
+          if (!controller.signal.aborted) {
+            const merged = withSavedPendataan(dirResult.items, currentUser.id);
+            setAlumniList(merged);
+            setTotalAlumniCount(Math.max(dirResult.total, merged.length));
+            setFilterOptions(dirResult.filterOptions);
+            setStatistik(statResult);
+          }
+        } else {
+          const merged = withSavedPendataan(INITIAL_ALUMNI, currentUser.id);
+          if (!controller.signal.aborted) {
+            setAlumniList(merged);
+            setTotalAlumniCount(merged.length);
+            setFilterOptions(null);
+            setStatistik(null);
+          }
+        }
       } catch {
         if (!controller.signal.aborted) setAlumniLoadError(true);
       } finally {
@@ -226,7 +264,8 @@ function AlumniPageContent() {
         <AdminTabNav
           activeTab={activeTab}
           onTabChange={setActiveTab}
-          alumniCount={alumniList.length}
+          alumniCount={Math.max(totalAlumniCount, alumniList.length)}
+          isLoadingAlumni={isLoadingAlumni}
           role={currentRole}
           canViewStrategyTab={canViewStrategyTab}
           showAnalysisCalculator={showAnalysisCalculator}
@@ -234,7 +273,14 @@ function AlumniPageContent() {
 
         {/* Konten Tab 1: Ringkasan */}
         {activeTab === "Ringkasan" && (
-          <AdminSummarySection onNavigateTab={setActiveTab} />
+          <AdminSummarySection
+            onNavigateTab={setActiveTab}
+            alumniList={alumniList}
+            statistik={statistik}
+            isLoading={isLoadingAlumni}
+            hasError={alumniLoadError}
+            onRetry={refreshAlumni}
+          />
         )}
 
         {/* Konten Tab 2: Direktori Alumni */}
@@ -242,6 +288,7 @@ function AlumniPageContent() {
           <AdminAlumniTable
             role={currentRole}
             alumniList={alumniList}
+            filterOptions={filterOptions}
             isLoading={isLoadingAlumni}
             hasLoadError={alumniLoadError}
             onRetry={refreshAlumni}
