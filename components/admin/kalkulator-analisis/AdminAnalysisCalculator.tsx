@@ -6,24 +6,16 @@ import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useUser } from "@/context/UserContext";
 import { useLoginHref } from "@/lib/useLoginHref";
-import { getErrorMessage } from "@/lib/api";
-import { labelKepercayaan, type HasilPilihan, type OperatorRole, type PerguruanTinggi, type ProgramStudi, type ProfilSiswa, type Riwayat, type SiswaRingkas, type SnapshotPilihan } from "./calculator";
+import { labelKepercayaan, type HasilPilihan, type OperatorRole, type ProfilSiswa, type Riwayat, type SiswaRingkas, type SnapshotPilihan } from "./calculator";
 import { cariSiswaKalkulator, labelPrestasi } from "./profile-api";
 import { useProfilKalkulator } from "./use-student-profile";
-import {
-  fetchPerguruanTinggi,
-  fetchProgramStudi,
-  fetchRiwayatRasionalisasi,
-  hitungRasionalisasiApi,
-  type ApiRiwayatItem,
-  type HasilRasionalisasiView,
-} from "./rasionalisasi-api";
+import { LiveHistory, LiveSimulator } from "./LiveAnalysis";
 import {
   DAFTAR_PTN, DAFTAR_PRODI, KELAS_AKTIF, TAHUN_AKTIF, cariSiswa, hitung,
   infoProdi, listProdi, pilihanTersimpan, profilSiswa, rekapAdmin, riwayatSiswa,
 } from "./mock-api";
 
-const SNPMB = "https://www.snpmb.id/snbp/daya-tampung-snbp";
+const DAYA_TAMPUNG_SNBP_URL = "https://analitica.id/tools/daya-tampung-snbp";
 const PANEL = "rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-8 lg:p-12";
 const CONTROL = "min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-sm text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5F089E] disabled:bg-slate-100";
 const BUTTON = "rounded-xl bg-[#5F089E] px-4 py-3 font-bold text-white hover:bg-[#4A047D] disabled:opacity-60";
@@ -208,92 +200,28 @@ function StudentPicker({ selected, onSelect, demo }: {
   );
 }
 
-interface ChoiceValue {
-  ptnId: number;
-  prodiId: number;
-  dayaTampung?: string;
-  peminat?: string;
-}
-
-const EMPTY_CHOICE: ChoiceValue = { ptnId: 0, prodiId: 0, dayaTampung: "", peminat: "" };
-
-function Choice({ nomor, value, setValue, snapshot, busy, demo, ptnList }: {
+function Choice({ nomor, value, setValue, snapshot, busy }: {
   nomor: 1 | 2;
-  value: ChoiceValue;
-  setValue: (value: ChoiceValue) => void;
+  value: typeof EMPTY;
+  setValue: (value: typeof EMPTY) => void;
   snapshot?: SnapshotPilihan;
   busy: boolean;
-  demo: boolean;
-  ptnList: PerguruanTinggi[];
 }) {
-  const [apiProdis, setApiProdis] = useState<ProgramStudi[]>([]);
-
-  useEffect(() => {
-    if (demo || !value.ptnId) return;
-    const controller = new AbortController();
-    fetchProgramStudi(value.ptnId, "", controller.signal)
-      .then((rows) => {
-        if (!controller.signal.aborted) setApiProdis(rows);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setApiProdis([]);
-      });
-    return () => controller.abort();
-  }, [demo, value.ptnId]);
-
-  const info = demo ? infoProdi(value.prodiId) : undefined;
-  const ptnOptions = demo ? DAFTAR_PTN : ptnList;
-  const prodiOptions = demo ? listProdi(value.ptnId) : (value.ptnId ? apiProdis : []);
-  const selectedPtn = !demo ? ptnList.find((p) => p.id === value.ptnId) : undefined;
-  const selectedProdi = !demo ? apiProdis.find((p) => p.id === value.prodiId) : undefined;
-  const dayaNum = Number(value.dayaTampung);
-  const peminatNum = Number(value.peminat);
-  const liveKeketatan = dayaNum > 0 && peminatNum > 0 ? (dayaNum / peminatNum) * 100 : null;
-
+  const info = infoProdi(value.prodiId);
   return (
     <fieldset disabled={busy} className="grid min-w-0 gap-4">
       <legend className="mb-4 text-2xl font-extrabold text-[#5F089E]">Pilihan {nomor}</legend>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Select label="Perguruan Tinggi" value={value.ptnId} onChange={(id) => setValue({ ptnId: Number(id), prodiId: 0, dayaTampung: "", peminat: "" })}>
+        <Select label="Perguruan Tinggi" value={value.ptnId} onChange={(id) => setValue({ ptnId: Number(id), prodiId: 0 })}>
           <option value={0}>Pilih perguruan tinggi</option>
-          {ptnOptions.map((ptn) => <option value={ptn.id} key={ptn.id}>{ptn.nama_pt}</option>)}
+          {DAFTAR_PTN.map((ptn) => <option value={ptn.id} key={ptn.id}>{ptn.nama_pt}</option>)}
         </Select>
         <Select label="Program Studi" value={value.prodiId} disabled={!value.ptnId} onChange={(id) => setValue({ ...value, prodiId: Number(id) })}>
           <option value={0}>Pilih program studi</option>
-          {prodiOptions.map((prodi) => <option value={prodi.id} key={prodi.id}>{prodi.nama_prodi} · {prodi.jenjang}</option>)}
+          {listProdi(value.ptnId).map((prodi) => <option value={prodi.id} key={prodi.id}>{prodi.nama_prodi} · {prodi.jenjang}</option>)}
         </Select>
-        {!demo && (
-          <>
-            <label className="grid gap-2 text-sm font-semibold">
-              Daya tampung SNBP
-              <input
-                type="number"
-                min={1}
-                step={1}
-                required
-                className={CONTROL}
-                value={value.dayaTampung ?? ""}
-                placeholder="Masukkan daya tampung"
-                onChange={(e) => setValue({ ...value, dayaTampung: e.target.value })}
-              />
-            </label>
-            <label className="grid gap-2 text-sm font-semibold">
-              Peminat SNBP
-              <input
-                type="number"
-                min={1}
-                step={1}
-                required
-                className={CONTROL}
-                value={value.peminat ?? ""}
-                placeholder="Masukkan jumlah peminat"
-                onChange={(e) => setValue({ ...value, peminat: e.target.value })}
-              />
-            </label>
-          </>
-        )}
       </div>
-      {demo ? (info ? (
+      {info ? (
         <section className="grid gap-3 rounded-2xl border border-slate-200 p-4 text-sm">
           <h4 className="font-bold text-[#5F089E]">Informasi pembanding</h4>
           <p>{info.perguruan_tinggi.nama_pt} · Akreditasi {info.perguruan_tinggi.akreditasi} · {info.perguruan_tinggi.kota}, {info.perguruan_tinggi.provinsi}</p>
@@ -314,21 +242,8 @@ function Choice({ nomor, value, setValue, snapshot, busy, demo, ptnList }: {
           {!snapshot && <p className="text-slate-600">Angka pilihan ini belum tersedia dari isian siswa.</p>}
           {snapshot?.peminat_snbp === 0 && <p className="text-slate-600">Keketatan tidak tersedia saat peminat nol.</p>}
         </section>
-      ) : <p className="text-sm text-slate-600">Pilih prodi untuk melihat data pembanding.</p>) : (
-        selectedProdi ? (
-          <section className="grid gap-3 rounded-2xl border border-slate-200 p-4 text-sm">
-            <h4 className="font-bold text-[#5F089E]">Ringkasan pilihan</h4>
-            <p>{selectedPtn?.nama_pt} · {selectedPtn?.kota}, {selectedPtn?.provinsi} · Akreditasi {selectedPtn?.akreditasi}</p>
-            <p>{selectedProdi.nama_prodi} · {selectedProdi.jenjang} · Akreditasi {selectedProdi.akreditasi_prodi}</p>
-            <dl className="grid gap-3 sm:grid-cols-3">
-              <Data label="Daya tampung SNBP">{value.dayaTampung || "—"}</Data>
-              <Data label="Peminat">{value.peminat || "—"}</Data>
-              <Data label="Keketatan">{liveKeketatan == null ? "—" : `${format(liveKeketatan)}%`}</Data>
-            </dl>
-          </section>
-        ) : <p className="text-sm text-slate-600">Pilih perguruan tinggi dan program studi, lalu masukkan daya tampung dan peminat SNBP.</p>
-      )}
-      <a href={SNPMB} target="_blank" rel="noreferrer" className="justify-self-start text-sm text-blue-700 underline underline-offset-4">Lihat daya tampung di SNPMB</a>
+      ) : <p className="text-sm text-slate-600">Pilih prodi untuk melihat data pembanding.</p>}
+      <a href={DAYA_TAMPUNG_SNBP_URL} target="_blank" rel="noreferrer" className="justify-self-start text-sm text-blue-700 underline underline-offset-4">Lihat daya tampung di Analitica</a>
     </fieldset>
   );
 }
@@ -336,12 +251,10 @@ function Choice({ nomor, value, setValue, snapshot, busy, demo, ptnList }: {
 const SKOR = [["skor_rapor", "Rapor"], ["skor_mapel_pendukung", "Mapel pendukung"], ["skor_tka", "TKA"], ["skor_prestasi", "Prestasi"], ["skor_total", "Skor total"]] as const;
 const WARNA_KATEGORI = { Aman: "bg-emerald-100 text-emerald-900", Kompetitif: "bg-amber-100 text-amber-900", Berisiko: "bg-red-100 text-red-900" };
 
-function ResultCard({ hasil }: { hasil: HasilRasionalisasiView }) {
+function ResultCard({ hasil }: { hasil: HasilPilihan }) {
   const info = infoProdi(hasil.program_studi_id);
-  const titleProdi = hasil.program_studi_nama ?? info?.program_studi.nama_prodi ?? "Program Studi";
-  const suffixKampus = info?.perguruan_tinggi.nama_singkat ? ` (${info.perguruan_tinggi.nama_singkat})` : "";
   return <article className="grid content-start gap-3 rounded-2xl border border-purple-100 bg-purple-50 p-4 text-sm">
-    <h4 className="font-bold text-[#5F089E]">Pilihan {hasil.pilihan_ke} · {titleProdi}{suffixKampus}</h4>
+    <h4 className="font-bold text-[#5F089E]">Pilihan {hasil.pilihan_ke} · {info?.program_studi.nama_prodi} ({info?.perguruan_tinggi.nama_singkat})</h4>
     <div className="flex flex-wrap items-center gap-3">
       <strong className="text-2xl text-[#5F089E]">{format(hasil.peluang_persen)}%</strong>
       <span className={`rounded-full px-3 py-1 font-semibold ${WARNA_KATEGORI[hasil.kategori]}`}>{hasil.kategori}</span>
@@ -354,38 +267,24 @@ function ResultCard({ hasil }: { hasil: HasilRasionalisasiView }) {
   </article>;
 }
 
-function ResultGrid({ hasil }: { hasil: readonly HasilRasionalisasiView[] }) {
+function ResultGrid({ hasil }: { hasil: readonly HasilPilihan[] }) {
   return <div className="grid gap-4 sm:grid-cols-2">{hasil.map((item) => <ResultCard key={item.pilihan_ke} hasil={item} />)}</div>;
 }
 
-function pilihanAwal(snapshot?: SnapshotPilihan): ChoiceValue {
+function pilihanAwal(snapshot?: SnapshotPilihan) {
   const info = snapshot && infoProdi(snapshot.program_studi_id);
-  return info ? { ptnId: info.perguruan_tinggi.id, prodiId: info.program_studi.id } : EMPTY_CHOICE;
+  return info ? { ptnId: info.perguruan_tinggi.id, prodiId: info.program_studi.id } : EMPTY;
 }
 
-function Simulator({ siswa, demo }: { siswa: ProfilSiswa; demo: boolean }) {
-  const snapshot = demo ? pilihanTersimpan(siswa.id) : [];
-  const [pertama, setPertama] = useState<ChoiceValue>(() => pilihanAwal(snapshot[0]));
-  const [kedua, setKedua] = useState<ChoiceValue>(() => pilihanAwal(snapshot[1]));
-  const [ptnList, setPtnList] = useState<PerguruanTinggi[]>([]);
-  const [result, setResult] = useState<readonly HasilRasionalisasiView[] | null>(null);
+function DemoSimulator({ siswa }: { siswa: ProfilSiswa }) {
+  const snapshot = pilihanTersimpan(siswa.id);
+  const [pertama, setPertama] = useState(() => pilihanAwal(snapshot[0]));
+  const [kedua, setKedua] = useState(() => pilihanAwal(snapshot[1]));
+  const [result, setResult] = useState<Riwayat | null>(null);
   const [error, setError] = useState<{ message: string; data_kurang?: string[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const pilihan1 = snapshot.find((item) => item.program_studi_id === pertama.prodiId);
   const pilihan2 = snapshot.find((item) => item.program_studi_id === kedua.prodiId);
-
-  useEffect(() => {
-    if (demo) return;
-    const controller = new AbortController();
-    fetchPerguruanTinggi("", controller.signal)
-      .then((rows) => {
-        if (!controller.signal.aborted) setPtnList(rows);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setPtnList([]);
-      });
-    return () => controller.abort();
-  }, [demo]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -394,47 +293,6 @@ function Simulator({ siswa, demo }: { siswa: ProfilSiswa; demo: boolean }) {
     if (!siswa.status_eligible) { setError({ message: "Siswa tidak eligible untuk rasionalisasi SNBP." }); return; }
     if (!pertama.prodiId || !kedua.prodiId) { setError({ message: "Pilih program studi untuk kedua pilihan." }); return; }
     if (pertama.prodiId === kedua.prodiId) { setError({ message: "Kedua pilihan harus berbeda." }); return; }
-
-    if (!demo) {
-      const d1 = Number(pertama.dayaTampung);
-      const n1 = Number(pertama.peminat);
-      const d2 = Number(kedua.dayaTampung);
-      const n2 = Number(kedua.peminat);
-      if (!Number.isInteger(d1) || d1 < 1 || !Number.isInteger(n1) || n1 < 1 ||
-          !Number.isInteger(d2) || d2 < 1 || !Number.isInteger(n2) || n2 < 1) {
-        setError({ message: "Daya tampung dan peminat SNBP untuk kedua pilihan harus minimal 1." });
-        return;
-      }
-
-      setBusy(true);
-      setError(null);
-      try {
-        const hasil = await hitungRasionalisasiApi({
-          siswa_id: siswa.id,
-          pilihan: [
-            {
-              perguruan_tinggi_id: pertama.ptnId,
-              program_studi_id: pertama.prodiId,
-              daya_tampung_snbp: d1,
-              peminat_snbp: n1,
-            },
-            {
-              perguruan_tinggi_id: kedua.ptnId,
-              program_studi_id: kedua.prodiId,
-              daya_tampung_snbp: d2,
-              peminat_snbp: n2,
-            },
-          ],
-        });
-        setResult(hasil);
-      } catch (err) {
-        setError({ message: getErrorMessage(err, "Hasil tidak dapat dimuat dari server. Coba lagi.") });
-      } finally {
-        setBusy(false);
-      }
-      return;
-    }
-
     if (!pilihan1 || !pilihan2) { setError({ message: "Daya tampung dan peminat harus tersedia dari isian siswa untuk kedua pilihan." }); return; }
 
     setBusy(true);
@@ -449,7 +307,7 @@ function Simulator({ siswa, demo }: { siswa: ProfilSiswa; demo: boolean }) {
         pilihan_2_daya_tampung_snbp: pilihan2.daya_tampung_snbp,
         pilihan_2_peminat_snbp: pilihan2.peminat_snbp,
       });
-      if ("data" in response) setResult(response.data.hasil);
+      if ("data" in response) setResult(response.data);
       else setError(response);
     } catch {
       setError({ message: "Hasil tidak dapat dimuat. Coba lagi." });
@@ -461,77 +319,35 @@ function Simulator({ siswa, demo }: { siswa: ProfilSiswa; demo: boolean }) {
   return <>
     <StudentCard siswa={siswa} />
     <form className={`${PANEL} grid gap-6`} onSubmit={submit}>
-      {demo && <p className="text-sm text-slate-600">{`Daya tampung dan peminat berasal dari isian siswa untuk periode ${TAHUN_AKTIF}.`}</p>}
-      <Choice nomor={1} value={pertama} busy={busy} demo={demo} ptnList={ptnList} snapshot={pilihan1} setValue={(value) => { setPertama(value); setResult(null); setError(null); }} />
-      <Choice nomor={2} value={kedua} busy={busy} demo={demo} ptnList={ptnList} snapshot={pilihan2} setValue={(value) => { setKedua(value); setResult(null); setError(null); }} />
+      <p className="text-sm text-slate-600">Pratinjau data contoh untuk periode {TAHUN_AKTIF}.</p>
+      <Choice nomor={1} value={pertama} busy={busy} snapshot={pilihan1} setValue={(value) => { setPertama(value); setResult(null); setError(null); }} />
+      <Choice nomor={2} value={kedua} busy={busy} snapshot={pilihan2} setValue={(value) => { setKedua(value); setResult(null); setError(null); }} />
       {error && <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">
         <p>{error.message}</p>
         {error.data_kurang?.length ? <ul className="list-disc pl-5">{error.data_kurang.map((item) => <li key={item}>{item}</li>)}</ul> : null}
       </div>}
       <button className={BUTTON} type="submit" disabled={busy}>{busy ? "Memuat hasil…" : "Hitung Peluang"}</button>
       <div aria-live="polite">{result && <section className="grid gap-4">
-        <h3 className="text-xl font-extrabold text-[#5F089E]">{demo ? "Hasil rasionalisasi contoh" : "Hasil rasionalisasi SNBP"}</h3>
-        <ResultGrid hasil={result} />
+        <h3 className="text-xl font-extrabold text-[#5F089E]">Hasil rasionalisasi contoh</h3>
+        <ResultGrid hasil={result.hasil} />
       </section>}</div>
     </form>
   </>;
 }
 
-function ApiStudentHistory({ siswaId }: { siswaId: number }) {
-  const [rows, setRows] = useState<ApiRiwayatItem[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      setLoading(true);
-      fetchRiwayatRasionalisasi(siswaId, controller.signal)
-        .then((data) => {
-          if (!controller.signal.aborted) setRows(data);
-        })
-        .catch(() => {
-          if (!controller.signal.aborted) setRows([]);
-        })
-        .finally(() => {
-          if (!controller.signal.aborted) setLoading(false);
-        });
-    }, 0);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [siswaId]);
-
-  if (loading) return <p role="status" className="text-sm text-slate-600">Memuat riwayat simulasi…</p>;
-  if (!rows.length) return <p className="text-sm text-slate-600">Belum ada riwayat rasionalisasi untuk siswa ini.</p>;
-
-  return (
-    <div className="grid gap-4">
-      {rows.map((item) => (
-        <article key={item.id} className="grid gap-2 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 text-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h4 className="font-bold text-[#5F089E]">
-              Pilihan {item.pilihan_ke} · {item.program_studi?.nama_prodi ?? item.program_studi_nama_bebas ?? "Program Studi"}
-            </h4>
-            <span className={`rounded-full px-3 py-1 text-xs font-semibold ${WARNA_KATEGORI[item.kategori]}`}>
-              {item.kategori} ({format(Number(item.peluang_persen))}%)
-            </span>
-          </div>
-          <p className="text-xs text-slate-600">
-            {TANGGAL.format(new Date(item.tanggal_kalkulasi))} · Skor total {format(Number(item.skor_total))} · Daya tampung {item.daya_tampung_snbp} · Peminat {item.peminat_snbp}
-          </p>
-        </article>
-      ))}
-    </div>
-  );
-}
-function History({ rows, empty }: { rows: readonly Riwayat[]; empty: string }) {
-  return rows.length ? <div className="grid gap-6">
-    {rows.map((item) => <article key={item.id} className="grid gap-3 border-t border-slate-200 pt-4">
-      <h4 className="font-bold">{item.siswa.nama} · {item.siswa.kelas} · {item.tahun}</h4>
-      <time dateTime={item.dihitung_pada} className="text-sm text-slate-600">{TANGGAL.format(new Date(item.dihitung_pada))}</time>
-      <ResultGrid hasil={item.hasil} />
-    </article>)}
+function History({ rows, empty, bersebelahan = false }: {
+  rows: readonly Riwayat[]; empty: string; bersebelahan?: boolean;
+}) {
+  return rows.length ? <div className={`grid gap-6${bersebelahan ? " items-start md:grid-cols-2" : ""}`}>
+    {rows.map((item) => {
+      const satuPilihan = bersebelahan && item.hasil.length === 1;
+      return <article key={item.id}
+        className={`grid gap-3 border-t border-slate-200 pt-4${bersebelahan && !satuPilihan ? " md:col-span-2" : ""}`}>
+        <h4 className="font-bold">{item.siswa.nama} · {item.siswa.kelas} · {item.tahun}</h4>
+        <time dateTime={item.dihitung_pada} className="text-sm text-slate-600">{TANGGAL.format(new Date(item.dihitung_pada))}</time>
+        {satuPilihan ? <ResultCard hasil={item.hasil[0]} /> : <ResultGrid hasil={item.hasil} />}
+      </article>;
+    })}
   </div> : <p className="text-sm text-slate-600">{empty}</p>;
 }
 
@@ -553,6 +369,7 @@ function Rekap() {
 
   return <section className={`${PANEL} grid gap-4`}>
     <h3 className="text-2xl font-extrabold text-[#5F089E]">Rekap Rasionalisasi</h3>
+    <p className="text-sm text-slate-600">Pratinjau dengan data contoh.</p>
     <label className="grid gap-2 text-sm font-semibold">Cari siswa
       <input type="search" className={CONTROL} value={search} placeholder="Cari nama atau NISN" onChange={(e) => setSearch(e.target.value)} />
     </label>
@@ -580,11 +397,12 @@ export default function OperatorAnalysisCalculator({ role }: { role: OperatorRol
   const { currentUser, isLoggedIn, isLoadingAuth } = useUser();
   const { loginHref, rememberCurrentPath } = useLoginHref();
   const [tab, setTab] = useState<Tab>("simulator");
-  const [selected, setSelected] = useState<SiswaRingkas | null>(null);
+  const [selection, setSelection] = useState<{ accountId: string | null; siswa: SiswaRingkas } | null>(null);
   const realAccount = currentUser.id.startsWith("api-");
   const demo = !process.env.NEXT_PUBLIC_API_URL && !realAccount;
-  const accountId = !isLoadingAuth && isLoggedIn && realAccount ? currentUser.id : null;
-  const { profile, loading, error, retry } = useProfilKalkulator(selected ? accountId : null, selected?.id);
+  const accountId = !isLoadingAuth && isLoggedIn && realAccount && currentUser.role === role ? currentUser.id : null;
+  const selected = selection?.accountId === accountId ? selection.siswa : null;
+  const { profile, loading, error, retry } = useProfilKalkulator(tab === "simulator" && selected ? accountId : null, selected?.id);
   const siswa = demo && selected ? profilSiswa(selected.id) : profile;
   const tabs: Tab[] = role === "admin" ? ["simulator", "riwayat", "rekap"] : ["simulator", "riwayat"];
   const perluSiswa = tab === "simulator" || tab === "riwayat";
@@ -610,20 +428,27 @@ export default function OperatorAnalysisCalculator({ role }: { role: OperatorRol
         </div>
       </div>
 
-      {perluSiswa && <StudentPicker selected={selected} onSelect={setSelected} demo={demo} />}
+      {perluSiswa && <StudentPicker key={accountId ?? "demo"} selected={selected}
+        onSelect={(item) => setSelection({ accountId, siswa: item })} demo={demo} />}
       {perluSiswa && !selected && <p className="rounded-xl bg-purple-50 p-4 text-sm text-slate-700">Pilih siswa kelas 12 untuk melihat {tab === "riwayat" ? "riwayatnya" : "profil dan pilihan prodi"}.</p>}
       {perluSiswa && loading && <p role="status" className={PANEL}>Memuat Data Siswa…</p>}
       {perluSiswa && error && <div role="alert" className={`${PANEL} grid gap-3`}>
         <p>Data siswa gagal diambil dari server.</p>
         <button type="button" onClick={retry} className={`${BUTTON} justify-self-start`}>Coba lagi</button>
       </div>}
-      {tab === "simulator" && siswa && <Simulator key={siswa.id} siswa={siswa} demo={demo} />}
-      {tab === "riwayat" && siswa && <section className={`${PANEL} grid gap-4`}>
-        <h3 className="text-2xl font-extrabold text-[#5F089E]">Riwayat {siswa.nama}</h3>
-        {demo ? <History rows={riwayatSiswa(siswa.id)} empty="Belum ada riwayat rasionalisasi untuk siswa ini." />
-          : <ApiStudentHistory siswaId={siswa.id} />}
-      </section>}
-      {tab === "rekap" && role === "admin" && <Rekap />}
+      {tab === "simulator" && siswa && (demo ? <DemoSimulator key={siswa.id} siswa={siswa} /> : <>
+        <StudentCard siswa={siswa} />
+        <LiveSimulator key={`${accountId}:${siswa.id}`} siswaId={siswa.id} />
+      </>)}
+      {tab === "riwayat" && selected && (demo ? <section className={`${PANEL} grid gap-4`}>
+        <h3 className="text-2xl font-extrabold text-[#5F089E]">Riwayat contoh {selected.nama}</h3>
+        <History rows={riwayatSiswa(selected.id)} empty="Belum ada riwayat rasionalisasi untuk siswa ini." bersebelahan={role === "admin"} />
+      </section> : <LiveHistory key={`${accountId}:${selected.id}`} siswaId={selected.id} judul={`Riwayat ${selected.nama}`}
+        bersebelahan={role === "admin"} />)}
+      {tab === "rekap" && role === "admin" && (demo ? <Rekap /> : <section className={`${PANEL} grid gap-4`}>
+        <h3 className="text-2xl font-extrabold text-[#5F089E]">Rekap Rasionalisasi</h3>
+        <p className="text-sm text-slate-600">Rekap semua siswa belum tersedia. Buka tab Riwayat untuk melihat hasil per siswa.</p>
+      </section>)}
     </section>
   );
 }
