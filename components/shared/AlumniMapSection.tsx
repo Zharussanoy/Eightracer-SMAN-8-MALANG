@@ -1,7 +1,16 @@
 "use client";
 
+import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { GraduationCap, Building2, TrendingUp } from "lucide-react";
+import { INITIAL_ALUMNI } from "@/components/admin/direktori-alumni/mockData";
+import type { AlumniItem } from "@/components/admin/direktori-alumni/types";
+import {
+  computeAlumniSummary,
+  fetchAlumniDirectory,
+  fetchAlumniStatistik,
+  type ApiAlumniStatistik,
+} from "@/lib/alumni";
 
 const AlumniMapChart = dynamic(() => import("./AlumniMapChart"), {
   ssr: false,
@@ -15,7 +24,51 @@ const AlumniMapChart = dynamic(() => import("./AlumniMapChart"), {
   ),
 });
 
+const numberFormatter = new Intl.NumberFormat("id-ID");
+
 export default function AlumniMapSection() {
+  const [alumniList, setAlumniList] = useState<AlumniItem[]>([]);
+  const [statistik, setStatistik] = useState<ApiAlumniStatistik | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    const load = async () => {
+      setIsLoading(true);
+      try {
+        if (process.env.NEXT_PUBLIC_API_URL) {
+          const [dirResult, statResult] = await Promise.all([
+            fetchAlumniDirectory(controller.signal).catch(() => null),
+            fetchAlumniStatistik(controller.signal).catch(() => null),
+          ]);
+          if (!controller.signal.aborted) {
+            setAlumniList(dirResult?.items ?? []);
+            setStatistik(statResult);
+          }
+        } else if (!controller.signal.aborted) {
+          setAlumniList(INITIAL_ALUMNI);
+          setStatistik(null);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    void load();
+
+    return () => {
+      controller.abort();
+    };
+  }, []);
+
+  const summary = useMemo(
+    () => computeAlumniSummary(alumniList, statistik),
+    [alumniList, statistik],
+  );
+
   return (
     <section id="sebaran-alumni" className="py-20 sm:py-24 bg-white relative">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -41,10 +94,19 @@ export default function AlumniMapSection() {
                 Total Alumni di PTN
               </span>
               <span className="text-2xl sm:text-3xl font-black text-[#5F089E] tracking-tight block">
-                1.250+ <span className="text-sm font-bold text-slate-600">Alumni</span>
+                {isLoading ? (
+                  <span className="inline-block w-20 h-7 rounded-lg bg-[#5F089E]/15 animate-pulse align-middle" />
+                ) : (
+                  <>
+                    {numberFormatter.format(summary.diterimaPtn)}{" "}
+                    <span className="text-sm font-bold text-slate-600">Alumni</span>
+                  </>
+                )}
               </span>
               <span className="text-[11px] text-slate-500 font-medium block mt-0.5">
-                Terdata aktif di PTN seluruh Indonesia
+                {isLoading
+                  ? "Memuat data kelulusan PTN..."
+                  : `Dari ${numberFormatter.format(summary.totalAlumni)} alumni terdata`}
               </span>
             </div>
           </div>
@@ -58,15 +120,27 @@ export default function AlumniMapSection() {
                 Top 3 PTN Tujuan
               </span>
               <div className="flex flex-wrap items-center gap-1.5 mb-1">
-                <span className="px-2.5 py-0.5 rounded-lg bg-white border border-[#5F089E]/25 text-xs font-black text-[#5F089E] shadow-2xs">
-                  UB
-                </span>
-                <span className="px-2.5 py-0.5 rounded-lg bg-white border border-[#5F089E]/25 text-xs font-black text-[#5F089E] shadow-2xs">
-                  UM
-                </span>
-                <span className="px-2.5 py-0.5 rounded-lg bg-white border border-[#5F089E]/25 text-xs font-black text-[#5F089E] shadow-2xs">
-                  ITS
-                </span>
+                {isLoading ? (
+                  <>
+                    <span className="w-10 h-6 rounded-lg bg-[#5F089E]/15 animate-pulse" />
+                    <span className="w-10 h-6 rounded-lg bg-[#5F089E]/15 animate-pulse" />
+                    <span className="w-10 h-6 rounded-lg bg-[#5F089E]/15 animate-pulse" />
+                  </>
+                ) : summary.top3Ptn.length > 0 ? (
+                  summary.top3Ptn.map((ptn) => (
+                    <span
+                      key={ptn.nama}
+                      title={`${ptn.nama} (${numberFormatter.format(ptn.count)} alumni)`}
+                      className="px-2.5 py-0.5 rounded-lg bg-white border border-[#5F089E]/25 text-xs font-black text-[#5F089E] shadow-2xs"
+                    >
+                      {ptn.kode}
+                    </span>
+                  ))
+                ) : (
+                  <span className="text-xs font-semibold text-slate-500">
+                    Belum ada data PTN
+                  </span>
+                )}
               </div>
               <span className="text-[11px] text-slate-500 font-medium block">
                 Destinasi kampus pilihan terbanyak
@@ -82,22 +156,32 @@ export default function AlumniMapSection() {
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1.5">
                 Jalur Penerimaan
               </span>
-              <div className="inline-flex flex-wrap items-center gap-1.5 px-3 py-1 rounded-xl bg-white border border-[#5F089E]/25 text-xs font-bold shadow-2xs">
-                <span className="text-[#5F089E]">SNBP 40%</span>
-                <span className="text-purple-300">|</span>
-                <span className="text-[#5F089E]">SNBT 45%</span>
-                <span className="text-purple-300">|</span>
-                <span className="text-slate-700">Mandiri 15%</span>
-              </div>
+              {isLoading ? (
+                <div className="w-48 h-7 rounded-xl bg-[#5F089E]/15 animate-pulse" />
+              ) : (
+                <div className="inline-flex flex-wrap items-center gap-1.5 px-3 py-1 rounded-xl bg-white border border-[#5F089E]/25 text-xs font-bold shadow-2xs">
+                  <span className="text-[#5F089E]">
+                    SNBP {summary.jalurPercentages.snbp}%
+                  </span>
+                  <span className="text-purple-300">|</span>
+                  <span className="text-[#5F089E]">
+                    SNBT {summary.jalurPercentages.snbt}%
+                  </span>
+                  <span className="text-purple-300">|</span>
+                  <span className="text-slate-700">
+                    Mandiri {summary.jalurPercentages.mandiri}%
+                  </span>
+                </div>
+              )}
               <span className="text-[11px] text-slate-500 font-medium block mt-1">
-                Akurasi seleksi nasional & mandiri
+                Akurasi seleksi nasional &amp; mandiri
               </span>
             </div>
           </div>
         </div>
 
         <div className="w-full">
-          <AlumniMapChart />
+          <AlumniMapChart statistikData={statistik} isLoadingExternal={isLoading} />
         </div>
       </div>
     </section>
