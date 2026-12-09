@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Building2, ChevronDown, ChevronRight, FileText, GraduationCap, School, Search } from "lucide-react";
-import B4Navbar from "./B4Navbar";
 import B4Tabs from "./B4Tabs";
 import { SEMESTERS, TIMELINE_STUDENTS } from "./timelineData";
 import "./college.css";
@@ -53,7 +52,6 @@ export default function TimelineIndividualPage() {
   };
 
   return <div className="b4-page">
-    <B4Navbar />
     <main>
       <section className="b4-hero" aria-labelledby="b4-page-title">
         <div className="b4-container">

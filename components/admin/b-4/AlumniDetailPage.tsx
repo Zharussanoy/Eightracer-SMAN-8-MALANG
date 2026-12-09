@@ -3,7 +3,6 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, ChevronRight, Pencil, Trash2, Upload } from "lucide-react";
-import B4Navbar from "./B4Navbar";
 import B4Tabs from "./B4Tabs";
 import "./college.css";
 
@@ -91,7 +90,6 @@ export default function AlumniDetailPage() {
   };
 
   return <div className="b4-page">
-    <B4Navbar />
     <main>
       <section className="b4-hero" aria-labelledby="b4-detail-page-title">
         <div className="b4-container">

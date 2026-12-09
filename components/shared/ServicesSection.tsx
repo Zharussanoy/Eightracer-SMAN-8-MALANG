@@ -37,17 +37,17 @@ const services: ServiceItem[] = [
   },
   {
     id: "persebaran-kampus",
-    title: "Data Kelulusan dan Persebaran Kampus",
+    title: "Direktori Alumni & Strategi PTN",
     description:
-      "Akses direktori alumni dan susun strategi pilihan jurusan berdasarkan riwayat penerimaan PTN tahun sebelumnya.",
+      "Akses direktori alumni, peta sebaran kampus, serta kalkulator analisis strategi jurusan berdasarkan riwayat penerimaan PTN.",
     icon: <ChartNoAxesCombined className="w-12 h-12 text-slate-700 stroke-[1.6]" />,
     link: "/direktori-alumni",
   },
   {
     id: "karir-alumni",
-    title: "Pantau Perkembangan dan Karir Alumni",
+    title: "Alumni dan Beasiswa",
     description:
-      "Jalin koneksi dengan alumni dan pantau prospek karir serta perkembangan studi lulusan di dunia profesional.",
+      "Pantau perkembangan alumni di perguruan tinggi, timeline individu, analitik beasiswa, serta basis data dan rekomendasi beasiswa.",
     icon: <Laptop2 className="w-12 h-12 text-slate-700 stroke-[1.6]" />,
     link: "/admin/alumni-perguruan-tinggi",
   },

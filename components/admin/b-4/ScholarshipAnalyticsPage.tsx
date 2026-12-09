@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import { BookOpen, ChevronDown, ChevronRight, Landmark } from "lucide-react";
-import B4Navbar from "./B4Navbar";
 import B4Tabs from "./B4Tabs";
 import "./college.css";
 
@@ -110,7 +109,6 @@ export default function ScholarshipAnalyticsPage() {
   const scholarshipPercent = filterSummary ? Math.round(scholarshipCount / Math.max(1, totalAlumni) * 100) : 74;
 
   return <div className="b4-page">
-    <B4Navbar />
     <main>
       <section className="b4-hero" aria-labelledby="b4-analytics-title">
         <div className="b4-container">
