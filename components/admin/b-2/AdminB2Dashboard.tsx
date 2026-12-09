@@ -48,6 +48,58 @@ import {
 } from "./mockDataAdminB2";
 
 // Komponen Lingkaran Donut Nilai Rapor
+interface DetailSkorKomponenItem {
+  raw: number;
+  normalisasi: number;
+}
+
+interface AdminDetailSkorData {
+  siswa: {
+    id: number | string;
+    nisn: string;
+    nama_lengkap: string;
+    kelas?: string;
+  };
+  hasil_eligibilitas: {
+    periode: string | null;
+    peringkat: number;
+    total_skor_akhir: number;
+    status_eligible: string;
+    tanggal_kalkulasi: string | null;
+  };
+  rincian_komponen: {
+    rapor: DetailSkorKomponenItem;
+    tka: DetailSkorKomponenItem;
+    prestasi: DetailSkorKomponenItem;
+    presensi: DetailSkorKomponenItem;
+    karakter: DetailSkorKomponenItem;
+    organisasi: DetailSkorKomponenItem;
+  };
+}
+
+interface RankingRowSummary {
+  id: number | string;
+  rank: number;
+  nama: string;
+  nisn: string;
+  kelas?: string;
+  skor: number;
+  status: string;
+}
+
+const KOMPONEN_ELIGIBILITAS_LABELS: Array<{
+  key: keyof AdminDetailSkorData["rincian_komponen"];
+  label: string;
+  barColor: string;
+}> = [
+  { key: "rapor", label: "Nilai Rapor", barColor: "bg-[#6941C6]" },
+  { key: "tka", label: "Nilai TKA", barColor: "bg-[#226CE0]" },
+  { key: "prestasi", label: "Prestasi", barColor: "bg-[#148557]" },
+  { key: "presensi", label: "Presensi / Kehadiran", barColor: "bg-[#0E9384]" },
+  { key: "karakter", label: "Catatan Karakter", barColor: "bg-[#B54708]" },
+  { key: "organisasi", label: "Keaktifan Organisasi", barColor: "bg-[#7F56D9]" },
+];
+
 function CircularProgress({ value, label }: { value: number; label: string }) {
   // Nilai 0 - 100
   const radius = 28;
@@ -195,6 +247,44 @@ export default function AdminB2Dashboard() {
       console.warn("Koneksi Backend Ranking (fallback ke mock):", err?.message);
     } finally {
       setIsRankingLoading(false);
+    }
+  };
+
+  // Modal Detail Skor 6 Komponen Eligibilitas (UC-08)
+  const [detailSkorModalOpen, setDetailSkorModalOpen] = useState(false);
+  const [isDetailSkorLoading, setIsDetailSkorLoading] = useState(false);
+  const [detailSkorError, setDetailSkorError] = useState<string | null>(null);
+  const [detailSkorData, setDetailSkorData] = useState<AdminDetailSkorData | null>(null);
+  const [detailSkorRowFallback, setDetailSkorRowFallback] = useState<RankingRowSummary | null>(null);
+
+  const handleOpenDetailSkor = async (row: RankingRowSummary) => {
+    setDetailSkorModalOpen(true);
+    setDetailSkorRowFallback(row);
+    setDetailSkorData(null);
+    setDetailSkorError(null);
+    setIsDetailSkorLoading(true);
+
+    try {
+      const res = await eligibilitasService.getDetailSkorSiswaAdmin(row.id);
+      if (res?.data?.rincian_komponen) {
+        setDetailSkorData({
+          ...res.data,
+          siswa: {
+            ...res.data.siswa,
+            kelas: row.kelas,
+          },
+        });
+      } else {
+        setDetailSkorError("Detail skor 6 komponen tidak tersedia dari server.");
+      }
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Gagal mengambil rincian 6 komponen skor eligibilitas dari backend.";
+      setDetailSkorError(message);
+    } finally {
+      setIsDetailSkorLoading(false);
     }
   };
 
@@ -1295,13 +1385,22 @@ export default function AdminB2Dashboard() {
                         <td className="px-5 py-3.5 text-right">
                           <button
                             type="button"
-                            title="Detail Skor Siswa"
-                            onClick={() => {
-                              alert(`Detail Skor untuk ${row.nama} (Peringkat #${row.rank}, Skor Akhir: ${row.skor})`);
-                            }}
-                            className="text-[#667085] hover:text-[#6941C6] font-bold px-2 py-1 cursor-pointer transition-colors"
+                            title="Lihat Detail Skor 6 Komponen"
+                            onClick={() =>
+                              handleOpenDetailSkor({
+                                id: row.id,
+                                rank: row.rank,
+                                nama: row.nama,
+                                nisn: row.nisn,
+                                kelas: row.kelas,
+                                skor: Number(row.skor) || 0,
+                                status: row.status,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-[#6941C6] bg-[#F9F5FF] hover:bg-[#F4EBFF] border border-[#E9D7FE] cursor-pointer transition-colors"
                           >
-                            •••
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>Detail</span>
                           </button>
                         </td>
                       </tr>
@@ -2296,6 +2395,198 @@ export default function AdminB2Dashboard() {
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Detail Skor 6 Komponen Eligibilitas (UC-08) */}
+      {detailSkorModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14141C]/50 backdrop-blur-xs p-4">
+          <div className="w-full max-w-2xl rounded-2xl bg-white border border-[#EAECF0] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            {/* Header Modal */}
+            <div className="px-6 py-4 border-b border-[#EAECF0] bg-[#FAF7FD] flex items-center justify-between gap-4">
+              <div>
+                <h3 className="text-[15px] font-bold text-[#1F1729]">
+                  Rincian Skor 6 Komponen Eligibilitas
+                </h3>
+                <p className="text-[12px] text-[#667085] mt-0.5">
+                  {detailSkorData?.siswa.nama_lengkap || detailSkorRowFallback?.nama || "Siswa"} • NISN{" "}
+                  {detailSkorData?.siswa.nisn || detailSkorRowFallback?.nisn || "-"}
+                  {(detailSkorData?.siswa.kelas || detailSkorRowFallback?.kelas) && (
+                    <> • {detailSkorData?.siswa.kelas || detailSkorRowFallback?.kelas}</>
+                  )}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetailSkorModalOpen(false)}
+                aria-label="Tutup modal detail skor"
+                className="w-8 h-8 rounded-lg hover:bg-purple-100/70 flex items-center justify-center text-[#667085] hover:text-[#1F1729] transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Body Modal */}
+            <div className="p-6 overflow-y-auto space-y-5">
+              {/* Ringkasan Peringkat & Skor */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="p-3 rounded-xl bg-[#F9F5FF] border border-[#E9D7FE]">
+                  <p className="text-[10px] font-semibold uppercase text-[#6941C6]">Peringkat</p>
+                  <p className="text-[18px] font-extrabold text-[#1F1729] mt-0.5">
+                    #
+                    {String(
+                      detailSkorData?.hasil_eligibilitas.peringkat ??
+                        detailSkorRowFallback?.rank ??
+                        "-"
+                    ).padStart(2, "0")}
+                  </p>
+                </div>
+                <div className="p-3 rounded-xl bg-[#F8F9FC] border border-[#EAECF0]">
+                  <p className="text-[10px] font-semibold uppercase text-[#667085]">Total Skor</p>
+                  <p className="text-[18px] font-extrabold text-[#6941C6] mt-0.5">
+                    {(
+                      detailSkorData?.hasil_eligibilitas.total_skor_akhir ??
+                      detailSkorRowFallback?.skor ??
+                      0
+                    )
+                      .toFixed(2)
+                      .replace(".", ",")}
+                  </p>
+                </div>
+                <div className="p-3 rounded-xl bg-[#F8F9FC] border border-[#EAECF0]">
+                  <p className="text-[10px] font-semibold uppercase text-[#667085]">Status</p>
+                  <div className="mt-1">
+                    {(() => {
+                      const statusText =
+                        detailSkorData?.hasil_eligibilitas.status_eligible ||
+                        detailSkorRowFallback?.status ||
+                        "-";
+                      const isElig = statusText.toLowerCase() === "eligible";
+                      const isCad = statusText.toLowerCase() === "cadangan";
+                      return (
+                        <span
+                          className={`px-2 py-0.5 rounded-md text-[11px] font-bold inline-block ${
+                            isElig
+                              ? "bg-[#DCFCE7] text-[#148557]"
+                              : isCad
+                              ? "bg-[#FEF0C7] text-[#B54708]"
+                              : "bg-[#FEE4E2] text-[#D92D20]"
+                          }`}
+                        >
+                          {statusText}
+                        </span>
+                      );
+                    })()}
+                  </div>
+                </div>
+                <div className="p-3 rounded-xl bg-[#F8F9FC] border border-[#EAECF0]">
+                  <p className="text-[10px] font-semibold uppercase text-[#667085]">Periode</p>
+                  <p className="text-[12px] font-bold text-[#1F1729] mt-1">
+                    {detailSkorData?.hasil_eligibilitas.periode || filterPeriode}
+                  </p>
+                </div>
+              </div>
+
+              {/* Loading State */}
+              {isDetailSkorLoading && (
+                <div className="py-10 flex flex-col items-center justify-center gap-2 text-[#667085]">
+                  <Loader2 className="w-6 h-6 animate-spin text-[#6941C6]" />
+                  <p className="text-[12px] font-medium">
+                    Memuat rincian 6 komponen skor dari backend...
+                  </p>
+                </div>
+              )}
+
+              {/* Error State */}
+              {!isDetailSkorLoading && detailSkorError && (
+                <div className="p-4 rounded-xl bg-[#FEE4E2] border border-[#FECDCA] text-[#D92D20] flex items-start gap-2.5 text-[12px]">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold">Gagal Memuat Detail Skor</p>
+                    <p className="mt-0.5">{detailSkorError}</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Rincian 6 Komponen */}
+              {!isDetailSkorLoading && detailSkorData && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-[12px] font-bold text-[#1F1729]">
+                      Breakdown 6 Komponen Penilaian
+                    </h4>
+                    {detailSkorData.hasil_eligibilitas.tanggal_kalkulasi && (
+                      <span className="text-[11px] text-[#667085]">
+                        Dikalkulasi:{" "}
+                        {new Date(
+                          detailSkorData.hasil_eligibilitas.tanggal_kalkulasi
+                        ).toLocaleDateString("id-ID", {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                        })}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {KOMPONEN_ELIGIBILITAS_LABELS.map(({ key, label, barColor }) => {
+                      const item = detailSkorData.rincian_komponen[key];
+                      const rawVal = Number(item?.raw ?? 0);
+                      const normVal = Number(item?.normalisasi ?? 0);
+                      const pct = Math.max(0, Math.min(100, normVal));
+                      return (
+                        <div
+                          key={key}
+                          className="p-3.5 rounded-xl border border-[#EAECF0] bg-white space-y-2"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[12px] font-bold text-[#1F1729]">
+                              {label}
+                            </span>
+                            <span className="text-[13px] font-extrabold text-[#6941C6]">
+                              {normVal.toFixed(2).replace(".", ",")}
+                            </span>
+                          </div>
+                          <div className="w-full h-2 rounded-full bg-[#F2F4F7] overflow-hidden">
+                            <div
+                              className={`h-full rounded-full ${barColor} transition-all duration-500`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                          <div className="flex items-center justify-between text-[10.5px] text-[#667085]">
+                            <span>Skor Mentah (Raw): {rawVal.toFixed(2).replace(".", ",")}</span>
+                            <span>Normalisasi: {normVal.toFixed(2).replace(".", ",")}</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Footer Modal */}
+            <div className="px-6 py-3.5 border-t border-[#EAECF0] bg-[#F8F9FC] flex items-center justify-between gap-3">
+              {detailSkorRowFallback?.id ? (
+                <Link
+                  href={`/admin/b2/edit-siswa/${detailSkorRowFallback.id}`}
+                  className="text-[12px] font-semibold text-[#6941C6] hover:text-[#53389E] hover:underline"
+                >
+                  Kelola Data Akademik Siswa →
+                </Link>
+              ) : (
+                <span />
+              )}
+              <button
+                type="button"
+                onClick={() => setDetailSkorModalOpen(false)}
+                className="px-4 py-2 rounded-lg bg-[#6941C6] hover:bg-[#53389E] text-white text-[12px] font-semibold transition-colors cursor-pointer"
+              >
+                Tutup
+              </button>
             </div>
           </div>
         </div>
