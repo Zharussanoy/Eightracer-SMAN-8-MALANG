@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Footer from "@/components/shared/Footer";
 import SiswaTabNav, { SiswaTab } from "@/components/siswa/SiswaTabNav";
 import AkademikHeaderCard from "@/components/siswa/b-2/AkademikHeaderCard";
@@ -636,6 +637,7 @@ export default function SiswaDashboardPage() {
                   nama: biodata.nama,
                   nisn: biodata.nisn,
                   kelas: biodata.kelas,
+                  fotoUrl: biodata.fotoUrl,
                   akumulasiNilaiRapor: liveSummaryCards[0]?.value ? parseFloat(liveSummaryCards[0].value) : 88.5,
                   ...liveKarakteristikSummary,
                 }}
@@ -715,34 +717,46 @@ export default function SiswaDashboardPage() {
 
             <div className="rounded-[14px] bg-[#F0E6F5] p-4 sm:p-5 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="flex items-center gap-4">
-                <div className="w-[60px] h-[60px] sm:w-[68px] sm:h-[68px] rounded-[10px] bg-white border border-[#DECFE8] flex items-center justify-center shrink-0 shadow-2xs">
-                  <span
-                    className="font-bold text-[18px] text-[#5F089E]"
-                    style={{ fontFamily: "Montserrat, sans-serif" }}
-                  >
-                    {biodata.nama
-                      ? biodata.nama
-                          .split(" ")
-                          .map((w) => w[0])
-                          .slice(0, 2)
-                          .join("")
-                          .toUpperCase()
-                      : "TS"}
-                  </span>
-                </div>
+                {biodata.fotoUrl ? (
+                  <div className="w-[66px] aspect-[3/4] relative overflow-hidden rounded-[10px] border border-[#DECFE8] bg-white shrink-0 shadow-2xs">
+                    <Image
+                      src={biodata.fotoUrl}
+                      alt={biodata.nama || "Foto Siswa"}
+                      fill
+                      sizes="66px"
+                      className="object-cover object-top"
+                    />
+                  </div>
+                ) : (
+                  <div className="w-[66px] aspect-[3/4] rounded-[10px] bg-white border border-[#DECFE8] flex items-center justify-center shrink-0 shadow-2xs">
+                    <span
+                      className="font-bold text-[18px] text-[#5F089E]"
+                      style={{ fontFamily: "Montserrat, sans-serif" }}
+                    >
+                      {biodata.nama
+                        ? biodata.nama
+                            .split(" ")
+                            .map((w) => w[0])
+                            .slice(0, 2)
+                            .join("")
+                            .toUpperCase()
+                        : "TS"}
+                    </span>
+                  </div>
+                )}
 
                 <div>
                   <h2
                     className="font-bold text-[16px] text-[#14141C] leading-snug"
                     style={{ fontFamily: "Montserrat, sans-serif" }}
                   >
-                    {biodata.nama || "Tegar Saputra"}
+                    {biodata.nama || "-"}
                   </h2>
                   <p
                     className="font-normal text-[11px] text-[#6E6B78] mt-0.5"
                     style={{ fontFamily: "Montserrat, sans-serif" }}
                   >
-                    NISN {biodata.nisn || "0061284731"} <span className="mx-1">•</span> Kelas XII-A <span className="mx-1">•</span> SMA Negeri 8 Malang
+                    NISN {biodata.nisn || "-"} <span className="mx-1">•</span> Kelas {biodata.kelas || "-"} <span className="mx-1">•</span> SMA Negeri 8 Malang
                   </p>
                   <div className="mt-1.5 flex items-center gap-2">
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[7px] bg-[#E0F5E8] text-[#148557] font-semibold text-[10px]">

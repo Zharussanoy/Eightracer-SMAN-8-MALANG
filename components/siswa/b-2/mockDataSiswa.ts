@@ -125,6 +125,7 @@ export interface KarakteristikProfileSummary {
   nama: string;
   nisn: string;
   kelas: string;
+  fotoUrl?: string;
   status: "Eligible" | "Perlu Peningkatan" | "Tidak Eligible";
   ringkasan: string;
   pembaruanTerakhir: string;
