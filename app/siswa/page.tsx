@@ -20,7 +20,7 @@ import PerbandinganNilai from "@/components/siswa/b-2/PerbandinganNilai";
 import SiswaProfileCard from "@/components/siswa/b-2/SiswaProfileCard";
 import { useEffect, useState } from "react";
 import { useUser } from "@/context/UserContext";
-import { akademikService, asesmenService } from "@/services/b2";
+import { akademikService, asesmenService, siswaProfileService } from "@/services/b2";
 import { Plus, X, CheckCircle2, Loader2 } from "lucide-react";
 import { AkademikMapelRow } from "@/components/siswa/b-2/AkademikTablePanel";
 import { TrendItem } from "@/components/siswa/b-2/AkademikTrendPanel";
@@ -130,7 +130,12 @@ export default function SiswaDashboardPage() {
             setBiodata((prev) => ({
               ...prev,
               nama: siswa.nama_lengkap || prev.nama,
+              nis: siswa.nis || prev.nis,
               nisn: siswa.nisn || prev.nisn,
+              tempatLahir: siswa.tempat_lahir || prev.tempatLahir,
+              tanggalLahir: siswa.tanggal_lahir ? String(siswa.tanggal_lahir).slice(0, 10) : prev.tanggalLahir,
+              jenisKelamin: siswa.jenis_kelamin === "P" ? "Perempuan" : siswa.jenis_kelamin === "L" ? "Laki-laki" : prev.jenisKelamin,
+              alamat: siswa.alamat_rumah || prev.alamat,
             }));
           }
 
@@ -524,9 +529,20 @@ export default function SiswaDashboardPage() {
             <BiodataFormCard
               biodata={biodata}
               isEditing={isEditingBiodata}
-              onSave={(updated) => {
+              onSave={async (updated) => {
                 setBiodata(updated);
                 setIsEditingBiodata(false);
+                try {
+                  await siswaProfileService.updateProfile({
+                    nama_lengkap: updated.nama?.trim() || undefined,
+                    tempat_lahir: updated.tempatLahir?.trim() || undefined,
+                    tanggal_lahir: updated.tanggalLahir || undefined,
+                    jenis_kelamin: updated.jenisKelamin === "Perempuan" ? "P" : "L",
+                    alamat_rumah: updated.alamat?.trim() || undefined,
+                  });
+                } catch (err: any) {
+                  console.warn("Gagal menyimpan biodata ke API:", err?.message);
+                }
               }}
               onCancel={() => setIsEditingBiodata(false)}
               onEnableEdit={() => setIsEditingBiodata(true)}
@@ -603,14 +619,16 @@ export default function SiswaDashboardPage() {
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setShowTambahCatatanModal(true)}
-                className="h-[38px] px-4 rounded-[9px] bg-[#5F089E] hover:bg-[#520492] text-white font-semibold text-[11px] flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs active:scale-98"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Tambah Catatan Karakter</span>
-              </button>
+              {!(currentPreset === "siswa_aktif" || currentUser.role === "siswa") && (
+                <button
+                  type="button"
+                  onClick={() => setShowTambahCatatanModal(true)}
+                  className="h-[38px] px-4 rounded-[9px] bg-[#5F089E] hover:bg-[#520492] text-white font-semibold text-[11px] flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs active:scale-98"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Tambah Catatan Karakter</span>
+                </button>
+              )}
             </div>
 
             {catatanActionFeedback && (
@@ -638,7 +656,11 @@ export default function SiswaDashboardPage() {
               {selectedCatatan && (
                 <CatatanDetailPanel
                   catatan={selectedCatatan}
-                  onSaveCatatan={handleSaveCatatan}
+                  onSaveCatatan={
+                    currentPreset === "siswa_aktif" || currentUser.role === "siswa"
+                      ? undefined
+                      : handleSaveCatatan
+                  }
                 />
               )}
             </div>
