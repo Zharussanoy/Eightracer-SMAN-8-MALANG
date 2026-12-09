@@ -91,7 +91,6 @@ export const AdminB1FeedbackTable: React.FC<AdminB1FeedbackTableProps> = ({
     let active = true;
     (async () => {
       try {
-        const semParam = `&semester=${selectedSemesterFilter}`;
         const res = await apiRequest<{
           daftar_peserta_didik?: Array<{
             siswa_id: number;
@@ -115,7 +114,7 @@ export const AdminB1FeedbackTable: React.FC<AdminB1FeedbackTableProps> = ({
               sudah_diinput?: boolean;
             }>;
           }>;
-        }>(`/admin/feedback-strategi?per_page=500${semParam}`);
+        }>("/admin/feedback-strategi", { query: { per_page: 500, semester: selectedSemesterFilter } });
 
         if (!active || !res?.daftar_peserta_didik) return;
         const map: typeof backendEnrichment = {};
