@@ -83,8 +83,8 @@ export async function daftarKampus(signal: AbortSignal): Promise<PerguruanTinggi
   let halamanTerakhir = 1;
   do {
     const { data, meta } = await apiFetch<{ data: PerguruanTinggi[]; meta: { last_page: number } }>(
-      `/perguruan-tinggi?jenis_pt=Negeri&per_page=100&page=${halaman}`,
-      { signal, cache: "no-store" },
+      "/perguruan-tinggi",
+      { signal, cache: "no-store", params: { jenis_pt: "Negeri", per_page: 100, page: halaman } },
     );
     kampus.push(...data);
     halamanTerakhir = meta.last_page;
@@ -95,17 +95,16 @@ export async function daftarKampus(signal: AbortSignal): Promise<PerguruanTinggi
 
 export async function daftarProdi(kampusId: number, signal: AbortSignal): Promise<ProgramStudi[]> {
   const { data } = await apiFetch<{ data: ProgramStudi[] }>(
-    `/prodi?perguruan_tinggi_id=${kampusId}`,
-    { signal, cache: "no-store" },
+    "/prodi",
+    { signal, cache: "no-store", params: { perguruan_tinggi_id: kampusId } },
   );
   return data;
 }
 
 export async function daftarMapel(siswaId: number | undefined, signal: AbortSignal): Promise<MapelPendukung[]> {
-  const query = siswaId === undefined ? "" : `?siswa_id=${siswaId}`;
   const { data } = await apiFetch<{ data: { nilai_rapor: { semester: number; mata_pelajaran: MapelPendukung | null }[] } }>(
-    `/v1/siswa/akademik${query}`,
-    { signal, cache: "no-store" },
+    "/v1/siswa/akademik",
+    { signal, cache: "no-store", params: siswaId === undefined ? undefined : { siswa_id: siswaId } },
   );
   const mapel = new Map<number, MapelPendukung>();
   for (const { semester, mata_pelajaran: item } of data.nilai_rapor) {
@@ -170,10 +169,9 @@ export async function riwayatRasionalisasi(
   siswaId: number | undefined,
   signal: AbortSignal,
 ): Promise<RiwayatRasionalisasi[]> {
-  const query = siswaId === undefined ? "" : `?siswa_id=${siswaId}`;
   const { data } = await apiFetch<{ data: ApiRiwayat[] }>(
-    `/rasionalisasi/riwayat${query}`,
-    { signal, cache: "no-store" },
+    "/rasionalisasi/riwayat",
+    { signal, cache: "no-store", params: siswaId === undefined ? undefined : { siswa_id: siswaId } },
   );
   const kelompok: RiwayatRasionalisasi[] = [];
   const terbaru = new Map<string, RiwayatRasionalisasi>();
