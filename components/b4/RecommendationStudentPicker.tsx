@@ -25,18 +25,18 @@ export default function RecommendationStudentPicker({ onSelect }: { onSelect: (s
   const [result, setResult] = useState<{ key: string; data?: RecommendationStudentPage; error?: string }>();
   useEffect(() => {
     if (invalidYear) return;
-    const abort = new AbortController();
+    let disposed = false;
     const timer = setTimeout(async () => {
       try {
-        const response = await b4Fetch(`/api/b4/students?${searchParams}`, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" }, signal: abort.signal });
+        const response = await b4Fetch(`/api/b4/students?${searchParams}`, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } });
         const payload = await response.json();
-        if (abort.signal.aborted) return;
+        if (disposed) return;
         if (response.status === 401) { void refreshSession(); router.replace("/login"); }
         if (!response.ok) throw new Error(payload.message ?? "Daftar siswa belum dapat dimuat.");
         setResult({ key, data: payload });
-      } catch (error) { if (!abort.signal.aborted) setResult({ key, error: error instanceof Error ? error.message : "Aplikasi belum dapat dihubungi." }); }
+      } catch (error) { if (!disposed) setResult({ key, error: error instanceof Error ? error.message : "Aplikasi belum dapat dihubungi." }); }
     }, 300);
-    return () => { clearTimeout(timer); abort.abort(); };
+    return () => { disposed = true; clearTimeout(timer); };
   }, [searchParams, key, invalidYear, refreshSession, router]);
   const current = result?.key === key ? result : null;
   const data = current?.data;

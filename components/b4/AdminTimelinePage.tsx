@@ -38,30 +38,30 @@ export default function AdminTimelinePage() {
 
   useEffect(() => {
     if (!allowed) return;
-    const controller = new AbortController();
+    let disposed = false;
     const timer = setTimeout(() => {
-      void getTimelineAlumniPage(query, university, program, admission, page, controller.signal).then((data) => {
-        if (!controller.signal.aborted) { setResult({ key, data }); setFilters(data.filters); }
+      void getTimelineAlumniPage(query, university, program, admission, page).then((data) => {
+        if (!disposed) { setResult({ key, data }); setFilters(data.filters); }
       }).catch((error) => {
-        if (controller.signal.aborted) return;
+        if (disposed) return;
         if (error instanceof ApiError && error.status === 401) void refreshSession();
         setResult({ key, error: error instanceof Error ? error.message : "Timeline belum dapat dimuat." });
       });
     }, 300);
-    return () => { clearTimeout(timer); controller.abort(); };
+    return () => { disposed = true; clearTimeout(timer); };
   }, [allowed, query, university, program, admission, page, key, refreshSession]);
 
   useEffect(() => {
     if (!allowed || !activeId) return;
-    const controller = new AbortController();
-    void getAlumniTimeline(activeId, controller.signal).then(({ data }) => {
-      if (!controller.signal.aborted) setDetail({ id: activeId, data });
+    let disposed = false;
+    void getAlumniTimeline(activeId).then(({ data }) => {
+      if (!disposed) setDetail({ id: activeId, data });
     }).catch((error) => {
-      if (controller.signal.aborted) return;
+      if (disposed) return;
       if (error instanceof ApiError && error.status === 401) void refreshSession();
       setDetail({ id: activeId, error: error instanceof Error ? error.message : "Detail timeline belum dapat dimuat." });
     });
-    return () => controller.abort();
+    return () => { disposed = true; };
   }, [allowed, activeId, retry, refreshSession]);
 
   function change(set: (value: string) => void, value: string) { set(value); setPage(1); }

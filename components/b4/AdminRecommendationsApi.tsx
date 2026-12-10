@@ -38,22 +38,23 @@ export default function AdminRecommendationsApi(){
  };
  useEffect(()=>{
   if(!allowed)return;
-  const abort=new AbortController(),timer=setTimeout(()=>{
-   recommendationRequest<RecommendationStudentPage>("/api/b4/students?"+queryKey,{signal:abort.signal})
-    .then(data=>{if(!abort.signal.aborted)setStudents({key:queryKey,data});})
-    .catch(error=>{if(abort.signal.aborted)return;if(error?.status===401){void refreshSession();router.replace("/login");return;}setStudents({key:queryKey,error:error instanceof Error?error.message:"Daftar siswa belum dapat dimuat."});});
+  let disposed=false;
+  const timer=setTimeout(()=>{
+   recommendationRequest<RecommendationStudentPage>("/api/b4/students?"+queryKey)
+    .then(data=>{if(!disposed)setStudents({key:queryKey,data});})
+    .catch(error=>{if(disposed)return;if(error?.status===401){void refreshSession();router.replace("/login");return;}setStudents({key:queryKey,error:error instanceof Error?error.message:"Daftar siswa belum dapat dimuat."});});
   },300);
-  return()=>{clearTimeout(timer);abort.abort();};
+  return()=>{disposed=true;clearTimeout(timer);};
  },[allowed,queryKey,refreshSession,router,version,directoryVersion]);
  useEffect(()=>{
   if(!student||!allowed)return;
-  const abort=new AbortController();
+  let disposed=false;
   Promise.all([
-   recommendationRequest<RecommendationPreview>("/api/b4/recommendations/"+student.id+"/preview?target_jenjang="+targetLevel,{signal:abort.signal}),
-   recommendationRequest<{draft:RecommendationDraft|null}>("/api/b4/recommendations/"+student.id+"/draft?target_jenjang="+targetLevel,{signal:abort.signal}),
-  ]).then(([data,saved])=>{if(!abort.signal.aborted)setResult({key:requestKey,data,draft:saved.draft});})
-   .catch(error=>{if(abort.signal.aborted)return;if(error?.status===401){void refreshSession();router.replace("/login");return;}setResult({key:requestKey,error:error instanceof Error?error.message:"Rekomendasi belum dapat dimuat."});});
-  return()=>abort.abort();
+   recommendationRequest<RecommendationPreview>("/api/b4/recommendations/"+student.id+"/preview?target_jenjang="+targetLevel),
+   recommendationRequest<{draft:RecommendationDraft|null}>("/api/b4/recommendations/"+student.id+"/draft?target_jenjang="+targetLevel),
+  ]).then(([data,saved])=>{if(!disposed)setResult({key:requestKey,data,draft:saved.draft});})
+   .catch(error=>{if(disposed)return;if(error?.status===401){void refreshSession();router.replace("/login");return;}setResult({key:requestKey,error:error instanceof Error?error.message:"Rekomendasi belum dapat dimuat."});});
+  return()=>{disposed=true;};
  },[student,allowed,targetLevel,requestKey,refreshSession,router]);
  async function save(action:"save"|"generate"){
   if(!student||lock.current)return;

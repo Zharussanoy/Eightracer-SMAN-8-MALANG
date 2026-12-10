@@ -55,7 +55,7 @@ export function parseSchoolAnalytics(payload: unknown): AnalyticsData {
 }
 
 export function schoolScholarshipOptions(payload: unknown): { id: string; name: string }[] {
-  return rows(row(row(row(payload).data).filters).scholarships).map((v) => {
+  return rows(row(payload).data).map((v) => {
     if (typeof v.value !== "string" || !/^([1-9][0-9]*|kip|program:[a-f0-9]{20})$/.test(v.value)) throw new Error("Pilihan analitik tidak valid.");
     return { id: v.value, name: label(v.label) };
   });

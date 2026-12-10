@@ -34,21 +34,21 @@ export default function ScholarshipEditorApi({ id }: { id?: string }) {
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     if (!id || !currentUser.schoolStaff) return;
-    const controller = new AbortController();
+    let disposed = false;
     async function load() {
       if (!/^[1-9]\d*$/.test(id!)) { setLoaded({ id: id!, error: "ID beasiswa tidak valid." }); return; }
       try {
-        const row = await getScholarship(Number(id), controller.signal);
+        const row = await getScholarship(Number(id));
         if (!row.input) throw new Error("Kriteria lengkap belum dikirim oleh server. Form tidak dapat dibuka tanpa data tersebut.");
-        if (!controller.signal.aborted) setLoaded({ id: id!, input: row.input });
+        if (!disposed) setLoaded({ id: id!, input: row.input });
       } catch (error) {
-        if (controller.signal.aborted) return;
+        if (disposed) return;
         if (error instanceof ApiError && error.status === 401) { void refreshSession(); router.replace("/login"); }
         setLoaded({ id: id!, error: error instanceof Error ? error.message : "Data belum dapat dimuat." });
       }
     }
     void load();
-    return () => controller.abort();
+    return () => { disposed = true; };
   }, [id, retry, currentUser.schoolStaff, refreshSession, router]);
   return <B4Shell title={`${id ? "Edit" : "Tambah"} Basis Data Beasiswa`} description="Kelola informasi program, periode pendaftaran, dan kriteria kelayakan beasiswa." active="database" parent={{ label: "Basis Data Beasiswa", href: BACK }} dataNote="">
     {!currentUser.schoolStaff ? <p role="alert">Akun ini belum memiliki izin mengelola beasiswa.</p>

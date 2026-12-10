@@ -14,7 +14,7 @@ export async function backendScholarships(path: string, token: string, method = 
   try {
     response = await fetch(`${base.href.replace(/\/+$/, "")}/beasiswa${path}`, {
       method, headers: { Accept: "application/json", Authorization: `Bearer ${token}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
-      body: body === undefined ? undefined : JSON.stringify(body), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15_000),
+      body: body === undefined ? undefined : JSON.stringify(body), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(35_000),
     });
   } catch { throw new AuthError(503, method === "GET" ? "Katalog belum dapat dimuat. Silakan coba beberapa saat lagi." : "Respons penyimpanan belum diterima. Periksa katalog sebelum mencoba lagi agar tidak membuat data ganda."); }
   const payload: unknown = response.status === 204 ? null : await response.json().catch(() => null);

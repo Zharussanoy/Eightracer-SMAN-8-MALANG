@@ -12,7 +12,7 @@ export async function readBackendAnalytics(request: NextRequest, path: "/analiti
   let response: Response;
   try { response = await fetch(`${base.href.replace(/\/+$/, "")}${path}?${query}`, {
     headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
-    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(20_000),
+    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(35_000),
   }); } catch { throw new AuthError(503, "Analitik belum dapat dimuat. Silakan coba lagi beberapa saat."); }
   if (!response.ok) throw new AuthError(response.status >= 500 ? 503 : response.status,
     response.status === 401 ? "Sesi telah berakhir. Silakan masuk lagi."

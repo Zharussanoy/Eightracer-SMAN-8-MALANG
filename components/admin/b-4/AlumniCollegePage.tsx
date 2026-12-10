@@ -56,24 +56,25 @@ export default function AlumniCollegePage() {
 
   useEffect(() => {
     if (!allowed) return;
-    const controller = new AbortController();
+    let disposed = false;
+    let timedOut = false;
     const deadline = setTimeout(() => {
-      controller.abort();
-      setResult({ key, error: "Data alumni terlalu lama dimuat. Periksa koneksi layanan lalu coba lagi." });
+      timedOut = true;
+      if (!disposed) setResult({ key, error: "Data alumni terlalu lama dimuat. Periksa koneksi layanan lalu coba lagi." });
     }, 30_000);
     const timer = setTimeout(async () => {
       try {
-        const pageData = await getAlumniPage(query, university, program, admission, page, controller.signal);
-        if (!controller.signal.aborted) { setResult({ key, page: pageData }); setOptions(pageData.filters); }
+        const pageData = await getAlumniPage(query, university, program, admission, page);
+        if (!disposed && !timedOut) { setResult({ key, page: pageData }); setOptions(pageData.filters); }
       } catch (error) {
-        if (controller.signal.aborted) return;
+        if (disposed || timedOut) return;
         if (error instanceof ApiError && error.status === 401) { void refreshSession(); router.replace("/login"); }
         setResult({ key, error: error instanceof Error ? error.message : "Data alumni belum dapat dimuat." });
       } finally {
         clearTimeout(deadline);
       }
     }, 300);
-    return () => { clearTimeout(timer); clearTimeout(deadline); controller.abort(); };
+    return () => { disposed = true; clearTimeout(timer); clearTimeout(deadline); };
   }, [allowed, query, university, program, admission, page, key, refreshSession, router]);
   const hasFilters = Boolean(query || university || program || admission);
 

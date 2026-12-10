@@ -14,7 +14,7 @@ export async function readBackendAlumni(request: NextRequest, path: string) {
   let response: Response;
   try { response = await fetch(`${base.href.replace(/\/+$/, "")}${path}`, {
     headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
-    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15_000),
+    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(35_000),
   }); } catch { throw new AuthError(503, "Data alumni belum dapat dimuat. Silakan coba beberapa saat lagi."); }
   if (!response.ok) throw new AuthError(response.status >= 500 ? 503 : response.status,
     response.status === 401 ? "Sesi telah berakhir. Silakan masuk lagi."

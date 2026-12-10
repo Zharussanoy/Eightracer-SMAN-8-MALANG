@@ -29,12 +29,12 @@ function ScholarshipFilter({ value, onChange }: { value: string; onChange: (valu
     return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
   }, []);
   useEffect(() => {
-    const abort = new AbortController();
+    let disposed = false;
     const timer = setTimeout(async () => {
-      try { const page = await getSchoolScholarships({ search, signal: abort.signal }); if (!abort.signal.aborted) setResult({ key: search, rows: page.data }); }
-      catch { if (!abort.signal.aborted) setResult({ key: search, error: "Pilihan beasiswa belum dapat dimuat." }); }
+      try { const page = await getSchoolScholarships({ search }); if (!disposed) setResult({ key: search, rows: page.data }); }
+      catch { if (!disposed) setResult({ key: search, error: "Pilihan beasiswa belum dapat dimuat." }); }
     }, 300);
-    return () => { clearTimeout(timer); abort.abort(); };
+    return () => { disposed = true; clearTimeout(timer); };
   }, [search]);
   const rows = result?.key === search ? result.rows ?? [] : [];
   const choices = selected && !rows.some((row) => row.id === selected.id) ? [selected, ...rows] : rows;
@@ -103,18 +103,18 @@ function AnalyticsView({view}:{view:"analytics"|"summary"}){
   }
   useEffect(() => {
     if (authStatus!=="authenticated" || !currentUser.schoolStaff || invalidYear) return;
-    const abort = new AbortController();
+    let disposed = false;
     const timer = setTimeout(async () => {
       try {
-        const response = await b4Fetch(`/api/b4/analytics?${search}`, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" }, signal: abort.signal });
+        const response = await b4Fetch(`/api/b4/analytics?${search}`, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } });
         const payload = await response.json();
-        if (abort.signal.aborted) return;
+        if (disposed) return;
         if (response.status === 401) { void refreshSession(); router.replace("/login"); }
         if (!response.ok) throw new Error(payload.message ?? "Analitik belum dapat dimuat.");
         setResult({ key, data: payload });
-      } catch (error) { if (!abort.signal.aborted) setResult({ key, error: error instanceof Error ? error.message : "Aplikasi belum dapat dihubungi." }); }
+      } catch (error) { if (!disposed) setResult({ key, error: error instanceof Error ? error.message : "Aplikasi belum dapat dihubungi." }); }
     }, 300);
-    return () => { clearTimeout(timer); abort.abort(); };
+    return () => { disposed = true; clearTimeout(timer); };
   }, [search, key, invalidYear, authStatus, currentUser.schoolStaff, refreshSession, router]);
   const current = result?.key === key ? result : null;
   const data = current?.data;

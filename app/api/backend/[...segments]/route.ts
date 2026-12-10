@@ -43,7 +43,7 @@ async function forward(request: NextRequest, context: RouteContext): Promise<Res
   let upstream: Response;
   try {
     upstream = await fetch(target, {
-      method, headers, body, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(20_000),
+      method, headers, body, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(35_000),
     });
   } catch {
     return failure("Layanan belum dapat dihubungi. Silakan coba lagi beberapa saat.", 503);

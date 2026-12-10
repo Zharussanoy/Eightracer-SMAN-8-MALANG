@@ -56,16 +56,15 @@ export default function AdminProgramRecommendationsApi() {
 
   useEffect(() => {
     if (!allowed || programId === undefined) return;
-    const controller = new AbortController();
     let active = true;
-    getScholarshipDetail(programId, controller.signal).then(row => {
+    getScholarshipDetail(programId).then(row => {
       if (active) setDetail({ id: programId, row });
     }).catch(reason => {
-      if (!active || controller.signal.aborted) return;
+      if (!active) return;
       if (reason && typeof reason === "object" && "status" in reason && reason.status === 401) void refreshSession();
       setDetail({ id: programId, error: reason instanceof Error ? reason.message : "Informasi beasiswa belum dapat dimuat." });
     });
-    return () => { active = false; controller.abort(); };
+    return () => { active = false; };
   }, [allowed, programId, detailRetry, refreshSession]);
 
   const info = current?.row?.input;
