@@ -63,9 +63,6 @@ export const SiswaB1EvaluasiSection: React.FC<SiswaB1EvaluasiSectionProps> = ({
       try {
         setIsLoading(true);
         const sem = selectedSemester;
-        const query = student.nisn
-          ? `?semester=${sem}&nisn=${encodeURIComponent(student.nisn)}`
-          : `?semester=${sem}`;
         const res = await apiRequest<{
           catatan_perbaikan_wali_kelas?: DiscrepancyBannerInfo;
           daftar_nilai_pilihan?: Array<{
@@ -82,7 +79,7 @@ export const SiswaB1EvaluasiSection: React.FC<SiswaB1EvaluasiSectionProps> = ({
               nilai_sesuai_rapor?: number;
             };
           }>;
-        }>(`/siswa/evaluasi-nilai${query}`);
+        }>("/siswa/evaluasi-nilai", { query: { semester: sem, nisn: student.nisn || undefined } });
 
         if (!active || !res) return;
 
