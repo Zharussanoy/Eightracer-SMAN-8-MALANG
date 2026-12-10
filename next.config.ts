@@ -37,19 +37,9 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
-    rules: {
-      "*.css": {
-        loaders: [
-          {
-            loader: "@tailwindcss/turbopack",
-            options: {
-              optimize: false,
-            },
-          },
-        ],
-        as: "*.css",
-      },
-    },
+    // Keep loader resolution scoped to the frontend app, even when the repo is
+    // opened from its parent directory alongside the Laravel backend.
+    root: process.cwd(),
   },
 };
 
