@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useUser, getHomeRoute } from "@/context/UserContext";
+import { getB4HomeHref } from "@/lib/b4-navigation";
 import {
   UserCircle2,
   ChartPie,
@@ -55,6 +56,7 @@ const services: ServiceItem[] = [
 
 export default function ServicesSection() {
   const { authUser, isLoggedIn, currentUser } = useUser();
+  const alumniScholarshipHref = getB4HomeHref("/", currentUser.role, currentUser.schoolStaff);
   const b1Route = authUser
     ? getHomeRoute(authUser)
     : isLoggedIn
@@ -104,7 +106,7 @@ export default function ServicesSection() {
 
               {/* Tombol Aksi */}
               <Link
-                href={service.id === "pemetaan-profil" ? b1Route : service.link}
+                href={service.id === "pemetaan-profil" ? b1Route : service.id === "karir-alumni" ? alumniScholarshipHref : service.link}
                 className="w-full py-2.5 px-4 rounded-xl bg-[#5F089E] hover:bg-[#4d0680] active:bg-[#3d0566] text-white font-semibold text-xs sm:text-sm shadow-sm hover:shadow-md flex items-center justify-center gap-1.5 transition-all group-hover:gap-2"
               >
                 <span>Lihat Layanan</span>

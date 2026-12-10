@@ -55,6 +55,12 @@ export default function AlumniCollegePage() {
   const universities = options.universities, studyPrograms = options.studyPrograms, admissionPaths = options.admissionPaths;
 
   useEffect(() => {
+    if (authStatus === "authenticated" && currentUser.role === "siswa") {
+      router.replace("/siswa/jejak-alumni");
+    }
+  }, [authStatus, currentUser.role, router]);
+
+  useEffect(() => {
     if (!allowed) return;
     let disposed = false;
     let timedOut = false;
@@ -85,6 +91,10 @@ export default function AlumniCollegePage() {
   const resetFilters = () => {
     setQuery(""); setUniversity(""); setProgram(""); setAdmission(""); setPage(1);
   };
+
+  if (authStatus === "authenticated" && currentUser.role === "siswa") {
+    return <main className="min-h-[40vh] flex items-center justify-center px-6 text-slate-600" role="status">Membuka fitur Jejak Alumni siswa…</main>;
+  }
 
   return <B4Shell title="Alumni di Perguruan Tinggi" active="alumni" description="Kelola progres alumni selama menempuh pendidikan di Perguruan Tinggi berdasarkan periode.">
     <section className={"b4-directory"} aria-label="Daftar alumni di perguruan tinggi">
