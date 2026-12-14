@@ -180,7 +180,7 @@ export default function AdminFormSection({
 }: AdminFormSectionProps) {
   const { currentUser } = useUser();
   const storageKey = pendataanStorageKey(currentUser.id);
-  const allowed = role === "alumni" || role === "admin";
+  const allowed = role === "alumni" || role === "admin" || role === "siswa";
   const [drafts, setDrafts] = useState<Record<Mode, FormDataPendataan> | null>(
     null,
   );
@@ -382,7 +382,9 @@ export default function AdminFormSection({
     }
   }
 
-  const studyLabel = snbp ? "Jurusan/Program Studi" : "Jurusan/Program Studi/Departemen";
+  const studyLabel = snbp
+    ? "Jurusan/Program Studi"
+    : "Jurusan/Program Studi/Departemen";
   const studyFields = (
     <div className="pendataan-columns">
       <Field
