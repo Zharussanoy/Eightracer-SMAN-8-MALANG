@@ -69,7 +69,7 @@ export const SiswaB1DirektoriSection: React.FC<SiswaB1DirektoriSectionProps> = (
             keahlian?: string[];
             mapel_pilihan?: string[];
           }>;
-        }>("/siswa/direktori?per_page=500");
+        }>("/siswa/direktori", { query: { per_page: 500 } });
 
         if (!active || !res) return;
 

@@ -179,9 +179,6 @@ export default function SiswaB1Page() {
     let active = true;
     (async () => {
       try {
-        const query = targetNisn
-          ? `?nisn=${encodeURIComponent(targetNisn)}`
-          : "";
         const res = await apiRequest<{
           header_portal?: {
             siswa_id?: number;
@@ -236,7 +233,7 @@ export default function SiswaB1Page() {
             item_terbaru?: FeedbackStrategiItem | null;
             daftar_feedback?: FeedbackStrategiItem[];
           };
-        }>(`/siswa/rekomendasi-mapel${query}`);
+        }>("/siswa/rekomendasi-mapel", { query: targetNisn ? { nisn: targetNisn } : undefined });
 
         if (!active || !res) return;
 

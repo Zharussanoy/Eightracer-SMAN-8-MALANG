@@ -72,7 +72,6 @@ export const SiswaB1ProfilSection: React.FC<SiswaB1ProfilSectionProps> = ({
 
   const loadProfilFromBackend = async () => {
     try {
-      const query = student?.nisn ? `?nisn=${encodeURIComponent(student.nisn)}` : "";
       const res = await apiRequest<{
         identitas_diri?: {
           nama_lengkap?: string;
@@ -127,7 +126,7 @@ export const SiswaB1ProfilSection: React.FC<SiswaB1ProfilSectionProps> = ({
             kategori?: string;
           }>;
         };
-      }>(`/siswa/profil${query}`);
+      }>("/siswa/profil", { query: student?.nisn ? { nisn: student.nisn } : undefined });
 
       if (!res) return;
 

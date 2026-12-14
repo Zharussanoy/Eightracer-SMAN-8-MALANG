@@ -104,7 +104,7 @@ export default function AdminB1Page() {
             perguruan_tinggi?: string;
           }>;
         }>;
-      }>("/admin/manajemen-data/siswa?per_page=500");
+      }>("/admin/manajemen-data/siswa", { query: { per_page: 500 } });
 
       const list = res?.data || [];
       const mapped: StudentB1[] = list.map((s) => {
