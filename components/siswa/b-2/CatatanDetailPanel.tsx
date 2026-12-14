@@ -21,10 +21,17 @@ export default function CatatanDetailPanel({
   const [editDeskripsi, setEditDeskripsi] = useState("");
 
   useEffect(() => {
-    setEditJenis(catatan.jenisCatatan || catatan.kategori || "Kedisiplinan");
-    setEditPoin(String(catatan.poinDisiplin ?? "+5"));
-    setEditDeskripsi(catatan.deskripsiCatatan || catatan.ringkasan || "");
-    setIsEditing(false);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      setEditJenis(catatan.jenisCatatan || catatan.kategori || "Kedisiplinan");
+      setEditPoin(String(catatan.poinDisiplin ?? "+5"));
+      setEditDeskripsi(catatan.deskripsiCatatan || catatan.ringkasan || "");
+      setIsEditing(false);
+    });
+    return () => {
+      active = false;
+    };
   }, [catatan]);
 
   const displayIdCatatan = catatan.idCatatan || catatan.id || "1001";
@@ -65,8 +72,9 @@ export default function CatatanDetailPanel({
       };
       await onSaveCatatan(updated);
       setIsEditing(false);
-    } catch (err: any) {
-      alert("Gagal memperbarui catatan: " + (err?.message || "Terjadi kesalahan"));
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Terjadi kesalahan";
+      alert("Gagal memperbarui catatan: " + msg);
     } finally {
       setIsSaving(false);
     }

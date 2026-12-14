@@ -178,8 +178,8 @@ export default function KustomisasiBobotRanking() {
             },
           ]);
         }
-      } catch (err: any) {
-        console.warn("Koneksi API Backend (offline/fallback):", err?.message);
+      } catch (err: unknown) {
+        console.warn("Koneksi API Backend (offline/fallback):", err instanceof Error ? err.message : err);
       } finally {
         if (isMounted) setIsLoading(false);
       }
@@ -310,8 +310,8 @@ export default function KustomisasiBobotRanking() {
       // 2. Jalankan engine kalkulasi otomatis eligibilitas di backend
       try {
         await eligibilitasService.kalkulasiOtomatis();
-      } catch (engineErr: any) {
-        console.warn("Kalkulasi otomatis backend:", engineErr?.message);
+      } catch (engineErr: unknown) {
+        console.warn("Kalkulasi otomatis backend:", engineErr instanceof Error ? engineErr.message : engineErr);
       }
 
       setNotification({
@@ -320,10 +320,10 @@ export default function KustomisasiBobotRanking() {
           resBobot?.message ||
           "Bobot penilaian berhasil disimpan ke database dan ranking siswa telah dihitung ulang!",
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       setNotification({
         type: "error",
-        message: err?.message || "Terjadi kesalahan saat menyimpan bobot ke backend Laravel.",
+        message: (err instanceof Error ? err.message : null) || "Terjadi kesalahan saat menyimpan bobot ke backend Laravel.",
       });
     } finally {
       setIsSaving(false);

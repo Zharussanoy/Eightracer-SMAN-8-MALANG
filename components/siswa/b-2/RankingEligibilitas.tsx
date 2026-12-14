@@ -18,7 +18,13 @@ import {
   FileText,
   ChevronRight,
 } from "lucide-react";
-import { eligibilitasService, akademikService } from "@/services/b2";
+import {
+  eligibilitasService,
+  akademikService,
+  type AkademikSiswaResponse,
+  type DetailSkorSiswaResponse,
+  type RankingListItem,
+} from "@/services/b2";
 import { useUser } from "@/context/UserContext";
 
 // ── 1. Data Alur Perbandingan ──
@@ -206,27 +212,10 @@ function MedalColor(rank: number): string {
 
 export default function RankingEligibilitas() {
   const { currentUser } = useUser();
-  const [liveData, setLiveData] = useState<{
-    siswa?: { id: number; nisn?: string; nama_lengkap: string; nis?: string; kelas?: string };
-    hasil_eligibilitas?: {
-      periode?: string;
-      peringkat?: number;
-      total_skor_akhir?: number;
-      status_eligible?: string;
-      tanggal_kalkulasi?: string;
-    };
-    rincian_komponen?: {
-      rapor?: { raw: number; normalisasi: number };
-      tka?: { raw: number; normalisasi: number };
-      prestasi?: { raw: number; normalisasi: number };
-      presensi?: { raw: number; normalisasi: number };
-      karakter?: { raw: number; normalisasi: number };
-      organisasi?: { raw: number; normalisasi: number };
-    };
-  } | null>(null);
+  const [liveData, setLiveData] = useState<DetailSkorSiswaResponse | null>(null);
 
-  const [leaderboardList, setLeaderboardList] = useState<any[]>([]);
-  const [akademikData, setAkademikData] = useState<any>(null);
+  const [leaderboardList, setLeaderboardList] = useState<RankingListItem[]>([]);
+  const [akademikData, setAkademikData] = useState<AkademikSiswaResponse | null>(null);
   const [searchLeaderboard, setSearchLeaderboard] = useState("");
   const [activeTab, setActiveTab] = useState<"detail" | "leaderboard">("detail");
   const [isLoading, setIsLoading] = useState(false);
@@ -239,7 +228,7 @@ export default function RankingEligibilitas() {
       const isRoleAdminGuru = currentUser?.role === "admin" || currentUser?.role === "guru";
 
       // 1. Fetch live detail skor siswa
-      let detailRes: any = null;
+      let detailRes: Awaited<ReturnType<typeof eligibilitasService.getDetailSkorSiswaAdmin>> | null = null;
       if (isRoleAdminGuru) {
         detailRes = await eligibilitasService.getDetailSkorSiswaAdmin(1).catch(() => null);
       } else {
@@ -265,22 +254,24 @@ export default function RankingEligibilitas() {
       if (akRes?.data) {
         setAkademikData(akRes.data);
       }
-    } catch (err: any) {
-      console.warn("Koneksi detail skor siswa (fallback):", err?.message);
+    } catch (err: unknown) {
+      console.warn("Koneksi detail skor siswa (fallback):", err instanceof Error ? err.message : err);
     } finally {
       setIsLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchEligibilitas();
+    Promise.resolve().then(() => {
+      fetchEligibilitas();
+    });
   }, [currentUser]);
 
   // ── Hitung rata-rata nilai rapor per mapel dari backend ──
   const dynamicMapelRows: DetailNilaiRow[] = useMemo(() => {
     if (akademikData?.nilai_rapor && Array.isArray(akademikData.nilai_rapor) && akademikData.nilai_rapor.length > 0) {
       const mapelMap: Record<string, { nama: string; total: number; count: number }> = {};
-      akademikData.nilai_rapor.forEach((item: any) => {
+      akademikData.nilai_rapor.forEach((item) => {
         const name = item.mata_pelajaran?.nama_mapel || `Mata Pelajaran ${item.mata_pelajaran_id}`;
         if (!mapelMap[name]) {
           mapelMap[name] = { nama: name, total: 0, count: 0 };
@@ -1053,16 +1044,17 @@ export default function RankingEligibilitas() {
                     </td>
                   </tr>
                 ) : (
-                  filteredLeaderboard.map((item) => {
+                  filteredLeaderboard.map((item, idx) => {
+                    const rankNum = item.rank ?? idx + 1;
                     const isCurrentSiswa =
                       item.siswa?.nisn === currentSiswaNisn ||
                       (liveData?.siswa?.id && item.siswa?.id === liveData.siswa.id);
-                    const isTop3 = item.rank <= 3;
-                    const medal = MedalColor(item.rank);
+                    const isTop3 = rankNum <= 3;
+                    const medal = MedalColor(rankNum);
 
                     return (
                       <tr
-                        key={item.rank}
+                        key={rankNum}
                         className={`transition-colors ${
                           isCurrentSiswa ? "bg-purple-50 font-medium" : "hover:bg-slate-50"
                         }`}
@@ -1070,7 +1062,7 @@ export default function RankingEligibilitas() {
                         <td className="p-3 text-center font-bold">
                           <div className="flex items-center justify-center gap-1.5">
                             <span className={isTop3 ? "text-[#6305B0]" : "text-slate-500"}>
-                              {String(item.rank).padStart(2, "0")}
+                              {String(rankNum).padStart(2, "0")}
                             </span>
                             {isTop3 && (
                               <span

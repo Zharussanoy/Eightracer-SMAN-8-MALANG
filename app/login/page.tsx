@@ -50,26 +50,35 @@ function LoginPageContent() {
       const rect = submitBtnRef.current?.getBoundingClientRect();
       const origin: PortalOrigin = rect
         ? {
-            x: rect.left + rect.width / 2,
-            y: rect.top + rect.height / 2,
-          }
+          x: rect.left + rect.width / 2,
+          y: rect.top + rect.height / 2,
+        }
         : {
-            x: typeof window !== 'undefined' ? window.innerWidth / 2 : 0,
-            y: typeof window !== 'undefined' ? window.innerHeight / 2 : 0,
-          };
+          x: typeof window !== 'undefined' ? window.innerWidth / 2 : 0,
+          y: typeof window !== 'undefined' ? window.innerHeight / 2 : 0,
+        };
 
       const queryRedirect = getSafeRedirectPath(
         searchParams.get('redirect') ??
-          searchParams.get('callbackUrl') ??
-          searchParams.get('next')
+        searchParams.get('callbackUrl') ??
+        searchParams.get('next')
       );
       const storedRedirect = consumeIntendedRedirect();
       const candidateRedirect = queryRedirect ?? storedRedirect;
-      const targetRoute = candidateRedirect
-        ? isRouteAllowedForUser(candidateRedirect, loggedInUser)
-          ? candidateRedirect
-          : getHomeRoute(loggedInUser)
-        : '/';
+      const isB2AdminEmail =
+        username.trim().toLowerCase() === 'admin@gmail.com' ||
+        loggedInUser?.profil?.email?.toLowerCase() === 'admin@gmail.com';
+      const effectiveRedirect =
+        candidateRedirect && candidateRedirect !== '/' ? candidateRedirect : null;
+      const targetRoute = effectiveRedirect
+        ? isRouteAllowedForUser(effectiveRedirect, loggedInUser)
+          ? effectiveRedirect
+          : isB2AdminEmail
+            ? '/admin/b2'
+            : getHomeRoute(loggedInUser)
+        : isB2AdminEmail
+          ? '/admin/b2'
+          : '/';
 
       startLoginTransition({
         origin,

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Footer from "@/components/shared/Footer";
 import SiswaTabNav, { SiswaTab } from "@/components/siswa/SiswaTabNav";
 import AkademikHeaderCard from "@/components/siswa/b-2/AkademikHeaderCard";
@@ -19,8 +20,15 @@ import RankingEligibilitas from "@/components/siswa/b-2/RankingEligibilitas";
 import PerbandinganNilai from "@/components/siswa/b-2/PerbandinganNilai";
 import SiswaProfileCard from "@/components/siswa/b-2/SiswaProfileCard";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useUser } from "@/context/UserContext";
-import { akademikService, asesmenService } from "@/services/b2";
+import {
+  akademikService,
+  asesmenService,
+  PresensiKarakterPayload,
+  siswaAdminService,
+  siswaProfileService,
+} from "@/services/b2";
 import { Plus, X, CheckCircle2, Loader2 } from "lucide-react";
 import { AkademikMapelRow } from "@/components/siswa/b-2/AkademikTablePanel";
 import { TrendItem } from "@/components/siswa/b-2/AkademikTrendPanel";
@@ -35,7 +43,9 @@ import {
   MOCK_CATATAN_LIST,
   NILAI_AKADEMIK,
   NILAI_MAPEL_PILIHAN,
+  NilaiSemester,
   OVERALL_SKOR,
+  OverallSkor,
   RECAP_ASESMEN,
 } from "@/components/siswa/b-2/mockDataSiswa";
 
@@ -61,30 +71,42 @@ function Breadcrumb({ tab }: { tab: SiswaTab }) {
 }
 
 
-function ComingSoon({ label }: { label: string }) {
-  return (
-    <div className="min-h-72 rounded-[24px] border-2 border-dashed border-[#5F089E]/30 bg-[#EFE6F5]/40 flex flex-col items-center justify-center gap-3 p-8 text-center">
-      <p
-        className="font-bold text-slate-600"
-        style={{ fontFamily: "Montserrat, sans-serif" }}
-      >
-        {label}
-      </p>
-      <p
-        className="text-sm text-slate-400"
-        style={{ fontFamily: "Montserrat, sans-serif" }}
-      >
-        Halaman ini belum tersedia pada tahap ini.
-      </p>
-    </div>
-  );
+interface RawNilaiRaporItem {
+  mata_pelajaran_id?: number;
+  mata_pelajaran?: { nama_mata_pelajaran?: string };
+  semester: number;
+  nilai_akhir: string | number;
+}
+
+interface RawCatatanKarakterItem {
+  id: number | string;
+  siswa_id?: number | string;
+  semester?: number;
+  jenis_catatan?: string;
+  poin_disiplin?: number;
+  deskripsi?: string;
+  tanggal_pencatatan?: string;
 }
 
 export default function SiswaDashboardPage() {
-
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<SiswaTab>("Dashboard");
 
-  const { currentUser, currentPreset } = useUser();
+  const { currentUser, currentPreset, isLoggedIn } = useUser();
+
+  useEffect(() => {
+    try {
+      const savedToken = localStorage.getItem("eightracer_token");
+      const savedAuth = localStorage.getItem("eightracer_is_logged_in");
+      if (!isLoggedIn && !savedToken && savedAuth !== "true") {
+        router.replace("/login?redirect=/siswa/b2");
+      }
+    } catch {
+      if (!isLoggedIn) {
+        router.replace("/login?redirect=/siswa/b2");
+      }
+    }
+  }, [isLoggedIn, router]);
   const [liveMapelList, setLiveMapelList] = useState<AkademikMapelRow[]>([]);
   const [liveTrends, setLiveTrends] = useState<TrendItem[]>([]);
   const [liveSummaryCards, setLiveSummaryCards] = useState<
@@ -92,6 +114,8 @@ export default function SiswaDashboardPage() {
   >([]);
   const [liveKarakteristikSummary, setLiveKarakteristikSummary] = useState<Partial<KarakteristikProfileSummary>>({});
   const [liveMetrics, setLiveMetrics] = useState<KarakteristikMetric[]>([]);
+  const [liveOverallSkor, setLiveOverallSkor] = useState<OverallSkor | null>(null);
+  const [liveNilaiDashboard, setLiveNilaiDashboard] = useState<NilaiSemester[]>([]);
   const [isLoadingAkademik, setIsLoadingAkademik] = useState(false);
 
   const [biodata, setBiodata] = useState<BiodataSiswa>(INITIAL_BIODATA_SISWA);
@@ -112,42 +136,109 @@ export default function SiswaDashboardPage() {
 
   useEffect(() => {
     let isMounted = true;
-    setIsLoadingAkademik(true);
 
     const isStudent = currentPreset === "siswa_aktif" || currentUser.role === "siswa";
     const queryParams = isStudent ? undefined : { siswa_id: 1 };
 
-    Promise.all([
-      akademikService.getAkademik(queryParams).catch(() => null),
-      asesmenService.getAsesmen(queryParams).catch(() => null),
-    ])
-      .then(([resAkademik, resAsesmen]) => {
+    const loadAkademik = async () => {
+      await Promise.resolve();
+      if (!isMounted) return;
+      setIsLoadingAkademik(true);
+
+      try {
+        const [resAkademik, resAsesmen, resProfile, resAdminSiswa] = await Promise.all([
+          akademikService.getAkademik(queryParams).catch(() => null),
+          asesmenService.getAsesmen(queryParams).catch(() => null),
+          isStudent ? siswaProfileService.getProfile().catch(() => null) : Promise.resolve(null),
+          !isStudent ? siswaAdminService.getById(1).catch(() => null) : Promise.resolve(null),
+        ]);
+
         if (!isMounted) return;
+
+        const pickLatestKelas = (
+          s?: {
+            kelas?: string | null;
+            riwayat_kelas?: Array<{ kelas?: { nama_kelas?: string } }>;
+          } | null
+        ) => {
+          if (!s) return "";
+          const rk = s.riwayat_kelas;
+          if (Array.isArray(rk) && rk.length > 0) {
+            const latest = rk[rk.length - 1]?.kelas?.nama_kelas || rk[0]?.kelas?.nama_kelas;
+            if (latest) return latest;
+          }
+          return s.kelas || "";
+        };
+
+        const adminSiswaInfo = resAdminSiswa?.data;
+
+        const liveFotoUrl =
+          resAkademik?.data?.siswa?.foto_profil_url ||
+          resProfile?.data?.foto_profil_url ||
+          adminSiswaInfo?.foto_profil_url ||
+          "";
+
+        const siswaInfo = resAkademik?.data?.siswa;
+        const profileInfo = resProfile?.data;
+
+        if (siswaInfo || profileInfo || adminSiswaInfo) {
+          const liveKelas =
+            pickLatestKelas(siswaInfo) ||
+            pickLatestKelas(profileInfo) ||
+            pickLatestKelas(adminSiswaInfo) ||
+            "-";
+
+          const rawGender =
+            siswaInfo?.jenis_kelamin ?? profileInfo?.jenis_kelamin ?? adminSiswaInfo?.jenis_kelamin;
+          const liveGender: "Laki-laki" | "Perempuan" =
+            rawGender === "P" ? "Perempuan" : "Laki-laki";
+
+          const rawTanggalLahir =
+            siswaInfo?.tanggal_lahir || profileInfo?.tanggal_lahir || adminSiswaInfo?.tanggal_lahir;
+
+          setBiodata((prev) => ({
+            ...prev,
+            nama: siswaInfo?.nama_lengkap || profileInfo?.nama_lengkap || adminSiswaInfo?.nama_lengkap || "-",
+            nis: siswaInfo?.nis || profileInfo?.nis || adminSiswaInfo?.nis || "-",
+            nisn: siswaInfo?.nisn || profileInfo?.nisn || adminSiswaInfo?.nisn || "-",
+            kelas: liveKelas,
+            tempatLahir: siswaInfo?.tempat_lahir || profileInfo?.tempat_lahir || adminSiswaInfo?.tempat_lahir || "-",
+            tanggalLahir: rawTanggalLahir ? String(rawTanggalLahir).slice(0, 10) : "-",
+            jenisKelamin: liveGender,
+            alamat: siswaInfo?.alamat_rumah || profileInfo?.alamat_rumah || adminSiswaInfo?.alamat_rumah || "-",
+            email: siswaInfo?.email || profileInfo?.email || profileInfo?.user?.username || adminSiswaInfo?.user?.username || "-",
+            telepon: siswaInfo?.no_telp || profileInfo?.no_telp || "-",
+            fotoUrl: liveFotoUrl,
+          }));
+        }
 
         if (resAkademik?.data) {
           const { siswa, nilai_rapor, prestasi } = resAkademik.data;
 
-          if (siswa) {
-            setBiodata((prev) => ({
-              ...prev,
-              nama: siswa.nama_lengkap || prev.nama,
-              nisn: siswa.nisn || prev.nisn,
-            }));
-          }
-
           if (Array.isArray(nilai_rapor) && nilai_rapor.length > 0) {
-            const mapelMap = new Map<string, any>();
+            const mapelMap = new Map<
+              string,
+              {
+                id: string;
+                mataPelajaran: string;
+                sem1: string | number;
+                sem2: string | number;
+                sem3: string | number;
+                scores: number[];
+              }
+            >();
             const semTotals: Record<number, { sum: number; count: number }> = {
               1: { sum: 0, count: 0 },
               2: { sum: 0, count: 0 },
               3: { sum: 0, count: 0 },
             };
+            const semMapelMap = new Map<number, Array<{ nama: string; nilai: number }>>();
 
-            nilai_rapor.forEach((nr: any) => {
+            (nilai_rapor as RawNilaiRaporItem[]).forEach((nr) => {
               const name =
                 nr.mata_pelajaran?.nama_mata_pelajaran ||
                 `Mata Pelajaran #${nr.mata_pelajaran_id}`;
-              const scoreNum = parseFloat(nr.nilai_akhir);
+              const scoreNum = parseFloat(String(nr.nilai_akhir));
 
               if (!mapelMap.has(name)) {
                 mapelMap.set(name, {
@@ -171,8 +262,22 @@ export default function SiswaDashboardPage() {
                   semTotals[nr.semester].sum += scoreNum;
                   semTotals[nr.semester].count += 1;
                 }
+                const list = semMapelMap.get(nr.semester) || [];
+                list.push({ nama: name, nilai: Math.round(scoreNum) });
+                semMapelMap.set(nr.semester, list);
               }
             });
+
+            const dashboardSemesters: NilaiSemester[] = Array.from(semMapelMap.entries())
+              .sort(([a], [b]) => a - b)
+              .map(([sem, mapel]) => {
+                const rata =
+                  mapel.length > 0
+                    ? Math.round(mapel.reduce((acc, m) => acc + m.nilai, 0) / mapel.length)
+                    : 0;
+                return { semester: sem, rata, mapel };
+              });
+            setLiveNilaiDashboard(dashboardSemesters);
 
             const mappedRows: AkademikMapelRow[] = Array.from(mapelMap.values()).map(
               (m) => {
@@ -204,8 +309,8 @@ export default function SiswaDashboardPage() {
             }));
             setLiveTrends(calculatedTrends);
 
-            const allScores = nilai_rapor
-              .map((nr: any) => parseFloat(nr.nilai_akhir))
+            const allScores = (nilai_rapor as RawNilaiRaporItem[])
+              .map((nr) => parseFloat(String(nr.nilai_akhir)))
               .filter((n: number) => !isNaN(n));
             const overallAvg =
               allScores.length > 0
@@ -241,9 +346,69 @@ export default function SiswaDashboardPage() {
             ]);
           }
 
-          // Sinkronisasi Catatan Karakter jika ada data dari backend
-          if (Array.isArray(resAkademik.data.catatan_karakter) && resAkademik.data.catatan_karakter.length > 0) {
-            const liveCatatans: CatatanSiswaItem[] = resAkademik.data.catatan_karakter.map((ck: any) => ({
+          // Hitung Overall Skor live dari data Backend
+          const allRaporNums = Array.isArray(nilai_rapor)
+            ? (nilai_rapor as RawNilaiRaporItem[])
+                .map((nr) => parseFloat(String(nr.nilai_akhir)))
+                .filter((n) => !isNaN(n))
+            : [];
+          const nilaiScore =
+            allRaporNums.length > 0
+              ? Math.round(allRaporNums.reduce((a, b) => a + b, 0) / allRaporNums.length)
+              : 0;
+
+          const presensiArr = resAkademik.data.presensi || resAkademik.data.rekap_presensi || [];
+          const presensiPcts = Array.isArray(presensiArr)
+            ? presensiArr
+                .map((p) => Number(p.persentase_kehadiran))
+                .filter((n) => !isNaN(n) && n > 0)
+            : [];
+          const kehadiranScore =
+            presensiPcts.length > 0
+              ? Math.min(100, Math.round(presensiPcts.reduce((a, b) => a + b, 0) / presensiPcts.length))
+              : 0;
+
+          const prestasiArr = resAkademik.data.prestasi_murid || prestasi || [];
+          const prestasiScore = Array.isArray(prestasiArr)
+            ? Math.min(100, prestasiArr.length * 25)
+            : 0;
+
+          const catatanArr = Array.isArray(resAkademik.data.catatan_karakter)
+            ? (resAkademik.data.catatan_karakter as RawCatatanKarakterItem[])
+            : [];
+          const karakterScore =
+            catatanArr.length > 0
+              ? Math.min(
+                  100,
+                  Math.max(
+                    0,
+                    Math.round(
+                      catatanArr.reduce((acc, ck) => acc + (Number(ck.poin_disiplin) || 80), 0) /
+                        catatanArr.length
+                    )
+                  )
+                )
+              : 0;
+
+          const activeComponents = [nilaiScore, kehadiranScore, karakterScore, prestasiScore].filter(
+            (v) => v > 0
+          );
+          const totalScore =
+            activeComponents.length > 0
+              ? Math.round(activeComponents.reduce((a, b) => a + b, 0) / activeComponents.length)
+              : 0;
+
+          setLiveOverallSkor({
+            total: totalScore,
+            nilai: nilaiScore,
+            kehadiran: kehadiranScore,
+            karakter: karakterScore,
+            prestasi: prestasiScore,
+          });
+
+          // Sinkronisasi Catatan Karakter mengikuti data nyata dari Backend (termasuk jika kosong)
+          if (Array.isArray(resAkademik.data.catatan_karakter)) {
+            const liveCatatans: CatatanSiswaItem[] = (resAkademik.data.catatan_karakter as RawCatatanKarakterItem[]).map((ck) => ({
               id: String(ck.id),
               idCatatan: String(ck.id),
               idSiswa: String(ck.siswa_id || "1"),
@@ -263,14 +428,12 @@ export default function SiswaDashboardPage() {
               status: "Selesai",
             }));
             setCatatanList(liveCatatans);
-            if (liveCatatans[0]) {
-              setSelectedCatatanId(liveCatatans[0].id);
-            }
+            setSelectedCatatanId(liveCatatans[0]?.id ?? "");
           }
         }
 
         if (resAsesmen?.data) {
-          const { karakteristik, riasec, multiple_intelligence, rekomendasi_prodi } = resAsesmen.data;
+          const { karakteristik, riasec, multiple_intelligence } = resAsesmen.data;
 
           if (karakteristik) {
             setLiveKarakteristikSummary((prev) => ({
@@ -323,10 +486,12 @@ export default function SiswaDashboardPage() {
 
           setLiveMetrics(updatedMetrics);
         }
-      })
-      .finally(() => {
+      } finally {
         if (isMounted) setIsLoadingAkademik(false);
-      });
+      }
+    };
+
+    loadAkademik();
 
     return () => {
       isMounted = false;
@@ -348,7 +513,7 @@ export default function SiswaDashboardPage() {
     try {
       setIsSavingNewCatatan(true);
       const isStudent = currentPreset === "siswa_aktif" || currentUser.role === "siswa";
-      const payload: any = {
+      const payload: PresensiKarakterPayload = {
         catatan_karakter: [
           {
             semester: tambahSemester,
@@ -395,8 +560,9 @@ export default function SiswaDashboardPage() {
       setTambahDeskripsi("");
       setCatatanActionFeedback("Catatan karakter siswa berhasil dicatat ke API!");
       setTimeout(() => setCatatanActionFeedback(null), 4000);
-    } catch (err: any) {
-      alert("Gagal menambahkan catatan karakter: " + (err?.message || "Terjadi kesalahan"));
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Terjadi kesalahan";
+      alert("Gagal menambahkan catatan karakter: " + msg);
     } finally {
       setIsSavingNewCatatan(false);
     }
@@ -425,8 +591,9 @@ export default function SiswaDashboardPage() {
       });
       setCatatanActionFeedback("Perubahan catatan karakter berhasil disimpan ke API!");
       setTimeout(() => setCatatanActionFeedback(null), 4000);
-    } catch (err: any) {
-      console.warn("Gagal sinkronisasi catatan karakter ke backend:", err?.message);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.warn("Gagal sinkronisasi catatan karakter ke backend:", msg);
     }
   };
 
@@ -468,8 +635,10 @@ export default function SiswaDashboardPage() {
                 nisn: biodata.nisn,
                 kelas: biodata.kelas,
                 status: biodata.status,
+                fotoUrl: biodata.fotoUrl,
               }}
               summaryCards={liveSummaryCards.length > 0 ? liveSummaryCards : undefined}
+              mapelData={liveMapelList.length > 0 ? liveMapelList : undefined}
             />
 
 
@@ -494,6 +663,7 @@ export default function SiswaDashboardPage() {
                   nama: biodata.nama,
                   nisn: biodata.nisn,
                   kelas: biodata.kelas,
+                  fotoUrl: biodata.fotoUrl,
                   akumulasiNilaiRapor: liveSummaryCards[0]?.value ? parseFloat(liveSummaryCards[0].value) : 88.5,
                   ...liveKarakteristikSummary,
                 }}
@@ -522,9 +692,21 @@ export default function SiswaDashboardPage() {
             <BiodataFormCard
               biodata={biodata}
               isEditing={isEditingBiodata}
-              onSave={(updated) => {
+              onSave={async (updated) => {
                 setBiodata(updated);
                 setIsEditingBiodata(false);
+                try {
+                  await siswaProfileService.updateProfile({
+                    nama_lengkap: updated.nama?.trim() || undefined,
+                    tempat_lahir: updated.tempatLahir?.trim() || undefined,
+                    tanggal_lahir: updated.tanggalLahir || undefined,
+                    jenis_kelamin: updated.jenisKelamin === "Perempuan" ? "P" : "L",
+                    alamat_rumah: updated.alamat?.trim() || undefined,
+                  });
+                } catch (err: unknown) {
+                  const msg = err instanceof Error ? err.message : String(err);
+                  console.warn("Gagal menyimpan biodata ke API:", msg);
+                }
               }}
               onCancel={() => setIsEditingBiodata(false)}
               onEnableEdit={() => setIsEditingBiodata(true)}
@@ -544,13 +726,13 @@ export default function SiswaDashboardPage() {
                 status: biodata.status,
                 fotoUrl: biodata.fotoUrl,
               }}
-              skor={OVERALL_SKOR}
+              skor={liveOverallSkor ?? OVERALL_SKOR}
             />
 
 
             <DashboardChartsWrapper
               recapData={RECAP_ASESMEN}
-              nilaiData={NILAI_AKADEMIK}
+              nilaiData={liveNilaiDashboard.length > 0 ? liveNilaiDashboard : NILAI_AKADEMIK}
               mapelPilihanData={NILAI_MAPEL_PILIHAN}
             />
           </div>
@@ -561,34 +743,46 @@ export default function SiswaDashboardPage() {
 
             <div className="rounded-[14px] bg-[#F0E6F5] p-4 sm:p-5 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="flex items-center gap-4">
-                <div className="w-[60px] h-[60px] sm:w-[68px] sm:h-[68px] rounded-[10px] bg-white border border-[#DECFE8] flex items-center justify-center shrink-0 shadow-2xs">
-                  <span
-                    className="font-bold text-[18px] text-[#5F089E]"
-                    style={{ fontFamily: "Montserrat, sans-serif" }}
-                  >
-                    {biodata.nama
-                      ? biodata.nama
-                          .split(" ")
-                          .map((w) => w[0])
-                          .slice(0, 2)
-                          .join("")
-                          .toUpperCase()
-                      : "TS"}
-                  </span>
-                </div>
+                {biodata.fotoUrl ? (
+                  <div className="w-[66px] aspect-[3/4] relative overflow-hidden rounded-[10px] border border-[#DECFE8] bg-white shrink-0 shadow-2xs">
+                    <Image
+                      src={biodata.fotoUrl}
+                      alt={biodata.nama || "Foto Siswa"}
+                      fill
+                      sizes="66px"
+                      className="object-cover object-top"
+                    />
+                  </div>
+                ) : (
+                  <div className="w-[66px] aspect-[3/4] rounded-[10px] bg-white border border-[#DECFE8] flex items-center justify-center shrink-0 shadow-2xs">
+                    <span
+                      className="font-bold text-[18px] text-[#5F089E]"
+                      style={{ fontFamily: "Montserrat, sans-serif" }}
+                    >
+                      {biodata.nama
+                        ? biodata.nama
+                            .split(" ")
+                            .map((w) => w[0])
+                            .slice(0, 2)
+                            .join("")
+                            .toUpperCase()
+                        : "TS"}
+                    </span>
+                  </div>
+                )}
 
                 <div>
                   <h2
                     className="font-bold text-[16px] text-[#14141C] leading-snug"
                     style={{ fontFamily: "Montserrat, sans-serif" }}
                   >
-                    {biodata.nama || "Tegar Saputra"}
+                    {biodata.nama || "-"}
                   </h2>
                   <p
                     className="font-normal text-[11px] text-[#6E6B78] mt-0.5"
                     style={{ fontFamily: "Montserrat, sans-serif" }}
                   >
-                    NISN {biodata.nisn || "0061284731"} <span className="mx-1">•</span> Kelas XII-A <span className="mx-1">•</span> SMA Negeri 8 Malang
+                    NISN {biodata.nisn || "-"} <span className="mx-1">•</span> Kelas {biodata.kelas || "-"} <span className="mx-1">•</span> SMA Negeri 8 Malang
                   </p>
                   <div className="mt-1.5 flex items-center gap-2">
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[7px] bg-[#E0F5E8] text-[#148557] font-semibold text-[10px]">
@@ -602,14 +796,16 @@ export default function SiswaDashboardPage() {
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setShowTambahCatatanModal(true)}
-                className="h-[38px] px-4 rounded-[9px] bg-[#5F089E] hover:bg-[#520492] text-white font-semibold text-[11px] flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs active:scale-98"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Tambah Catatan Karakter</span>
-              </button>
+              {!(currentPreset === "siswa_aktif" || currentUser.role === "siswa") && (
+                <button
+                  type="button"
+                  onClick={() => setShowTambahCatatanModal(true)}
+                  className="h-[38px] px-4 rounded-[9px] bg-[#5F089E] hover:bg-[#520492] text-white font-semibold text-[11px] flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs active:scale-98"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Tambah Catatan Karakter</span>
+                </button>
+              )}
             </div>
 
             {catatanActionFeedback && (
@@ -637,7 +833,11 @@ export default function SiswaDashboardPage() {
               {selectedCatatan && (
                 <CatatanDetailPanel
                   catatan={selectedCatatan}
-                  onSaveCatatan={handleSaveCatatan}
+                  onSaveCatatan={
+                    currentPreset === "siswa_aktif" || currentUser.role === "siswa"
+                      ? undefined
+                      : handleSaveCatatan
+                  }
                 />
               )}
             </div>

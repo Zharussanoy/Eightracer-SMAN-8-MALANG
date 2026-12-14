@@ -3,6 +3,7 @@ import type { AlumniItem } from "@/components/admin/direktori-alumni/types";
 
 export interface ApiAlumni {
   id: number;
+  siswa_id: number;
   nama: string | null;
   nisn?: string | null;
   kelas?: string | null;
@@ -72,7 +73,8 @@ export interface ApiAlumniStatistik {
 }
 
 function readScore(value: number | string | null): number | null {
-  if (value == null || (typeof value === "string" && value.trim() === "")) return null;
+  if (value == null || (typeof value === "string" && value.trim() === ""))
+    return null;
   const score = Number(value);
   return Number.isFinite(score) ? score : null;
 }
@@ -92,12 +94,17 @@ export function mapApiAlumniToItem(api: ApiAlumni): AlumniItem {
   const nilaiRapor = readScore(api.nilai_rapor);
   const skorUtbk = readScore(api.skor_utbk);
   const pilihan = api.pilihan_ke == null ? "" : String(api.pilihan_ke).trim();
-  const sertifikat = (api.sertifikat ?? []).map(({ nama_kompetisi, tingkat, peringkat, tahun }) =>
-    [nama_kompetisi?.trim(), tingkat, peringkat, tahun].filter(Boolean).join(" · "),
-  ).filter(Boolean);
+  const sertifikat = (api.sertifikat ?? [])
+    .map(({ nama_kompetisi, tingkat, peringkat, tahun }) =>
+      [nama_kompetisi?.trim(), tingkat, peringkat, tahun]
+        .filter(Boolean)
+        .join(" · "),
+    )
+    .filter(Boolean);
 
   return {
     id: String(api.id),
+    siswaId: String(api.siswa_id),
     nisn: api.nisn ?? "-",
     nama: api.nama?.trim() || "-",
     kelas: api.kelas?.trim() || undefined,
@@ -112,16 +119,18 @@ export function mapApiAlumniToItem(api: ApiAlumni): AlumniItem {
     statusPdss: api.status_pdss?.trim() || undefined,
     statusPenerimaan: api.status_penerimaan ?? "-",
     jenjang: api.strata ?? "-",
-    nilai: (api.jalur_masuk === "SNBT" || /utbk/i.test(api.sub_jalur ?? ""))
-      ? skorUtbk ?? nilaiRapor
-      : nilaiRapor ?? skorUtbk,
+    nilai:
+      api.jalur_masuk === "SNBT" || /utbk/i.test(api.sub_jalur ?? "")
+        ? (skorUtbk ?? nilaiRapor)
+        : (nilaiRapor ?? skorUtbk),
     nilaiRapor,
     skorUtbk,
     sertifikat,
     hasSnbpCertificate: api.is_memiliki_sertifikat_snbp ?? undefined,
     isKipk: api.is_kipk ?? null,
     jalurLainnya: api.jalur_lainnya ?? api.sub_jalur ?? undefined,
-    lembagaPenyalur: api.jenis_kampus === "Luar Negeri" ? api.lembaga_penyalur ?? "" : "",
+    lembagaPenyalur:
+      api.jenis_kampus === "Luar Negeri" ? (api.lembaga_penyalur ?? "") : "",
     pelamarKipk: api.pelamar_kipk ?? "",
     beasiswa: api.beasiswa ?? "",
     beasiswaLainnya: api.beasiswa_lainnya ?? "",
