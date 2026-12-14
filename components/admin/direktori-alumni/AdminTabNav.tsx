@@ -22,8 +22,9 @@ export default function AdminTabNav({
   canViewStrategyTab,
   showAnalysisCalculator = false,
 }: AdminTabNavProps) {
-  // Tab Formulir Pendataan hanya muncul jika role pengguna adalah Alumni atau Admin
-  const canViewFormTab = role === "alumni" || role === "admin";
+  // Tab Formulir Pendataan hanya muncul jika role pengguna adalah Alumni atau Admin, siswa
+  const canViewFormTab =
+    role === "alumni" || role === "admin" || role === "siswa";
   const isCalculatorTabActive = activeTab === "AI Strategi Jurusan";
 
   return (
@@ -76,8 +77,18 @@ export default function AdminTabNav({
               : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
           }`}
         >
-          <Bot className={showAnalysisCalculator && isCalculatorTabActive ? "w-4 h-4" : "w-4 h-4 text-amber-500"} />
-          <span>{showAnalysisCalculator ? "Kalkulator Analisis" : "AI Strategi Jurusan"}</span>
+          <Bot
+            className={
+              showAnalysisCalculator && isCalculatorTabActive
+                ? "w-4 h-4"
+                : "w-4 h-4 text-amber-500"
+            }
+          />
+          <span>
+            {showAnalysisCalculator
+              ? "Kalkulator Analisis"
+              : "AI Strategi Jurusan"}
+          </span>
         </button>
       )}
 

@@ -27,7 +27,13 @@ import {
   type ApiAlumniStatistik,
 } from "@/lib/alumni";
 import { FormDataPendataan } from "@/types/user";
-import { mapPendataanToItem, normalizePendataan, pendataanStorageKey, upsertPendataan, validatePendataan } from "@/lib/pendataan";
+import {
+  mapPendataanToItem,
+  normalizePendataan,
+  pendataanStorageKey,
+  upsertPendataan,
+  validatePendataan,
+} from "@/lib/pendataan";
 import { useUser } from "@/context/UserContext";
 import { peranOperator } from "@/components/admin/kalkulator-analisis/calculator";
 import { bisaBukaKalkulatorSiswa } from "@/components/admin/kalkulator-analisis/student-model";
@@ -38,9 +44,14 @@ interface DirectoryFetchResult {
   filterOptions: ApiAlumniFilterOptions | null;
 }
 
-async function fetchDirectory(signal: AbortSignal): Promise<DirectoryFetchResult> {
+async function fetchDirectory(
+  signal: AbortSignal,
+): Promise<DirectoryFetchResult> {
   const loadPage = (page: number) =>
-    api.get<ApiAlumniPage>("/alumni", { query: { per_page: 250, page }, signal });
+    api.get<ApiAlumniPage>("/alumni", {
+      query: { per_page: 250, page },
+      signal,
+    });
   const firstPage = await loadPage(1);
   const rows = [...firstPage.data];
 
@@ -49,7 +60,9 @@ async function fetchDirectory(signal: AbortSignal): Promise<DirectoryFetchResult
     rows.push(...result.data);
   }
 
-  const items = [...new Map(rows.map((row) => [row.id, mapApiAlumniToItem(row)])).values()];
+  const items = [
+    ...new Map(rows.map((row) => [row.id, mapApiAlumniToItem(row)])).values(),
+  ];
   return {
     items,
     total: firstPage.meta.total ?? items.length,
@@ -63,7 +76,8 @@ function withSavedPendataan(items: AlumniItem[], userId: string): AlumniItem[] {
     const saved = localStorage.getItem(pendataanStorageKey(userId));
     if (!saved) return items;
     const data = normalizePendataan(JSON.parse(saved) as FormDataPendataan);
-    if (validatePendataan(data, { allowIncompleteSnbpStudy: true })) return items;
+    if (validatePendataan(data, { allowIncompleteSnbpStudy: true }))
+      return items;
     const item = mapPendataanToItem(data, `pendataan:${userId}`);
     return upsertPendataan(items, item);
   } catch {
@@ -103,7 +117,10 @@ function AlumniPageContent() {
     return displayRole.roleType as AdminRole;
   }, [roleParam, displayRole.roleType]);
   const operatorRole = peranOperator(currentUser.role, currentRole);
-  const showStudentCalculator = bisaBukaKalkulatorSiswa(currentUser, currentRole);
+  const showStudentCalculator = bisaBukaKalkulatorSiswa(
+    currentUser,
+    currentRole,
+  );
   const showAnalysisCalculator = operatorRole !== null || showStudentCalculator;
   const canViewStrategyTab =
     currentRole !== "alumni" &&
@@ -111,7 +128,7 @@ function AlumniPageContent() {
     currentUser.statusSiswa !== "lulus";
 
   const [requestedTab, setActiveTab] = useState<AdminTab>(() =>
-    resolveTabFromParam(searchParams.get("tab"))
+    resolveTabFromParam(searchParams.get("tab")),
   );
   const activeTab =
     requestedTab === "AI Strategi Jurusan" && !canViewStrategyTab
@@ -119,7 +136,8 @@ function AlumniPageContent() {
       : requestedTab;
   const [alumniList, setAlumniList] = useState<AlumniItem[]>([]);
   const [totalAlumniCount, setTotalAlumniCount] = useState(0);
-  const [filterOptions, setFilterOptions] = useState<ApiAlumniFilterOptions | null>(null);
+  const [filterOptions, setFilterOptions] =
+    useState<ApiAlumniFilterOptions | null>(null);
   const [statistik, setStatistik] = useState<ApiAlumniStatistik | null>(null);
   const [isLoadingAlumni, setIsLoadingAlumni] = useState(true);
   const [alumniLoadError, setAlumniLoadError] = useState(false);
@@ -135,7 +153,9 @@ function AlumniPageContent() {
           const [dirResult, statResult] = await Promise.all([
             fetchDirectory(controller.signal),
             api
-              .get<ApiAlumniStatistik>("/alumni/statistik", { signal: controller.signal })
+              .get<ApiAlumniStatistik>("/alumni/statistik", {
+                signal: controller.signal,
+              })
               .catch(() => null),
           ]);
           if (!controller.signal.aborted) {
@@ -187,7 +207,8 @@ function AlumniPageContent() {
     if (
       activeTab === "Formulir Pendataan" &&
       currentRole !== "alumni" &&
-      currentRole !== "admin"
+      currentRole !== "admin" &&
+      currentRole !== "siswa"
     ) {
       const timer = setTimeout(() => setActiveTab("Ringkasan"), 0);
       return () => clearTimeout(timer);
@@ -205,7 +226,7 @@ function AlumniPageContent() {
 
   const handleToggleSelect = (id: string) => {
     setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
     );
   };
 
@@ -231,13 +252,13 @@ function AlumniPageContent() {
 
   const handleSaveAlumni = (
     alumniData: Omit<AlumniItem, "id">,
-    editId?: string | null
+    editId?: string | null,
   ) => {
     if (editId) {
       setAlumniList((prev) =>
         prev.map((item) =>
-          item.id === editId ? { ...alumniData, id: editId } : item
-        )
+          item.id === editId ? { ...alumniData, id: editId } : item,
+        ),
       );
     } else {
       const newEntry: AlumniItem = {
@@ -303,9 +324,15 @@ function AlumniPageContent() {
         )}
 
         {/* Konten Tab 3: AI Strategi Jurusan */}
-        {activeTab === "AI Strategi Jurusan" && (showStudentCalculator
-          ? <StudentAnalysisCalculator />
-          : <AdminAiStrategiSection key={currentUser.id} operatorRole={operatorRole} />)}
+        {activeTab === "AI Strategi Jurusan" &&
+          (showStudentCalculator ? (
+            <StudentAnalysisCalculator />
+          ) : (
+            <AdminAiStrategiSection
+              key={currentUser.id}
+              operatorRole={operatorRole}
+            />
+          ))}
 
         {/* Konten Tab 4: Formulir Pendataan Mandiri (Khusus Alumni & Admin) */}
         {activeTab === "Formulir Pendataan" && (
@@ -313,7 +340,10 @@ function AlumniPageContent() {
             key={currentUser.id}
             role={currentRole}
             onSaveSuccess={(data) => {
-              const item = mapPendataanToItem(data, `pendataan:${currentUser.id}`);
+              const item = mapPendataanToItem(
+                data,
+                `pendataan:${currentUser.id}`,
+              );
               setAlumniList((previous) => upsertPendataan(previous, item));
             }}
           />
@@ -334,7 +364,6 @@ function AlumniPageContent() {
         onClose={() => setShowImportModal(false)}
         onImportComplete={refreshAlumni}
       />
-
     </div>
   );
 }
