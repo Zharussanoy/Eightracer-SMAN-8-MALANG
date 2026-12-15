@@ -10,11 +10,13 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import * as XLSX from 'xlsx';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 // ── Compile TypeScript helpers ─────────────────────────────────────────────
-const ROOT = new URL('..', import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1');
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 function compile(relPath, deps = {}) {
-  const absPath = ROOT + relPath.replace(/^\//, '');
+  const absPath = path.join(ROOT, relPath.replace(/^\//, ''));
   const mod = { exports: {} };
   vm.runInNewContext(
     ts.transpileModule(fs.readFileSync(absPath, 'utf8'), {

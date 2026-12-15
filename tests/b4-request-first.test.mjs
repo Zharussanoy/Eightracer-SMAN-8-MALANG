@@ -7,7 +7,7 @@ import ts from 'typescript';
 import {createRequire} from 'node:module';
 import {setImmediate as tick} from 'node:timers/promises';
 const require=createRequire(import.meta.url), React=require('react'),{renderToStaticMarkup}=require('react-dom/server'),{NextRequest}=require('next/server');
-const generated={automatic:true,state:'ready',generated_at:'2026-11-15T00:00:00+07:00',data:{target_jenjang:'SMA',llm_used:false,kandidat:[{beasiswa_id:4,beasiswa:{nama_beasiswa:'Program Akademik',jenjang:'SMA'},evaluasi:{skor:100,lengkap:true,memenuhi:true,checklist:[{kriteria:'nilai_tka',operator:'>=',syarat:'80',status:'terpenuhi'}]},alasan:'Nilai memenuhi kriteria yang tercatat.',persiapan:[]}]}};
+const generated={automatic:true,state:'ready',profile_data_ready:true,generated_at:'2026-11-15T00:00:00+07:00',data:{target_jenjang:'SMA',llm_used:false,kandidat:[{beasiswa_id:4,beasiswa:{nama_beasiswa:'Program Akademik',jenjang:'SMA'},evaluasi:{skor:100,lengkap:true,memenuhi:true,checklist:[{kriteria:'nilai_tka',operator:'>=',syarat:'80',status:'terpenuhi'}]},alasan:'Nilai memenuhi kriteria yang tercatat.',persiapan:[]}]}};
 function harness(result={data:[],state:'not_started'},fetcher=async()=>Response.json(generated),extras={}){
  const cache=new Map(),mocks={
   './FigmaIcon':{__esModule:true,default:()=>null},'./B4Shell':{__esModule:true,default:({children})=>React.createElement('main',null,children),Avatar:()=>null},
@@ -43,7 +43,7 @@ test('follow-up questions match the current scholarship context and never claim 
 test('first visit shows an invitation without scores, cards, or example recommendations',()=>{
  const load=harness(),View=load('components/b4/StudentRecommendationsApi.tsx').default;
  const html=renderToStaticMarkup(React.createElement(View));
- assert.match(html,/Mulai Rekomendasi AI/);assert.doesNotMatch(html,/Skor Kecocokan|bc4-scholarCard|86\/100|Beasiswa Unggulan|Dian Permata/);
+ assert.match(html,/Tanya Eightracer AI/);assert.doesNotMatch(html,/Skor Kecocokan|bc4-scholarCard|86\/100|Beasiswa Unggulan|Dian Permata/);
 });
 test('stored detail shows evaluation and information before reasoning, with a clear discussion link',()=>{
  const load=harness();const items=load('lib/b4-recommendation-data.ts').parseStudentRecommendations(generated);
@@ -51,7 +51,7 @@ test('stored detail shows evaluation and information before reasoning, with a cl
  const html=renderToStaticMarkup(React.createElement(View,{id:items[0].key}));
  assert.ok(html.indexOf('Alasan Rekomendasi')>html.indexOf('Informasi Beasiswa'));
  assert.ok(html.indexOf('Alasan Rekomendasi')>html.indexOf('Referensi dari Jejak Alumni'));
- assert.match(html,/Bahas Beasiswa Ini/);assert.doesNotMatch(html,/percakapan demo|Skor Kecocokan \(contoh\)/);
+ assert.match(html,/Tanya tentang Beasiswa Ini/);assert.doesNotMatch(html,/percakapan demo|Skor Kecocokan \(contoh\)/);
  assert.match(html,/bc4-studentRecResultHeader/);
 });
 test('GET reads existing state while explicit POST is self-scoped and validates origin and identity',async()=>{
@@ -68,11 +68,12 @@ test('GET reads existing state while explicit POST is self-scoped and validates 
 for(const overview of [true,false])test(`chat ${overview?'calculates on explicit request':'answers preparation questions without generating results'}`,async()=>{
  const calls=[],updates=[];
  const mockReact={...React,useState:initial=>[initial,value=>updates.push(value)],useEffect:()=>{},useRef:initial=>({current:initial})};
- const load=harness(undefined,undefined,{react:mockReact,'@/lib/b4-recommendation-data':{recommendationRequest:async(url,init)=>{calls.push({url,init});return overview?{data:[],state:'ready'}:{answer:'Siapkan dokumen.',llmUsed:false,scholarshipId:null,suggestions:[]};}}});
- const tree=load('components/b4/ScholarshipChatApi.tsx').default({});
+ const load=harness(undefined,undefined,{react:mockReact,'./useStudentScholarshipCatalog':{useStudentScholarshipCatalog:()=>({data:null,error:null})},'@/lib/b4-recommendation-data':{recommendationRequest:async(url,init)=>{calls.push({url,init});return overview?{data:[],state:'ready'}:{answer:'Siapkan dokumen.',llmUsed:false,scholarshipId:null,suggestions:[]};}}});
+ const wrapper=load('components/b4/ScholarshipChatApi.tsx').default({});
+ const tree=wrapper.type(wrapper.props);
  function nodes(value){return Array.isArray(value)?value.flatMap(nodes):value&&typeof value==='object'&&value.props?[value,...nodes(value.props.children)]:[];}
- const question=overview?'Beasiswa apa yang cocok buat aku?':'Apa yang perlu aku persiapkan?';
- const button=nodes(tree).find(n=>n.type==='button'&&n.props.children===question);assert.ok(button);assert.equal(calls.length,0);
+ const question=overview?'Beasiswa apa yang sesuai dengan profilku?':'Apa saja persyaratannya?';
+ const button=nodes(tree).find(n=>n.type==='button'&&n.props.children===question);assert.ok(button);assert.equal(button.props.disabled,false);assert.equal(calls.length,0);
  button.props.onClick();await tick();assert.equal(calls.length,1);assert.equal(calls[0].url,overview?'/api/b4/recommendations/generate':'/api/b4/recommendations/chat');
  assert.equal(calls[0].init.body.siswa_id,undefined);assert.ok(updates.length>0);
 });
@@ -112,9 +113,11 @@ test('general scholarship projection strips private fields and rejects unsafe re
 test('AI opened from a general detail keeps the selected program before personal results exist',async()=>{
  const calls=[],mockReact={...React,useState:initial=>[initial,()=>{}],useEffect:()=>{},useRef:initial=>({current:initial})};
  const load=harness(undefined,undefined,{react:mockReact,'./useStudentScholarshipCatalog':{useStudentScholarshipCatalog:()=>({data:{data:general}})},'@/lib/b4-recommendation-data':{recommendationRequest:async(url,init)=>{calls.push({url,init});return{answer:'Penerima tercatat pada sekolah.',llmUsed:false,scholarshipId:4,suggestions:[]};}}});
- const tree=load('components/b4/ScholarshipChatApi.tsx').default({recommendationId:'4'});
+ const wrapper=load('components/b4/ScholarshipChatApi.tsx').default({recommendationId:'4'});
+ const tree=wrapper.type(wrapper.props);
  function nodes(v){return Array.isArray(v)?v.flatMap(nodes):v&&typeof v==='object'&&v.props?[v,...nodes(v.props.children)]:[];}
  const all=nodes(tree);assert.ok(all.some(n=>n.type==='strong'&&n.props.children==='Program Akademik'));
- all.find(n=>n.type==='button'&&n.props.children==='Siapa saja penerima beasiswa ini?').props.onClick();await tick();
+ const button=all.find(n=>n.type==='button'&&n.props.children==='Siapa alumni SMA 8 yang tercatat sebagai penerima?');assert.ok(button);assert.equal(button.props.disabled,false);
+ button.props.onClick();await tick();
  assert.equal(calls.length,1);assert.equal(calls[0].url,'/api/b4/recommendations/chat');assert.equal(calls[0].init.body.beasiswa_id,4);assert.equal(calls[0].init.body.siswa_id,undefined);
 });
