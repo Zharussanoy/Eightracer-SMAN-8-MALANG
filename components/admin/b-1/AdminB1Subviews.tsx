@@ -118,7 +118,7 @@ export default function AdminB1Subviews({
         try {
           const res = await apiRequest<{
             data?: Array<{ id: number; nama_siswa?: string; nama_lengkap?: string; nisn?: string; kelas?: string }>;
-          }>("/admin/manajemen-data/siswa?per_page=500");
+          }>("/admin/manajemen-data/siswa", { query: { per_page: 500 } });
           if (!active || !res?.data) return;
           setInternalStudents(
             res.data.map((s) => ({

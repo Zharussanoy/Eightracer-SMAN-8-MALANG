@@ -19,6 +19,7 @@ export interface StudentB1WaliKelas {
   nisn: string;
   nama: string;
   initial: string;
+  fotoProfilUrl?: string | null;
   kelas: string;
   semester: string;
   daftarSemesterTerisi?: number[];

@@ -55,6 +55,7 @@ export interface StudentB1 {
   nisn: string;
   nama: string;
   namaPanggilan?: string;
+  fotoProfilUrl?: string | null;
   kelas: string;
   nilaiRapor: number;
   riasec: RiasecType | string;

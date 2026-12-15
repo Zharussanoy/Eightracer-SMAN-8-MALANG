@@ -25,6 +25,7 @@ import {
 import { WaliKelasItem, KelasTersediaItem } from "./types";
 
 interface AdminB1WaliKelasSectionProps {
+  isActive?: boolean;
   onShowToast?: (message: string) => void;
 }
 
@@ -43,6 +44,7 @@ interface ApiResponseWaliKelas {
 }
 
 export default function AdminB1WaliKelasSection({
+  isActive = true,
   onShowToast,
 }: AdminB1WaliKelasSectionProps) {
   const [waliKelasList, setWaliKelasList] = useState<WaliKelasItem[]>([]);
@@ -107,12 +109,16 @@ export default function AdminB1WaliKelasSection({
   };
 
   useEffect(() => {
+    if (!isActive) return;
     // The effect starts the initial API load; the request updates loading and data after awaiting.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void fetchWaliKelas();
-  }, []);
+  }, [isActive]);
 
   const openCreateModal = () => {
+    if (kelasOptions.length === 0) {
+      void fetchWaliKelas();
+    }
     setIsEditMode(false);
     setEditingGuruId(null);
     setFormData({
@@ -129,6 +135,9 @@ export default function AdminB1WaliKelasSection({
   };
 
   const openEditModal = (item: WaliKelasItem) => {
+    if (kelasOptions.length === 0) {
+      void fetchWaliKelas();
+    }
     setIsEditMode(true);
     setEditingGuruId(item.id);
     setFormData({

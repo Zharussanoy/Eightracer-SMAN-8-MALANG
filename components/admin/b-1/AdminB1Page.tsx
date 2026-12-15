@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { apiRequest, getErrorMessage } from "@/lib/api";
-import { getB1Cache, setB1Cache } from "@/lib/b1Cache";
+import { getB1Cache, invalidateB1Cache, setB1Cache } from "@/lib/b1Cache";
 import { useAuthGuard } from "@/lib/useAuthGuard";
 import AdminB1Breadcrumb from "./AdminB1Breadcrumb";
 import AdminB1Header from "./AdminB1Header";
@@ -14,7 +14,6 @@ import AdminB1Subviews from "./AdminB1Subviews";
 import AdminB1WaliKelasSection from "./AdminB1WaliKelasSection";
 import { B1Tab, RiasecType, StudentB1, UploadedFileState } from "./types";
 import { AlertCircle, CheckCircle2, X } from "lucide-react";
-import Footer from "@/components/shared/Footer";
 
 function mapRiasecType(raw?: string | null): string {
   const val = (raw || "").trim();
@@ -80,76 +79,135 @@ export default function AdminB1Page() {
     }
   }, [activeTab]);
 
-  const fetchStudentsFromBackend = async (): Promise<StudentB1[]> => {
-    const cached = getB1Cache<StudentB1[]>("admin:students");
+  type ManajemenSiswaRow = {
+    id: number;
+    nisn: string;
+    nis?: string;
+    nama_siswa?: string;
+    nama_lengkap?: string;
+    foto_profil_url?: string | null;
+    kelas?: string;
+    nilai_rapor?: number | null;
+    riasec?: string;
+    kecerdasan_majemuk?: string;
+    minat_prodi?: string;
+    minat_prodi_list?: Array<{
+      prioritas: number;
+      nama_prodi: string;
+      perguruan_tinggi?: string;
+    }>;
+  };
+
+  type ManajemenSiswaResponse = {
+    data?: ManajemenSiswaRow[] | { data?: ManajemenSiswaRow[]; last_page?: number };
+    meta?: {
+      current_page?: number;
+      last_page?: number;
+    };
+  };
+
+  const mapSiswaRow = (s: ManajemenSiswaRow): StudentB1 => {
+    const namaSiswa = s.nama_siswa || s.nama_lengkap || "-";
+    const alt = s.minat_prodi_list?.find((p) => p.prioritas === 2);
+    return {
+      id: String(s.id),
+      nisn: s.nisn || "-",
+      nama: namaSiswa,
+      namaPanggilan: namaSiswa.split(" ")[0] || "-",
+      fotoProfilUrl: s.foto_profil_url || null,
+      kelas: s.kelas || "-",
+      nilaiRapor: s.nilai_rapor ?? 0,
+      riasec: mapRiasecType(s.riasec),
+      riasecScores: { R: 0, I: 0, A: 0, S: 0, E: 0, C: 0 },
+      kecerdasanMajemuk: s.kecerdasan_majemuk || "-",
+      minatProdi: s.minat_prodi || "-",
+      minatProdiAlternatif: alt
+        ? `${alt.nama_prodi}${alt.perguruan_tinggi ? ` - ${alt.perguruan_tinggi}` : ""}`
+        : "-",
+      hobi: "-",
+      citaCita: "-",
+      warnaFavorit: "-",
+      makananFavorit: "-",
+      bahasaKeseharian: "-",
+      permainanOnline: "-",
+      permainanOffline: "-",
+      kondisiOrtu: "-",
+      ayahPekerjaan: "-",
+      ibuPekerjaan: "-",
+      penghasilanGabungan: "Terenkripsi (UU PDP)",
+      kontakOrtu: "-",
+      bansos: {
+        kip: "Tidak Terdaftar",
+        pip: "Tidak Terdaftar",
+        pkh: "Tidak Terdaftar",
+        kisBpjs: "Tidak Terdaftar",
+      },
+    };
+  };
+
+  const fetchStudentsFromBackend = async (
+    options: { forceRefresh?: boolean; throwOnError?: boolean } = {}
+  ): Promise<StudentB1[]> => {
+    const cached = options.forceRefresh
+      ? null
+      : getB1Cache<StudentB1[]>("admin:students");
     if (cached && cached.length > 0) {
       setStudents((prev) => (prev.length > 0 ? prev : cached));
     }
 
     try {
-      const res = await apiRequest<{
-        data?: Array<{
-          id: number;
-          nisn: string;
-          nis?: string;
-          nama_siswa: string;
-          kelas: string;
-          nilai_rapor?: number | null;
-          riasec?: string;
-          kecerdasan_majemuk?: string;
-          minat_prodi?: string;
-          minat_prodi_list?: Array<{
-            prioritas: number;
-            nama_prodi: string;
-            perguruan_tinggi?: string;
-          }>;
-        }>;
-      }>("/admin/manajemen-data/siswa?per_page=500");
+      const firstRes = await apiRequest<ManajemenSiswaResponse>(
+        "/admin/manajemen-data/siswa",
+        { query: { per_page: 500, page: 1 } }
+      );
 
-      const list = res?.data || [];
-      const mapped: StudentB1[] = list.map((s) => {
-        const alt = s.minat_prodi_list?.find((p) => p.prioritas === 2);
-        return {
-          id: String(s.id),
-          nisn: s.nisn || "-",
-          nama: s.nama_siswa || "-",
-          namaPanggilan: s.nama_siswa?.split(" ")[0] || "-",
-          kelas: s.kelas || "-",
-          nilaiRapor: s.nilai_rapor ?? 0,
-          riasec: mapRiasecType(s.riasec),
-          riasecScores: { R: 0, I: 0, A: 0, S: 0, E: 0, C: 0 },
-          kecerdasanMajemuk: s.kecerdasan_majemuk || "-",
-          minatProdi: s.minat_prodi || "-",
-          minatProdiAlternatif: alt
-            ? `${alt.nama_prodi}${alt.perguruan_tinggi ? ` - ${alt.perguruan_tinggi}` : ""}`
-            : "-",
-          hobi: "-",
-          citaCita: "-",
-          warnaFavorit: "-",
-          makananFavorit: "-",
-          bahasaKeseharian: "-",
-          permainanOnline: "-",
-          permainanOffline: "-",
-          kondisiOrtu: "-",
-          ayahPekerjaan: "-",
-          ibuPekerjaan: "-",
-          penghasilanGabungan: "Terenkripsi (UU PDP)",
-          kontakOrtu: "-",
-          bansos: {
-            kip: "Tidak Terdaftar",
-            pip: "Tidak Terdaftar",
-            pkh: "Tidak Terdaftar",
-            kisBpjs: "Tidak Terdaftar",
-          },
-        };
-      });
+      const extractRows = (res: ManajemenSiswaResponse): ManajemenSiswaRow[] =>
+        Array.isArray(res?.data)
+          ? res.data
+          : Array.isArray(res?.data?.data)
+            ? res.data.data
+            : [];
+
+      const allRows: ManajemenSiswaRow[] = [...extractRows(firstRes)];
+      const lastPage =
+        firstRes?.meta?.last_page ??
+        (!Array.isArray(firstRes?.data) ? firstRes?.data?.last_page : undefined) ??
+        1;
+
+      if (lastPage > 1) {
+        const pageRequests: Promise<ManajemenSiswaResponse>[] = [];
+        for (let page = 2; page <= lastPage; page += 1) {
+          pageRequests.push(
+            apiRequest<ManajemenSiswaResponse>(
+              "/admin/manajemen-data/siswa",
+              { query: { per_page: 500, page } }
+            )
+          );
+        }
+        const remainingPages = await Promise.all(pageRequests);
+        for (const pageRes of remainingPages) {
+          allRows.push(...extractRows(pageRes));
+        }
+      }
+
+      const mapped = allRows.map(mapSiswaRow);
       setStudents(mapped);
       setB1Cache("admin:students", mapped);
       return mapped;
-    } catch {
+    } catch (err) {
+      if (options.throwOnError) {
+        throw err;
+      }
       if (!cached) {
         setStudents([]);
       }
+      setToastIsError(true);
+      setToastMessage(
+        getErrorMessage(
+          err,
+          "Gagal memuat data murid dari server. Pastikan sesi login Anda aktif dan backend siap."
+        )
+      );
       return cached || [];
     }
   };
@@ -298,7 +356,8 @@ export default function AdminB1Page() {
         return;
       }
 
-      await fetchStudentsFromBackend();
+      invalidateB1Cache("admin:students");
+      await fetchStudentsFromBackend({ forceRefresh: true, throwOnError: true });
       setUploadedFile((prev) =>
         prev
           ? {
@@ -407,6 +466,7 @@ export default function AdminB1Page() {
         {(hasVisitedWali || activeTab === "Mengelola Wali Kelas") && (
           <div className={activeTab === "Mengelola Wali Kelas" ? "" : "hidden"}>
             <AdminB1WaliKelasSection
+              isActive={activeTab === "Mengelola Wali Kelas"}
               onShowToast={(msg) => {
                 setToastIsError(msg.toLowerCase().startsWith("gagal"));
                 setToastMessage(msg);
@@ -444,9 +504,6 @@ export default function AdminB1Page() {
         student={selectedStudent}
         onClose={() => setSelectedStudent(null)}
       />
-
-      {/* Footer */}
-      <Footer />
     </div>
   );
 }
