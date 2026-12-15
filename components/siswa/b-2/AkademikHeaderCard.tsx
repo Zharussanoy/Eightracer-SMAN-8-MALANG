@@ -20,6 +20,8 @@ interface AkademikHeaderCardProps {
     detail: string;
   }>;
   mapelData?: AkademikMapelRow[];
+  selectedTahun?: string;
+  onTahunChange?: (tahun: string) => void;
 }
 
 function escapeHtml(text: unknown): string {
@@ -35,15 +37,22 @@ export default function AkademikHeaderCard({
   siswaData,
   summaryCards,
   mapelData,
+  selectedTahun: controlledTahun,
+  onTahunChange,
 }: AkademikHeaderCardProps = {}) {
-  const [selectedTahun, setSelectedTahun] = useState("2026 / 2027");
+  const [internalTahun, setInternalTahun] = useState("Semua Tahun");
+  const selectedTahun = controlledTahun ?? internalTahun;
+  const handleTahunChange = (val: string) => {
+    setInternalTahun(val);
+    onTahunChange?.(val);
+  };
   const [showExportToast, setShowExportToast] = useState(false);
 
   const namaSiswa = siswaData?.nama || "Tegar Saputra";
   const nisnSiswa = siswaData?.nisn || "0061284731";
   const kelasSiswa = siswaData?.kelas || "XII-A";
   const cards = summaryCards && summaryCards.length > 0 ? summaryCards : AKADEMIK_SUMMARY_CARDS;
-  const rows = mapelData && mapelData.length > 0 ? mapelData : AKADEMIK_MAPEL_DATA;
+  const rows = mapelData !== undefined ? mapelData : AKADEMIK_MAPEL_DATA;
 
   const handleExportPdf = () => {
     const printFrame = document.createElement("iframe");
@@ -244,12 +253,14 @@ export default function AkademikHeaderCard({
               <select
                 id="select-tahun-ajaran"
                 value={selectedTahun}
-                onChange={(e) => setSelectedTahun(e.target.value)}
-                className="w-44 h-[38px] pl-3 pr-8 rounded-[8px] bg-white border-[1.2px] border-[#DECFE8] text-[11px] font-medium text-[#14141C] appearance-none outline-none cursor-pointer focus:border-[#6305B0]"
+                onChange={(e) => handleTahunChange(e.target.value)}
+                className="w-48 h-[38px] pl-3 pr-8 rounded-[8px] bg-white border-[1.2px] border-[#DECFE8] text-[11px] font-medium text-[#14141C] appearance-none outline-none cursor-pointer focus:border-[#6305B0]"
               >
+                <option value="Semua Tahun">Semua Tahun (Sem 1–5)</option>
+                <option value="2025 / 2026">2025 / 2026 (Sem 5)</option>
+                <option value="2024 / 2025">2024 / 2025 (Sem 3–4)</option>
+                <option value="2023 / 2024">2023 / 2024 (Sem 1–2)</option>
                 <option value="2026 / 2027">2026 / 2027</option>
-                <option value="2025 / 2026">2025 / 2026</option>
-                <option value="2024 / 2025">2024 / 2025</option>
               </select>
               <div className="absolute inset-y-0 right-0 pr-2.5 flex items-center pointer-events-none text-[#6E6B78]">
                 <ChevronDown className="w-3.5 h-3.5" />

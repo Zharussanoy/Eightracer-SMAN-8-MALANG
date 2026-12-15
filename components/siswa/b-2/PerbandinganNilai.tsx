@@ -109,6 +109,7 @@ export default function PerbandinganNilai() {
   // Live Backend State
   const [benchmarkData, setBenchmarkData] = useState<BenchmarkAlumniResponse | null>(null);
   const [alumniList, setAlumniList] = useState<AlumniRow[]>([]);
+  const [hasLoadedAlumni, setHasLoadedAlumni] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingAlumni, setIsLoadingAlumni] = useState(false);
   const [availablePtns, setAvailablePtns] = useState<string[]>([]);
@@ -165,20 +166,21 @@ export default function PerbandinganNilai() {
       const angkatanSet = new Set<string>();
 
       try {
-        const resAdmin = await alumniAdminService.getAllAdmin();
-        const items = resAdmin?.data?.data || [];
+        // Ambil seluruh alumni real dari endpoint /alumni (mendukung siswa & admin, hingga 100 baris)
+        const resPub = await alumniAdminService.getAllPublic({ per_page: 100 });
+        const items = resPub?.data || [];
         if (Array.isArray(items) && items.length > 0) {
           rows = items.map((item, idx) => {
-            const nama = item.siswa?.nama_lengkap || item.nama || `Alumni #${item.id}`;
-            const nisn = item.siswa?.nisn || item.nisn || `00${item.id}123456`;
-            const nilai = Number(item.nilai_rapor_pendaftaran || item.nilai_rapor || 90);
-            const skor = Number(item.skor_utbk) || Number((nilai * 1.05).toFixed(1));
-            const prodi = item.program_studi || item.prodi || "Teknik Informatika";
-            const ptn = item.perguruan_tinggi?.nama_pt || item.univ || "Universitas Brawijaya";
-            const thn = item.buku_alumni?.tahun_lulusan || item.siswa?.tahun_lulus || item.tahun_lulus || "2024";
+            const nama = item.nama || item.siswa?.nama_lengkap || `Alumni #${item.id}`;
+            const nisn = item.nisn || item.siswa?.nisn || "-";
+            const nilai = Number(item.nilai_rapor ?? item.nilai_rapor_pendaftaran ?? 0);
+            const skor = Number(item.skor_utbk) || (nilai > 0 ? Number((nilai * 1.05).toFixed(1)) : 0);
+            const prodi = item.prodi || item.program_studi || "-";
+            const ptn = item.univ || item.perguruan_tinggi?.nama_pt || "-";
+            const thn = item.tahun_lulus || item.siswa?.tahun_lulus || item.buku_alumni?.tahun_lulusan || "2024";
 
-            if (ptn) ptnsSet.add(ptn);
-            if (prodi) prodisSet.add(prodi);
+            if (ptn && ptn !== "-") ptnsSet.add(ptn);
+            if (prodi && prodi !== "-") prodisSet.add(prodi);
             if (thn) angkatanSet.add(String(thn));
 
             return {
@@ -194,21 +196,20 @@ export default function PerbandinganNilai() {
           });
         }
       } catch {
-        // Fallback ke /alumni publik jika endpoint admin ditolak
-        const resPub = await alumniAdminService.getAllPublic();
-        const items = resPub?.data || [];
+        const resAdmin = await alumniAdminService.getAllAdmin();
+        const items = resAdmin?.data?.data || [];
         if (Array.isArray(items) && items.length > 0) {
           rows = items.map((item, idx) => {
-            const nama = item.nama || `Alumni #${item.id}`;
-            const nisn = item.nisn || `00${item.id}123456`;
-            const nilai = Number(item.nilai_rapor || 90);
-            const skor = Number(item.skor_utbk) || Number((nilai * 1.05).toFixed(1));
-            const prodi = item.prodi || item.program_studi || "Teknik Informatika";
-            const ptn = item.univ || item.perguruan_tinggi?.nama_pt || "Universitas Brawijaya";
-            const thn = item.tahun_lulus || "2024";
+            const nama = item.siswa?.nama_lengkap || item.nama || `Alumni #${item.id}`;
+            const nisn = item.siswa?.nisn || item.nisn || "-";
+            const nilai = Number(item.nilai_rapor_pendaftaran ?? item.nilai_rapor ?? 0);
+            const skor = Number(item.skor_utbk) || (nilai > 0 ? Number((nilai * 1.05).toFixed(1)) : 0);
+            const prodi = item.program_studi || item.prodi || "-";
+            const ptn = item.perguruan_tinggi?.nama_pt || item.univ || "-";
+            const thn = item.buku_alumni?.tahun_lulusan || item.siswa?.tahun_lulus || item.tahun_lulus || "2024";
 
-            if (ptn) ptnsSet.add(ptn);
-            if (prodi) prodisSet.add(prodi);
+            if (ptn && ptn !== "-") ptnsSet.add(ptn);
+            if (prodi && prodi !== "-") prodisSet.add(prodi);
             if (thn) angkatanSet.add(String(thn));
 
             return {
@@ -229,11 +230,13 @@ export default function PerbandinganNilai() {
         rows.sort((a, b) => b.nilaiRataRata - a.nilaiRataRata);
         rows.forEach((r, i) => (r.rank = i + 1));
         setAlumniList(rows);
-        if (ptnsSet.size > 0) setAvailablePtns(Array.from(ptnsSet));
-        if (prodisSet.size > 0) setAvailableProdis(Array.from(prodisSet));
+        setHasLoadedAlumni(true);
+        if (ptnsSet.size > 0) setAvailablePtns(Array.from(ptnsSet).sort());
+        if (prodisSet.size > 0) setAvailableProdis(Array.from(prodisSet).sort());
         if (angkatanSet.size > 0) setAvailableAngkatan(Array.from(angkatanSet).sort((a, b) => b.localeCompare(a)));
       } else {
-        setAlumniList(DATA_ALUMNI_FALLBACK);
+        setAlumniList([]);
+        setHasLoadedAlumni(true);
       }
     } catch (e) {
       console.warn("Backend alumni fallback:", e);
@@ -250,25 +253,24 @@ export default function PerbandinganNilai() {
     });
   }, [currentUser]);
 
-  // Gabungan opsi PTN & Prodi untuk dropdown filter
+  // Opsi PTN, Prodi, dan Angkatan mengikuti data alumni asli di database
   const allPtns = useMemo(() => {
-    const set = new Set([...DEFAULT_PTN_LIST, ...availablePtns]);
-    return Array.from(set);
+    if (availablePtns.length > 0) return ["Semua PTN", ...availablePtns];
+    return Array.from(new Set(DEFAULT_PTN_LIST));
   }, [availablePtns]);
 
   const allProdis = useMemo(() => {
-    const set = new Set([...DEFAULT_PRODI_LIST, ...availableProdis]);
-    return Array.from(set);
+    if (availableProdis.length > 0) return ["Semua program studi", ...availableProdis];
+    return Array.from(new Set(DEFAULT_PRODI_LIST));
   }, [availableProdis]);
 
   const allAngkatan = useMemo(() => {
-    const base = ["Semua angkatan", "2024", "2023", "2022"];
-    const set = new Set([...base, ...availableAngkatan]);
-    return Array.from(set);
+    if (availableAngkatan.length > 0) return ["Semua angkatan", ...availableAngkatan];
+    return ["Semua angkatan", "2025", "2024", "2023"];
   }, [availableAngkatan]);
 
   // ── Filter Interaktif Data Alumni ──
-  const effectiveAlumni = alumniList.length > 0 ? alumniList : DATA_ALUMNI_FALLBACK;
+  const effectiveAlumni = hasLoadedAlumni ? alumniList : DATA_ALUMNI_FALLBACK;
 
   const filteredAlumni = useMemo(() => {
     return effectiveAlumni.filter((a) => {

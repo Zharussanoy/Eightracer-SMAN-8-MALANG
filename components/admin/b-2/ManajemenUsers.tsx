@@ -21,7 +21,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Shield,
-  User
+  User,
+  Eye,
+  EyeOff
 } from "lucide-react";
 import { userAdminService, UserItem } from "@/services/b2";
 
@@ -36,6 +38,30 @@ export default function ManajemenUsers() {
     lastPage: 1,
     perPage: 10,
   });
+  const [roleStats, setRoleStats] = useState({
+    total: 0,
+    adminCount: 0,
+    guruCount: 0,
+    siswaCount: 0,
+  });
+
+  const fetchRoleStats = async () => {
+    try {
+      const [allRes, adminRes, guruRes, siswaRes] = await Promise.all([
+        userAdminService.getAll({ page: 1 }).catch(() => null),
+        userAdminService.getAll({ page: 1, role: "administrator" }).catch(() => null),
+        userAdminService.getAll({ page: 1, role: "guru" }).catch(() => null),
+        userAdminService.getAll({ page: 1, role: "siswa" }).catch(() => null),
+      ]);
+      const adminCount = adminRes?.data?.total ?? 0;
+      const guruCount = guruRes?.data?.total ?? 0;
+      const siswaCount = siswaRes?.data?.total ?? 0;
+      const total = allRes?.data?.total ?? adminCount + guruCount + siswaCount;
+      setRoleStats({ total, adminCount, guruCount, siswaCount });
+    } catch {
+      // biarkan nilai terakhir
+    }
+  };
 
   const [notification, setNotification] = useState<{
     type: "success" | "error" | "info";
@@ -51,6 +77,7 @@ export default function ManajemenUsers() {
   const [selectedUser, setSelectedUser] = useState<UserItem | null>(null);
   const [formUsername, setFormUsername] = useState("");
   const [formPassword, setFormPassword] = useState("");
+  const [showEditPassword, setShowEditPassword] = useState(false);
   const [formRole, setFormRole] = useState<"administrator" | "guru" | "siswa">("siswa");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
@@ -88,6 +115,7 @@ export default function ManajemenUsers() {
   useEffect(() => {
     Promise.resolve().then(() => {
       fetchUsers(1, "", "SEMUA");
+      fetchRoleStats();
     });
   }, []);
 
@@ -100,14 +128,8 @@ export default function ManajemenUsers() {
     });
   }, [users, searchQuery, roleFilter]);
 
-  // Statistik Role
-  const stats = useMemo(() => {
-    const total = paginationInfo.total || users.length;
-    const adminCount = users.filter((u) => u.role === "administrator" || u.role === "admin").length;
-    const guruCount = users.filter((u) => u.role === "guru").length;
-    const siswaCount = users.filter((u) => u.role === "siswa").length;
-    return { total, adminCount, guruCount, siswaCount };
-  }, [users, paginationInfo.total]);
+  // Statistik Role Live (keseluruhan database, tidak terpotong paginasi / filter)
+  const stats = roleStats;
 
   // Open Handlers
   const handleOpenAdd = () => {
@@ -122,6 +144,7 @@ export default function ManajemenUsers() {
     setSelectedUser(user);
     setFormUsername(user.username);
     setFormPassword("");
+    setShowEditPassword(false);
     setFormRole((user.role === "admin" ? "administrator" : user.role) as "administrator" | "guru" | "siswa");
     setModalError(null);
     setIsEditModalOpen(true);
@@ -160,6 +183,7 @@ export default function ManajemenUsers() {
         message: `Pengguna "${formUsername}" berhasil ditambahkan!`,
       });
       fetchUsers(1, searchQuery, roleFilter);
+      fetchRoleStats();
     } catch (err: unknown) {
       setModalError((err instanceof Error ? err.message : null) || "Gagal membuat pengguna baru.");
     } finally {
@@ -190,6 +214,7 @@ export default function ManajemenUsers() {
         message: `Data pengguna "${formUsername}" berhasil diperbarui!`,
       });
       fetchUsers(currentPage, searchQuery, roleFilter);
+      fetchRoleStats();
     } catch (err: unknown) {
       setModalError((err instanceof Error ? err.message : null) || "Gagal memperbarui pengguna.");
     } finally {
@@ -209,6 +234,7 @@ export default function ManajemenUsers() {
         message: `Pengguna "${selectedUser.username}" berhasil dihapus.`,
       });
       fetchUsers(currentPage, searchQuery, roleFilter);
+      fetchRoleStats();
     } catch (err: unknown) {
       setModalError((err instanceof Error ? err.message : null) || "Gagal menghapus pengguna.");
     } finally {
@@ -267,7 +293,10 @@ export default function ManajemenUsers() {
           <div className="flex items-center gap-2.5 self-start sm:self-center">
             <button
               type="button"
-              onClick={() => fetchUsers(currentPage, searchQuery, roleFilter)}
+              onClick={() => {
+                fetchUsers(currentPage, searchQuery, roleFilter);
+                fetchRoleStats();
+              }}
               className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition-colors cursor-pointer shadow-2xs"
             >
               <RotateCcw className={`w-3.5 h-3.5 text-slate-600 ${isLoading ? "animate-spin" : ""}`} />
@@ -413,7 +442,7 @@ export default function ManajemenUsers() {
           </div>
 
           <div className="text-[11px] text-slate-500 self-end sm:self-center">
-            Menampilkan <strong>{filteredUsers.length}</strong> pengguna
+            Menampilkan <strong>{filteredUsers.length}</strong> dari <strong>{paginationInfo.total}</strong> pengguna
           </div>
         </div>
 
@@ -707,14 +736,25 @@ export default function ManajemenUsers() {
                   <KeyRound className="w-3.5 h-3.5 text-slate-500" />
                   Reset Kata Sandi (Opsional)
                 </label>
-                <input
-                  type="password"
-                  minLength={6}
-                  placeholder="Kosongkan jika tidak ingin mengubah kata sandi"
-                  value={formPassword}
-                  onChange={(e) => setFormPassword(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white focus:border-blue-600 outline-none text-xs mt-1"
-                />
+                <div className="relative mt-1">
+                  <input
+                    type={showEditPassword ? "text" : "password"}
+                    minLength={6}
+                    placeholder="Kosongkan jika tidak ingin mengubah kata sandi"
+                    value={formPassword}
+                    onChange={(e) => setFormPassword(e.target.value)}
+                    className="w-full px-3 py-2 pr-9 rounded-lg border border-slate-200 bg-white focus:border-blue-600 outline-none text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowEditPassword((prev) => !prev)}
+                    aria-label={showEditPassword ? "Sembunyikan kata sandi" : "Lihat kata sandi"}
+                    title={showEditPassword ? "Sembunyikan kata sandi" : "Lihat kata sandi"}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+                  >
+                    {showEditPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
                 <span className="text-[10px] text-slate-400 block">
                   Isi kolom di atas hanya jika Anda ingin menetapkan kata sandi baru untuk pengguna ini.
                 </span>
