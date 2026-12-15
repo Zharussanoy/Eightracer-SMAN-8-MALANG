@@ -64,13 +64,15 @@ export default function AlumniCollegePage() {
     if (!allowed) return;
     let disposed = false;
     let timedOut = false;
+    const controller = new AbortController();
     const deadline = setTimeout(() => {
       timedOut = true;
+      controller.abort();
       if (!disposed) setResult({ key, error: "Data alumni terlalu lama dimuat. Periksa koneksi layanan lalu coba lagi." });
     }, 30_000);
     const timer = setTimeout(async () => {
       try {
-        const pageData = await getAlumniPage(query, university, program, admission, page);
+        const pageData = await getAlumniPage(query, university, program, admission, page, controller.signal);
         if (!disposed && !timedOut) { setResult({ key, page: pageData }); setOptions(pageData.filters); }
       } catch (error) {
         if (disposed || timedOut) return;
@@ -80,7 +82,7 @@ export default function AlumniCollegePage() {
         clearTimeout(deadline);
       }
     }, 300);
-    return () => { disposed = true; clearTimeout(timer); clearTimeout(deadline); };
+    return () => { disposed = true; controller.abort(); clearTimeout(timer); clearTimeout(deadline); };
   }, [allowed, query, university, program, admission, page, key, refreshSession, router]);
   const hasFilters = Boolean(query || university || program || admission);
 
