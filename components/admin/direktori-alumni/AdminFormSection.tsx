@@ -47,6 +47,57 @@ const PILIHAN_SNBP = [
   ["2", "2"],
 ] as const;
 
+interface PtDirectoryCache {
+  options: Option[];
+  jenis: Record<string, string>;
+  ids: Record<string, number>;
+}
+
+let cachedPtDirectory: PtDirectoryCache | null = null;
+let ptDirectoryInFlight: Promise<PtDirectoryCache> | null = null;
+
+async function loadPtDirectory(): Promise<PtDirectoryCache> {
+  if (cachedPtDirectory) return cachedPtDirectory;
+  if (ptDirectoryInFlight) return ptDirectoryInFlight;
+
+  ptDirectoryInFlight = (async () => {
+    const { data } = await apiFetch<{
+      data: {
+        id: number;
+        nama_pt: string;
+        nama_singkat?: string | null;
+        jenis_pt?: string | null;
+      }[];
+    }>("/perguruan-tinggi", {
+      params: { all: 1 },
+    });
+
+    const options: Option[] = [];
+    const jenis: Record<string, string> = {};
+    const ids: Record<string, number> = {};
+
+    for (const pt of data) {
+      const nama = pt.nama_pt?.trim().toUpperCase();
+      if (!nama || nama in jenis) continue;
+      jenis[nama] = pt.jenis_pt ?? "";
+      ids[nama] = pt.id;
+      options.push({
+        value: nama,
+        label: pt.nama_singkat ? `${nama} (${pt.nama_singkat})` : nama,
+      });
+    }
+
+    options.sort((a, b) => a.label.localeCompare(b.label));
+    const result: PtDirectoryCache = { options, jenis, ids };
+    cachedPtDirectory = result;
+    return result;
+  })().finally(() => {
+    ptDirectoryInFlight = null;
+  });
+
+  return ptDirectoryInFlight;
+}
+
 function Field({
   label,
   help,
@@ -191,10 +242,17 @@ export default function AdminFormSection({
   const [success, setSuccess] = useState(false);
   const [saving, setSaving] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
-  const [ptOptions, setPtOptions] = useState<Option[]>([]);
-  const [ptJenis, setPtJenis] = useState<Record<string, string>>({});
+  const [ptOptions, setPtOptions] = useState<Option[]>(
+    () => cachedPtDirectory?.options ?? [],
+  );
+  const [ptJenis, setPtJenis] = useState<Record<string, string>>(
+    () => cachedPtDirectory?.jenis ?? {},
+  );
+  const [isLoadingPt, setIsLoadingPt] = useState<boolean>(!cachedPtDirectory);
   const [kampusManual, setKampusManual] = useState(false);
-  const [ptId, setPtId] = useState<Record<string, number>>({});
+  const [ptId, setPtId] = useState<Record<string, number>>(
+    () => cachedPtDirectory?.ids ?? {},
+  );
   const [prodiOptions, setProdiOptions] = useState<Option[]>([]);
   const [prodiJenjang, setProdiJenjang] = useState<Record<string, string>>({});
   const [jurusanManual, setJurusanManual] = useState(false);
@@ -238,51 +296,32 @@ export default function AdminFormSection({
 
   useEffect(() => {
     if (!allowed) return;
-    const controller = new AbortController();
-    (async () => {
-      try {
-        const options: Option[] = [];
-        const jenis: Record<string, string> = {};
-        const ids: Record<string, number> = {};
-        let page = 1;
-        let lastPage = 1;
-        do {
-          const { data, meta } = await apiFetch<{
-            data: {
-              id: number;
-              nama_pt: string;
-              nama_singkat?: string | null;
-              jenis_pt?: string | null;
-            }[];
-            meta: { last_page: number };
-          }>("/perguruan-tinggi", {
-            signal: controller.signal,
-            cache: "no-store",
-            params: { per_page: 100, page },
-          });
-          for (const pt of data) {
-            const nama = pt.nama_pt?.trim().toUpperCase();
-            if (!nama || nama in jenis) continue;
-            jenis[nama] = pt.jenis_pt ?? "";
-            ids[nama] = pt.id;
-            options.push({
-              value: nama,
-              label: pt.nama_singkat ? `${nama} (${pt.nama_singkat})` : nama,
-            });
-          }
-          lastPage = meta?.last_page ?? 1;
-          page += 1;
-        } while (page <= lastPage);
-        options.sort((a, b) => a.label.localeCompare(b.label));
-        setPtJenis(jenis);
-        setPtId(ids);
-        setPtOptions(options);
-      } catch (err) {
+    if (cachedPtDirectory) {
+      setPtJenis(cachedPtDirectory.jenis);
+      setPtId(cachedPtDirectory.ids);
+      setPtOptions(cachedPtDirectory.options);
+      setIsLoadingPt(false);
+      return;
+    }
+    let cancelled = false;
+    setIsLoadingPt(true);
+    loadPtDirectory()
+      .then((result) => {
+        if (cancelled) return;
+        setPtJenis(result.jenis);
+        setPtId(result.ids);
+        setPtOptions(result.options);
+      })
+      .catch((err) => {
         // Daftar PT gagal dimuat; form tetap bisa diisi lewat pilihan Lainnya.
         console.error("Gagal memuat daftar perguruan tinggi:", err);
-      }
-    })();
-    return () => controller.abort();
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingPt(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [allowed]);
 
   const kampusAktif = drafts?.[mode]?.kampus ?? "";
@@ -741,7 +780,11 @@ export default function AdminFormSection({
                       { value: "LAINNYA", label: "Lainnya (tulis manual)" },
                     ]}
                     value={tampilManual ? "LAINNYA" : draft.kampus}
-                    placeholder="Pilih Perguruan Tinggi"
+                    placeholder={
+                      isLoadingPt && ptOptions.length === 0
+                        ? "Memuat daftar kampus..."
+                        : "Pilih Perguruan Tinggi"
+                    }
                     onChange={(value) => {
                       if (value === "LAINNYA") {
                         setKampusManual(true);

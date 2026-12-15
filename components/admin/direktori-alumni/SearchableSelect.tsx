@@ -1,7 +1,9 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import { Search, ChevronDown, Check } from "lucide-react";
+
+const MAX_VISIBLE_OPTIONS = 150;
 
 export interface Option {
     value: string;
@@ -40,14 +42,34 @@ export default function SearchableSelect({
     }, []);
 
     // Filter daftar opsi berdasarkan input pencarian pengguna
-    const filteredOptions = options.filter(
-        (opt) =>
-            opt.label.toLowerCase().includes(search.toLowerCase()) ||
-            opt.value.toLowerCase().includes(search.toLowerCase())
-    );
+    const { visibleOptions, totalMatches } = useMemo(() => {
+        const query = search.trim().toLowerCase();
+        const manualOption = options.find((opt) => opt.value === "LAINNYA");
 
-    const selectedLabel =
-        options.find((opt) => opt.value === value)?.label || placeholder;
+        const matched = query
+            ? options.filter(
+                (opt) =>
+                    opt.value !== "LAINNYA" &&
+                    (opt.label.toLowerCase().includes(query) ||
+                        opt.value.toLowerCase().includes(query))
+            )
+            : options.filter((opt) => opt.value !== "LAINNYA");
+
+        const sliced = matched.slice(0, MAX_VISIBLE_OPTIONS);
+        if (manualOption) {
+            sliced.push(manualOption);
+        }
+
+        return {
+            visibleOptions: sliced,
+            totalMatches: matched.length,
+        };
+    }, [options, search]);
+
+    const selectedLabel = useMemo(
+        () => options.find((opt) => opt.value === value)?.label || placeholder,
+        [options, value, placeholder]
+    );
 
     return (
         <div ref={containerRef} className="relative w-full">
@@ -82,34 +104,46 @@ export default function SearchableSelect({
 
                     {/* List Opsi Kampus */}
                     <div className="max-h-48 overflow-y-auto divide-y divide-slate-50">
-                        {filteredOptions.length === 0 ? (
+                        {visibleOptions.length === 0 ? (
                             <div className="py-2.5 px-3 text-[11px] text-slate-400 text-center">
                                 Kampus tidak ditemukan
                             </div>
                         ) : (
-                            filteredOptions.map((opt) => {
-                                const isSelected = value === opt.value;
-                                return (
-                                    <button
-                                        key={opt.value}
-                                        type="button"
-                                        onClick={() => {
-                                            onChange(opt.value);
-                                            setIsOpen(false);
-                                            setSearch("");
-                                        }}
-                                        className={`w-full px-3 py-2 text-left text-xs rounded-lg flex items-center justify-between transition-colors cursor-pointer ${isSelected
-                                                ? "bg-purple-50 text-[#5F089E] font-bold"
-                                                : "text-slate-700 font-medium hover:bg-slate-50"
-                                            }`}
-                                    >
-                                        <span className="truncate">{opt.label}</span>
-                                        {isSelected && (
-                                            <Check className="w-3.5 h-3.5 text-[#5F089E] shrink-0 ml-1" />
-                                        )}
-                                    </button>
-                                );
-                            })
+                            <>
+                                {totalMatches === 0 && (
+                                    <div className="py-2 px-3 text-[11px] text-slate-400 text-center">
+                                        Kampus tidak ditemukan di daftar — pilih Lainnya di bawah
+                                    </div>
+                                )}
+                                {visibleOptions.map((opt) => {
+                                    const isSelected = value === opt.value;
+                                    return (
+                                        <button
+                                            key={opt.value}
+                                            type="button"
+                                            onClick={() => {
+                                                onChange(opt.value);
+                                                setIsOpen(false);
+                                                setSearch("");
+                                            }}
+                                            className={`w-full px-3 py-2 text-left text-xs rounded-lg flex items-center justify-between transition-colors cursor-pointer ${isSelected
+                                                    ? "bg-purple-50 text-[#5F089E] font-bold"
+                                                    : "text-slate-700 font-medium hover:bg-slate-50"
+                                                }`}
+                                        >
+                                            <span className="truncate">{opt.label}</span>
+                                            {isSelected && (
+                                                <Check className="w-3.5 h-3.5 text-[#5F089E] shrink-0 ml-1" />
+                                            )}
+                                        </button>
+                                    );
+                                })}
+                                {totalMatches > MAX_VISIBLE_OPTIONS && (
+                                    <div className="py-2 px-3 text-[11px] text-slate-400 text-center">
+                                        Menampilkan {MAX_VISIBLE_OPTIONS} dari {totalMatches} pilihan — ketik untuk mempersempit
+                                    </div>
+                                )}
+                            </>
                         )}
                     </div>
                 </div>
