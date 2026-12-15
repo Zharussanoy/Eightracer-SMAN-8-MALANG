@@ -51,5 +51,5 @@ test('B4 PDF proxy returns a clear error if backend cannot produce a PDF', async
   const get = route(async () => Response.json({ message: 'internal detail' }, { status: 503 }));
   const response = await get(new NextRequest('http://localhost:3000/api/b4/reports/alumni-pdf'));
   assert.equal(response.status, 503);
-  assert.match((await response.json()).message, /PDF belum tersedia/);
+  assert.match((await response.json()).message, /Laporan belum bisa dibuat/);
 });
