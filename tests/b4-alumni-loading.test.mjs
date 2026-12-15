@@ -32,7 +32,7 @@ function harness() {
     clearTimeout: id => timers.delete(id),
   });
   compiled.exports.default();
-  const cleanup = effects[0]();
+  const cleanup = effects.at(-1)();
   function fire(ms) { const [id, timer] = [...timers].find(([, timer]) => timer.ms === ms); timers.delete(id); timer.fn(); }
   fire(300);
   return { cleanup, updates, timers, fire, resolve: resolveRequest, reject: rejectRequest, get signal() { return signal; } };

@@ -80,12 +80,13 @@ export default function StudentAlumniApi() {
     {!data ? <Notice error={result.error} retry={result.retry} signedOut={result.signedOut} /> : <>
       <div className="b4-scholarshipsFrame"><div className="b4-tableScroll" role="region" aria-label="Daftar jejak alumni, geser ke samping pada layar kecil" tabIndex={0}><table className="bc4-studentDirectoryTable" aria-busy={searchPending}>
         <caption className="b4-srOnly">Daftar alumni yang dipublikasikan sekolah</caption>
-        <thead><tr>{["Nama Alumni", "Perguruan Tinggi", "Program Studi", "Jalur Masuk", "Status Terakhir", "Aksi"].map(label=><th key={label} scope="col">{label}</th>)}</tr></thead>
-        <tbody>{!rows.length?<tr><td colSpan={6} className="b4-scholarshipsEmpty">{data.total === 0 ? "Belum ada jejak alumni yang tersedia untuk siswa." : "Tidak ada alumni sesuai pencarian dan filter."}</td></tr>:rows.map(alumni=><tr key={alumni.id}>
-          <td>{displayTitle(alumni.name)}</td><td>{displayTitle(display(alumni.university))}</td><td>{displayTitle(display(alumni.program))}</td><td>{displayTitle(display(alumni.admission))}</td><td>{studentEducationStatus(alumni.status)}</td>
+        <thead><tr>{["Nama Alumni", "Perguruan Tinggi", "Program Studi", "Jalur Masuk", "Beasiswa", "Status Terakhir", "Aksi"].map(label=><th key={label} scope="col">{label}</th>)}</tr></thead>
+        <tbody>{!rows.length?<tr><td colSpan={7} className="b4-scholarshipsEmpty">{data.total === 0 ? "Belum ada jejak alumni yang tersedia untuk siswa." : "Tidak ada alumni sesuai pencarian dan filter."}</td></tr>:rows.map(alumni=><tr key={alumni.id}>
+          <td>{displayTitle(alumni.name)}</td><td>{displayTitle(display(alumni.university))}</td><td>{displayTitle(display(alumni.program))}</td><td>{displayTitle(display(alumni.admission))}</td><td>{alumni.scholarships?.length ? alumni.scholarships.map(item => `${displayTitle(item.name)}${item.status ? ` (${displayTitle(item.status)})` : ""}`).join(", ") : "Belum tercatat"}</td><td>{studentEducationStatus(alumni.status)}</td>
           <td><Link className="bc4-button" aria-label={"Lihat jejak " + displayTitle(alumni.name)} href={"/siswa/jejak-alumni/"+alumni.id}>Lihat Detail</Link></td>
         </tr>)}</tbody>
       </table></div></div>
+      <p className="b4-chartFootnote">Daftar siswa menampilkan alumni yang sudah dipublikasikan. Informasi progres dan beasiswa mengikuti data yang dibagikan sekolah.</p>
       <footer className="bc4-studentAlumniFooter"><span>Menampilkan {rows.length} dari {data.total} jejak alumni</span><NumberPagination current={data.currentPage} last={data.lastPage} onChange={changePage} /></footer>
     </>}
   </div></Frame>;

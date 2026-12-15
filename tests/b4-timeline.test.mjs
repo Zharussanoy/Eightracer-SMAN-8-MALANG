@@ -16,6 +16,7 @@ const progress = { id: 9, revision: 1, tanggal_update: "2024-12-20", is_publishe
 const data = { id: 1, siswa_id: 2, nama_lengkap: "Alumni Fixture", tahun_lulus: 2024,
   perguruan_tinggi: { id: 3, nama_pt: "Kampus Fixture", jenis_pt: "Negeri" }, program_studi: "Fisika",
   jalur_masuk: "SNBT", status_penerimaan: "diterima", status_terakhir: "aktif", has_nisn: false,
+  is_published: true,
   kelas_terakhir: null, strata_pendidikan: "S1", sub_jalur_mandiri: null, pilihan_ke: null, tahun_masuk_pt: 2024,
   nilai_rapor_pendaftaran: null, skor_utbk: null, progress: [progress], catalog_options: [], timeline_complete: true,
   education_events: [

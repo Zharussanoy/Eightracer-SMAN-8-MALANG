@@ -32,7 +32,9 @@ async function handle(request: NextRequest, context: Context) {
     const edit = ["PUT", "DELETE"].includes(method) && action.length === 2 && action[0] === "college-progress" && integer(action[1]);
     const preview = method === "POST" && action.length === 1 && action[0] === "progress-imports";
     const commit = method === "POST" && action.length === 3 && action[0] === "progress-imports" && uuid(action[1]) && action[2] === "commit";
-    if (!template && !admission && !create && !edit && !preview && !commit) throw new AuthError(404, "Operasi alumni tidak ditemukan.");
+    const admissionPublication = method === "PATCH" && action.length === 1 && action[0] === "publication";
+    const progressPublication = method === "PATCH" && action.length === 3 && action[0] === "college-progress" && integer(action[1]) && action[2] === "publication";
+    if (!template && !admission && !create && !edit && !preview && !commit && !admissionPublication && !progressPublication) throw new AuthError(404, "Operasi alumni tidak ditemukan.");
     let body: BodyInit | undefined;
     if (preview) {
       const origin = request.headers.get("origin");
@@ -50,13 +52,16 @@ async function handle(request: NextRequest, context: Context) {
       let value: unknown;
       try { value = JSON.parse(new TextDecoder().decode(await bytes(request, 64 * 1024))); } catch (error) { if (error instanceof AuthError) throw error; throw new AuthError(400, "JSON tidak valid."); }
       if (!value || typeof value !== "object" || Array.isArray(value)) throw new AuthError(422, "Isian progres tidak valid.");
-      const keys = commit ? ["commit_digest"] : admission
+      const keys = commit ? ["commit_digest"] : admissionPublication
+        ? ["is_published", "consent_reference", "persetujuan_dikonfirmasi"] : progressPublication
+        ? ["is_published", "publish_financials", "consent_reference", "persetujuan_dikonfirmasi"] : admission
         ? ["perguruan_tinggi_id", "strata_pendidikan", "program_studi", "jalur_masuk", "sub_jalur_mandiri", "pilihan_ke", "tahun_masuk_pt", "tanggal_masuk_pt", "nilai_rapor_pendaftaran", "skor_utbk", "is_pelamar_kipk"]
         : method === "DELETE" ? [] : ["periode", "semester", "status_pendidikan", "tanggal_update", "ipk_terkini", "penerima_kipk", "nominal_ukt", "nominal_ipi", "beasiswa"];
       if (Object.keys(value).some((key) => !keys.includes(key))) throw new AuthError(422, "Data rekomendasi belum dapat dibaca. Silakan coba lagi.");
       body = JSON.stringify(value);
     }
-    const result = await alumniBackend(request, `/${id}/${action.join("/")}`, { method, body, raw: template });
+    const backendPath = progressPublication ? `/alumni-progress/${action[1]}/publication` : `/${id}/${action.join("/")}`;
+    const result = await alumniBackend(request, backendPath, { method, body, raw: template });
     if (result.response) return result.response;
     if (result.download) return new Response(await result.download.arrayBuffer(), { headers: {
       "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="template-progres-alumni-${id}.csv"`,

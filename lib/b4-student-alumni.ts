@@ -23,15 +23,20 @@ function achievements(value: unknown): StudentAchievement[] {
 }
 export interface StudentAlumni {
   id: number; name: string; university: string | null; program: string | null; admission: string | null;
-  entryYear: string | null; graduationYear: string | null; status: string | null; achievements: StudentAchievement[];
+  entryYear: string | null; graduationYear: string | null; status: string | null; scholarships: { name: string; status: string | null }[]; achievements: StudentAchievement[];
 }
 function admission(value: Obj) { return obj(value.masuk_pt); }
 function identity(row: Obj): StudentAlumni {
   const entry = admission(row), student = obj(row.alumni ?? row.siswa);
+  const latest = obj(row.latest_progress);
+  const awards = latest.beasiswa;
+  if (awards !== undefined && !Array.isArray(awards)) throw new Error("Daftar beasiswa alumni belum dapat dibaca.");
   const name = text(row.nama_lengkap) ?? text(entry.nama_lengkap) ?? text(student.nama_lengkap);
   if (!name) throw new Error("Nama alumni belum tersedia pada respons publikasi.");
   return { id: positive(row.id), name, university: campus(entry.perguruan_tinggi ?? row.perguruan_tinggi) ?? text(entry.nama_perguruan_tinggi ?? row.nama_perguruan_tinggi),
-    program: text(entry.program_studi ?? row.program_studi), admission: text(entry.jalur_masuk ?? row.jalur_masuk), entryYear: year(entry.tahun_masuk_pt ?? row.tahun_masuk_pt), graduationYear: year(student.tahun_lulus ?? row.tahun_lulus ?? entry.tahun_lulus), status: text(obj(row.latest_progress).status_pendidikan) ?? text(row.status_terakhir) ?? text(entry.status_terakhir), achievements: achievements(entry.prestasi ?? row.prestasi) };
+    program: text(entry.program_studi ?? row.program_studi), admission: text(entry.jalur_masuk ?? row.jalur_masuk), entryYear: year(entry.tahun_masuk_pt ?? row.tahun_masuk_pt), graduationYear: year(student.tahun_lulus ?? row.tahun_lulus ?? entry.tahun_lulus), status: text(latest.status_pendidikan) ?? text(row.status_terakhir) ?? text(entry.status_terakhir),
+    scholarships: (awards as unknown[] | undefined ?? []).map(value => { const award = required(value); return { name: text(award.nama_beasiswa) ?? text(obj(award.beasiswa).nama_beasiswa), status: text(award.status ?? award.status_beasiswa) }; }).filter((award): award is { name: string; status: string | null } => award.name !== null),
+    achievements: achievements(entry.prestasi ?? row.prestasi) };
 }
 export interface StudentAlumniFilters { universities:{value:string;label:string}[]; programs:string[]; paths:string[] }
 export interface StudentAlumniPage { filters?:StudentAlumniFilters; preview?:boolean; data: StudentAlumni[]; currentPage: number; lastPage: number; perPage: number; total: number }

@@ -18,6 +18,7 @@ export interface AlumniProgressRow {
   scholarships: { id: number; name: string | null; status: string; amount: number | null; durationNote?: string | null }[];
 }
 export interface AlumniDetail extends AlumniRow {
+  published: boolean;
   scholarshipEvidence: ScholarshipEvidence; hasNisn: boolean; classroom: string | null; degree: string | null; admissionPathRaw: string | null; admissionSubpath: string | null;
   choice: number | null; admissionYear: number | null; admissionDate: string | null; isKipApplicant: boolean | null; reportScore: number | null;
   utbkScore: number | null; progress: AlumniProgressRow[]; catalogOptions: { id: number; name: string }[];
@@ -37,6 +38,12 @@ function integer(value: unknown, min = 1): number {
   return value;
 }
 function maybeInteger(value: unknown): number | null { return value == null ? null : integer(value); }
+function maybeGraduationYear(value: unknown): number | null {
+  if (value == null) return null;
+  if (typeof value === "number" && Number.isSafeInteger(value) && value >= 1900 && value <= 2200) return value;
+  if (typeof value === "string" && /^\d{4}$/.test(value.trim())) return Number(value.trim());
+  throw new Error("Data alumni belum dapat dibaca. Silakan coba lagi.");
+}
 function decimal(value: unknown): number | null {
   if (value == null) return null;
   if ((typeof value !== "number" && typeof value !== "string") || (typeof value === "string" && value.trim() === "") || !Number.isFinite(Number(value)) || Number(value) < 0) throw new Error("Data alumni belum dapat dibaca. Silakan coba lagi.");
@@ -46,7 +53,7 @@ function row(payload: unknown): AlumniRow {
   const data = obj(payload), university = obj(data.perguruan_tinggi);
   return {
     id: integer(data.id), studentId: integer(data.siswa_id), name: text(data.nama_lengkap),
-    graduationYear: maybeInteger(data.tahun_lulus), university: text(university.nama_pt),
+    graduationYear: maybeGraduationYear(data.tahun_lulus), university: text(university.nama_pt),
     universityId: integer(university.id), universityKind: maybeText(university.jenis_pt),
     studyProgram: text(data.program_studi), admissionPath: maybeText(data.jalur_masuk),
     admissionStatus: text(data.status_penerimaan), latestStatus: maybeText(data.status_terakhir),
@@ -69,9 +76,9 @@ export function parseAlumniPage(payload: unknown): AlumniPage {
 export function parseAlumniDetail(payload: unknown): AlumniDetail {
   const data = obj(obj(payload).data);
   const kipApplicant = data.is_pelamar_kipk ?? null;
-  if (typeof data.has_nisn !== "boolean" || !Array.isArray(data.progress)
+  if (typeof data.has_nisn !== "boolean" || typeof data.is_published !== "boolean" || !Array.isArray(data.progress)
     || (kipApplicant !== null && typeof kipApplicant !== "boolean")) throw new Error("Data alumni belum dapat dibaca. Silakan coba lagi.");
-  return { ...row(data), scholarshipEvidence: parseScholarshipEvidence(data.scholarship_summary), hasNisn: data.has_nisn, classroom: maybeText(data.kelas_terakhir), degree: maybeText(data.strata_pendidikan),
+  return { ...row(data), published: data.is_published, scholarshipEvidence: parseScholarshipEvidence(data.scholarship_summary), hasNisn: data.has_nisn, classroom: maybeText(data.kelas_terakhir), degree: maybeText(data.strata_pendidikan),
     admissionPathRaw: maybeText(data.jalur_masuk_raw ?? data.jalur_masuk), admissionSubpath: maybeText(data.sub_jalur_mandiri), choice: maybeInteger(data.pilihan_ke),
     admissionYear: maybeInteger(data.tahun_masuk_pt), admissionDate: maybeText(data.tanggal_masuk_pt), isKipApplicant: kipApplicant,
     reportScore: decimal(data.nilai_rapor_pendaftaran),

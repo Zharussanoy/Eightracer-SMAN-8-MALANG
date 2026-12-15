@@ -30,6 +30,12 @@ export function saveAlumniProgress(id: string, progressId: number | null, payloa
 export function saveAlumniAdmission(id: string, payload: unknown) {
   return request(`/${encodeURIComponent(id)}/admission`, { method: "PUT", body: JSON.stringify(payload) });
 }
+export function updateAlumniPublication(id: string, payload: unknown) {
+  return request(`/${encodeURIComponent(id)}/publication`, { method: "PATCH", body: JSON.stringify(payload) });
+}
+export function updateAlumniProgressPublication(id: string, progressId: number, payload: unknown) {
+  return request(`/${encodeURIComponent(id)}/college-progress/${progressId}/publication`, { method: "PATCH", body: JSON.stringify(payload) });
+}
 export function archiveAlumniProgress(id: string, progressId: number) { return request(`/${id}/college-progress/${progressId}`, { method: "DELETE", body: "{}" }); }
 export interface ImportPreview {
   id: string; status: string; commit_digest: string;

@@ -7,6 +7,16 @@ export function recommendationPeriod(item:{period:string|null;opens:string|null;
  if(!period||/pengumuman resmi|tanggal belum|jadwal belum|jadwal mengikuti|belum ditetapkan/i.test(period))return "Menunggu jadwal resmi";
  return period.length>65?"Lihat jadwal di detail":period;
 }
+export function scholarshipChatFailure(status:number,detail=""):string {
+ if(status===401)return "Sesi masukmu sudah berakhir. Masuk lagi, lalu coba kirim pertanyaan.";
+ if(status===403)return "Chat beasiswa hanya bisa digunakan dengan akun siswa.";
+ if(status===404)return "Akun ini belum terhubung ke data siswa sekolah. Minta Admin Sekolah atau Guru BK mengecek akunmu.";
+ if(status===422&&detail.includes("siswa aktif SMA 8"))return "Rekomendasi pribadi hanya tersedia untuk siswa aktif SMA 8. Minta Admin Sekolah atau Guru BK memeriksa riwayat kelasmu.";
+ if(status===422)return "Rekomendasi pribadi belum bisa dihitung. Pastikan akun dan riwayat kelasmu sudah tercatat di sekolah.";
+ if(status===429)return "Pertanyaanmu belum bisa diproses karena batas penggunaan sementara tercapai. Tunggu sebentar, lalu kirim lagi.";
+ if(status===503||status===502)return "Layanan beasiswa sedang tidak dapat dihubungi. Coba lagi sebentar; jawaban belum berhasil dimuat.";
+ return "Jawaban belum berhasil dimuat. Periksa koneksi atau hubungi Admin Sekolah jika masalah berlanjut.";
+}
 
 /** An information question must not silently trigger a fresh calculation. */
 export function isRecommendationRequest(message:string):boolean {

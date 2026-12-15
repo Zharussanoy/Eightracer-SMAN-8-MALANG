@@ -10,7 +10,7 @@ import {useStudentRecommendations} from "./useStudentRecommendations";
 import ChatMessageText from "./ChatMessageText";
 import type {GeneralScholarship} from "@/lib/b4-general-scholarships";
 import {useStudentScholarshipCatalog} from "./useStudentScholarshipCatalog";
-import {isRecommendationRequest,scholarshipFollowups} from "@/lib/b4-recommendation-copy";
+import {isRecommendationRequest,scholarshipChatFailure,scholarshipFollowups} from "@/lib/b4-recommendation-copy";
 import { displayTitle } from "@/lib/display-copy";
 
 type Message={role:"user"|"bot";text:string;recommendationId?:string;followups?:string[]};
@@ -84,7 +84,8 @@ function ScholarshipChatSession({recommendationId,targetLevel}:{recommendationId
     setCooldown(Math.max(1,Math.min(300,Math.ceil(seconds))));setInput(question.trim());
    }
    const failed=error&&typeof error==="object"&&"status" in error?Number(error.status):0;
-   setMessages(v=>[...v,{role:"bot",text:failed===429?"Pertanyaanmu belum bisa diproses karena batas penggunaan sementara tercapai. Tunggu sebentar, lalu kirim lagi.":"Maaf, jawaban belum dapat dimuat. Periksa koneksi lalu coba lagi."}]);
+   const failureMessage=error&&typeof error==="object"&&"message" in error&&typeof error.message==="string"?error.message:"";
+   setMessages(v=>[...v,{role:"bot",text:scholarshipChatFailure(failed,failureMessage)}]);
   }
   finally{lock.current=false;setBusy(false);}
  }

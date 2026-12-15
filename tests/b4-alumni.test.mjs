@@ -12,7 +12,7 @@ const api = await import(`data:text/javascript;base64,${Buffer.from(code).toStri
 const record = { id: 17, siswa_id: 9, nama_lengkap: "Alumni Fixture", tahun_lulus: 2024,
   perguruan_tinggi: { id: 4, nama_pt: "Kampus Fixture", jenis_pt: "Swasta" },
   program_studi: "Ilmu Komputer", jalur_masuk: "SNBT", status_penerimaan: "diterima",
-  status_terakhir: null, siswa: { nisn: "PRIVATE_NISN", email: "PRIVATE_EMAIL" }, kontak_wa_terbaru: "PRIVATE_PHONE",
+  status_terakhir: null, is_published: false, siswa: { nisn: "PRIVATE_NISN", email: "PRIVATE_EMAIL" }, kontak_wa_terbaru: "PRIVATE_PHONE",
 };
 const page = { data: [record], current_page: 1, last_page: 1, per_page: 8, total: 1,
   filters: { universities: [{ id: 4, nama_pt: "Kampus Fixture" }], study_programs: ["Ilmu Komputer"], admission_paths: ["SNBT"] } };

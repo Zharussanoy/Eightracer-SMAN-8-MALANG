@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Pencil, Trash2, CircleAlert } from "lucide-react";
 import { useUser } from "@/context/UserContext";
 import { ApiError } from "@/lib/eightracer-api";
-import { archiveAlumniProgress, saveAlumniAdmission, saveAlumniProgress } from "@/lib/b4-alumni-api";
+import { archiveAlumniProgress, saveAlumniAdmission, saveAlumniProgress, updateAlumniPublication, updateAlumniProgressPublication } from "@/lib/b4-alumni-api";
 import type { AlumniDetail, AlumniProgressRow } from "@/lib/b4-alumni";
 import { blankProgress, newProgressForAlumni, progressScholarshipOptions, educationStatusLabels, formFromProgress, periodLocked, progressNeedsCompletion, progressPayload, type ProgressForm } from "@/lib/b4-progress";
 import B4Shell, { Avatar } from "./B4Shell";
@@ -30,7 +30,10 @@ export default function AdminAlumniDetailPage({ id }: { id?: string }) {
   const [admissionForm, setAdmissionForm] = useState<AdmissionForm | null>(null), [editingAdmission, setEditingAdmission] = useState(false);
   const [message, setMessage] = useState(""), [formError, setFormError] = useState("");
   const [deleting, setDeleting] = useState<AlumniProgressRow | null>(null);
-  const confirm = useRef<HTMLDialogElement>(null), editor = useRef<HTMLFormElement>(null);
+  const [publicationTarget, setPublicationTarget] = useState<{ kind: "admission" } | { kind: "progress"; row: AlumniProgressRow } | null>(null);
+  const [consentReference, setConsentReference] = useState("");
+  const [shareFinancials, setShareFinancials] = useState(false);
+  const confirm = useRef<HTMLDialogElement>(null), publicationDialog = useRef<HTMLDialogElement>(null), editor = useRef<HTMLFormElement>(null);
   const current = allowed && result?.id === id ? result : null, alumni = current?.data;
   const validId = typeof id === "string" && /^[1-9]\d*$/.test(id) && Number.isSafeInteger(Number(id));
   const [timelineResult, setTimelineResult] = useState<{ id: string; data?: AlumniTimelineDetail; error?: string } | null>(null);
@@ -82,6 +85,31 @@ export default function AdminAlumniDetailPage({ id }: { id?: string }) {
     try { await archiveAlumniProgress(id, deleting.id); confirm.current?.close(); setDeleting(null); setMessage("Riwayat diarsipkan; jejak perubahan tetap tersimpan."); refresh(); }
     catch (error) { setMessage(failure(error)); } finally { setSaving(false); }
   }
+  async function hideAdmission() {
+    if (!id || saving) return;
+    setSaving(true); setMessage("");
+    try { await updateAlumniPublication(id, { is_published: false }); setMessage("Profil alumni disembunyikan dari halaman siswa."); refresh(); }
+    catch (error) { setMessage(failure(error)); } finally { setSaving(false); }
+  }
+  async function hideProgress(row: AlumniProgressRow) {
+    if (!id || saving) return;
+    setSaving(true); setMessage("");
+    try { await updateAlumniProgressPublication(id, row.id, { is_published: false, publish_financials: false }); setMessage("Progres disembunyikan dari halaman siswa."); refresh(); }
+    catch (error) { setMessage(failure(error)); } finally { setSaving(false); }
+  }
+  function requestPublication(target: { kind: "admission" } | { kind: "progress"; row: AlumniProgressRow }) {
+    setPublicationTarget(target); setConsentReference(""); setShareFinancials(false); publicationDialog.current?.showModal();
+  }
+  async function publish() {
+    if (!id || !publicationTarget || !consentReference.trim() || saving) return;
+    setSaving(true); setMessage("");
+    const consent = { is_published: true, consent_reference: consentReference.trim(), persetujuan_dikonfirmasi: true };
+    try {
+      if (publicationTarget.kind === "admission") await updateAlumniPublication(id, consent);
+      else await updateAlumniProgressPublication(id, publicationTarget.row.id, { ...consent, publish_financials: shareFinancials });
+      publicationDialog.current?.close(); setPublicationTarget(null); setMessage("Izin publikasi tersimpan. Data akan tampil ke siswa sesuai pilihan izin."); refresh();
+    } catch (error) { setMessage(failure(error)); } finally { setSaving(false); }
+  }
 
   if (!alumni) return <B4Shell title="Informasi Detail Alumni" active="alumni" description="Kelola progres perkuliahan alumni." parent={{ label: "Alumni di PT", href: back }}>
     <div className="bc4-empty" role={current?.error ? "alert" : "status"}>
@@ -108,6 +136,16 @@ export default function AdminAlumniDetailPage({ id }: { id?: string }) {
           ["Semester", latest?.semester ?? missing], ["IPK", latest?.gpa ?? missing], ["Beasiswa", latest ? acceptedAwards(latest) : missing], ["Status KIP-K", kipStatusLabel(latest?.kipk)], ["UKT/Semester", money(latest?.ukt ?? null)],
         ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></section>
       </div>
+      <section className="bc4-panel" aria-labelledby="bc4-publication-title">
+        <div className="bc4-panelHeading"><div><h2 id="bc4-publication-title" className="bc4-underlined">Publikasi untuk Siswa</h2><p>Profil dan progres diatur terpisah. Siswa hanya melihat penerimaan yang sudah diterima dan diizinkan; nominal UKT/IPI hanya ikut jika izin keuangan dinyalakan.</p></div>
+          <div className="bc4-actions"><span role="status">Profil: {alumni.published ? "Tampil ke siswa" : "Belum ditampilkan"}</span>
+            {alumni.published
+              ? <button type="button" className="bc4-button" disabled={saving} onClick={() => void hideAdmission()}>Sembunyikan Profil</button>
+              : <button type="button" className="bc4-button bc4-primary" disabled={saving || alumni.admissionStatus !== "diterima"} onClick={() => requestPublication({ kind: "admission" })}>Publikasikan Profil</button>}
+          </div>
+        </div>
+        {alumni.admissionStatus !== "diterima" && <small>Profil belum dapat dipublikasikan karena status penerimaan bukan diterima.</small>}
+      </section>
       {incomplete && <div className="bc4-adminNotice" role="status">
         <CircleAlert size={20} aria-hidden="true" />
         <p><strong>Ada riwayat yang perlu dilengkapi.</strong> Lengkapi periode dan status pendidikan pada riwayat terkait agar progres dapat disimpan dengan benar.</p>
@@ -171,7 +209,9 @@ export default function AdminAlumniDetailPage({ id }: { id?: string }) {
         <div className="b4-tableScroll"><table className="bc4-progressTable"><thead><tr>{["PERIODE SEMESTER", "IPK", "PENERIMA KIP-K", "BEASISWA TERDAFTAR", "UKT", "AKSI"].map((title) => <th key={title}>{displayTitle(title)}</th>)}</tr></thead><tbody>{records.map((row) => <tr key={row.id}>
           <td>{row.period ?? missing} (Semester {row.semester ?? missing}){progressNeedsCompletion(row) && <><br /><span className="bc4-statusChip bc4-statusChip-pending">Perlu dilengkapi</span></>}</td><td>{row.gpa ?? missing}</td><td>{kipStatusLabel(row.kipk)}</td>
           <td>{row.scholarships.map((award) => `${award.name ?? missing} (${award.status}${award.durationNote ? ` · ${award.durationNote}` : ""})`).join(", ") || missing}</td><td>{money(row.ukt)}</td>
-          <td><div className="bc4-actions"><button disabled={saving} type="button" aria-label={`Edit progres ${row.period ?? `tanpa periode (ID ${row.id})`}`} onClick={() => edit(row)}><Pencil size={18} /></button><button disabled={saving} type="button" aria-label={`Arsipkan progres ${row.period ?? `tanpa periode (ID ${row.id})`}`} onClick={() => { setDeleting(row); confirm.current?.showModal(); }}><Trash2 size={18} /></button></div></td>
+          <td><div className="bc4-actions"><button disabled={saving} type="button" aria-label={`Edit progres ${row.period ?? `tanpa periode (ID ${row.id})`}`} onClick={() => edit(row)}><Pencil size={18} /></button>{row.published
+            ? <button disabled={saving} type="button" onClick={() => void hideProgress(row)}>Sembunyikan</button>
+            : <button disabled={saving || !alumni.published || row.semester === null} type="button" onClick={() => requestPublication({ kind: "progress", row })}>Publikasikan</button>}<button disabled={saving} type="button" aria-label={`Arsipkan progres ${row.period ?? `tanpa periode (ID ${row.id})`}`} onClick={() => { setDeleting(row); confirm.current?.showModal(); }}><Trash2 size={18} /></button></div></td>
         </tr>)}</tbody></table>{!records.length && <p className="bc4-empty">Belum ada riwayat progres untuk alumni ini.</p>}</div>
       </section>
     </div>
@@ -179,5 +219,13 @@ export default function AdminAlumniDetailPage({ id }: { id?: string }) {
       {timeline?.data ? <AlumniAcademicTimeline key={id} alumni={timeline.data} embedded /> : <p role={timeline?.error ? "alert" : "status"}>{timeline?.error ?? "Memuat timeline alumni…"}</p>}
     </section>
     <dialog ref={confirm} className="bc4-dialog"><div className="bc4-dialogTitle"><h2>Arsipkan Riwayat {deleting?.period ?? `progres ID ${deleting?.id ?? ""}`}?</h2></div><div className="bc4-dialogBody"><p>Riwayat tidak ditampilkan sebagai progres aktif; jejak datanya tetap disimpan.</p><div className="bc4-actions"><button disabled={saving} type="button" className="bc4-button" onClick={() => confirm.current?.close()}>Batal</button><button disabled={saving} type="button" className="bc4-button bc4-primary" onClick={() => void archive()}>Arsipkan</button></div></div></dialog>
+    <dialog ref={publicationDialog} className="bc4-dialog" aria-labelledby="bc4-publication-confirm-title" onCancel={event => { if (saving) event.preventDefault(); }}>
+      <div className="bc4-dialogTitle"><h2 id="bc4-publication-confirm-title">Publikasikan {publicationTarget?.kind === "progress" ? "Progres Kuliah" : "Profil Alumni"}?</h2></div>
+      <div className="bc4-dialogBody"><p>Pastikan persetujuan publikasi sudah tercatat. Siswa hanya akan melihat data sesuai izin yang dipilih.</p>
+        <label className="bc4-field">Catatan/bukti persetujuan *<input required maxLength={500} value={consentReference} onChange={event => setConsentReference(event.target.value)} placeholder="Contoh: persetujuan alumni, 15 Desember 2026" /></label>
+        {publicationTarget?.kind === "progress" && <label className="bc4-checkField"><input type="checkbox" checked={shareFinancials} onChange={event => setShareFinancials(event.target.checked)} />Izinkan siswa melihat nominal UKT/IPI pada progres ini</label>}
+        <div className="bc4-actions"><button disabled={saving} type="button" className="bc4-button" onClick={() => publicationDialog.current?.close()}>Batal</button><button disabled={saving || !consentReference.trim()} type="button" className="bc4-button bc4-primary" onClick={() => void publish()}>{saving ? "Menyimpan…" : "Konfirmasi Publikasi"}</button></div>
+      </div>
+    </dialog>
   </B4Shell>;
 }
