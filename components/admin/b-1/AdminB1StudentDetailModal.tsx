@@ -94,8 +94,16 @@ export default function AdminB1StudentDetailModal({
           <div className="w-full bg-[#FBF0FC] rounded-2xl p-5 sm:p-6 flex items-center justify-between gap-4 border border-purple-100">
             <div className="flex items-center gap-4">
               {/* Student Avatar Initial Circle */}
-              <div className="w-14 sm:w-16 h-14 sm:h-16 rounded-full bg-[#5F089E] shadow-md shadow-purple-900/20 flex items-center justify-center text-white font-bold text-xl sm:text-2xl shrink-0">
-                {initials}
+              <div className="w-14 sm:w-16 h-14 sm:h-16 rounded-full bg-[#5F089E] shadow-md shadow-purple-900/20 flex items-center justify-center text-white font-bold text-xl sm:text-2xl shrink-0 overflow-hidden">
+                {student.fotoProfilUrl ? (
+                  <img
+                    src={student.fotoProfilUrl}
+                    alt={student.nama}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  initials
+                )}
               </div>
 
               {/* Identity Info */}
