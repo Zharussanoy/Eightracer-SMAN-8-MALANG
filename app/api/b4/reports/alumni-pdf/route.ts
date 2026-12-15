@@ -12,7 +12,7 @@ export async function GET(request: NextRequest) {
     catch { throw new AuthError(503, "Layanan belum tersedia. Silakan coba beberapa saat lagi."); }
     if (!["http:", "https:"].includes(base.protocol) || base.username || base.password || base.search || base.hash) throw new AuthError(503, "Layanan belum tersedia. Silakan coba beberapa saat lagi.");
     let upstream: Response;
-    try { upstream = await fetch(`${base.href.replace(/\/+$/, "")}/analitik-beasiswa/sekolah/pdf?${filters}`, { headers: { Accept: "application/pdf, application/json", Authorization: `Bearer ${token}` }, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(45_000) }); }
+    try { upstream = await fetch(`${base.href.replace(/\/+$/, "")}/analitik-beasiswa/sekolah/pdf?${filters}`, { headers: { Accept: "application/pdf, application/json", Authorization: `Bearer ${token}` }, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(120_000) }); }
     catch { throw new AuthError(503, "Laporan belum dapat diunduh. Silakan coba beberapa saat lagi."); }
     if (!upstream.ok) throw new AuthError(upstream.status >= 500 ? 503 : upstream.status,
       upstream.status === 401 ? "Sesi berakhir. Silakan masuk lagi." : upstream.status === 403 ? "Akun ini tidak diizinkan mengunduh laporan." : upstream.status === 422 ? "Cakupan laporan belum diterima. Persempit filter dan coba lagi." : upstream.status === 429 ? "Unduhan dibatasi. Tunggu sebelum mencoba lagi." : "Laporan PDF belum tersedia. Silakan coba beberapa saat lagi.");

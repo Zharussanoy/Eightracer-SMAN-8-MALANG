@@ -87,7 +87,7 @@ function AnalyticsView({view}:{view:"analytics"|"summary"}){
     if (pdfLock.current || invalidYear) return;
     pdfLock.current = true; setPdfBusy(true); setPdfError("");
     try {
-      const response = await b4Fetch(`/api/b4/reports/alumni-pdf?${search}`, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/pdf, application/json" }, signal: AbortSignal.timeout(60_000) });
+      const response = await b4Fetch(`/api/b4/reports/alumni-pdf?${search}`, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/pdf, application/json" }, signal: AbortSignal.timeout(135_000) });
       if (!response.ok) {
         const payload = await response.json().catch(() => null);
         if (response.status === 401) { void refreshSession(); router.replace("/login"); }
