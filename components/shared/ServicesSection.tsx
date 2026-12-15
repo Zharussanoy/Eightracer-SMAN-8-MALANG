@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useUser, getHomeRoute } from "@/context/UserContext";
+import { getB4HomeHref } from "@/lib/b4-navigation";
 import {
   UserCircle2,
   ChartPie,
@@ -67,6 +68,16 @@ export default function ServicesSection() {
           : "/admin/b-1"
       : "/login";
 
+  const b4Role = authUser?.role ?? currentUser.role;
+  const isB4Staff = authUser
+    ? authUser.role === "administrator" ||
+      (authUser.role === "guru" &&
+        (authUser.profil?.sub_peran === "guru_bk" || currentUser.schoolStaff === true))
+    : currentUser.role === "admin" || currentUser.schoolStaff === true;
+  const b4Route = isLoggedIn
+    ? getB4HomeHref("/", b4Role, isB4Staff)
+    : "/login";
+
   return (
     <section id="layanan" className="py-20 sm:py-24 bg-white relative">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -89,9 +100,11 @@ export default function ServicesSection() {
             const targetHref =
               service.id === "pemetaan-profil"
                 ? b1Route
-                : service.requiresAuth && !isLoggedIn
-                  ? `/login?redirect=${encodeURIComponent(service.link)}`
-                  : service.link;
+                : service.id === "karir-alumni"
+                  ? b4Route
+                  : service.requiresAuth && !isLoggedIn
+                    ? `/login?redirect=${encodeURIComponent(service.link)}`
+                    : service.link;
 
             return (
               <div

@@ -18,8 +18,10 @@ export function isB4Page(pathname: string) {
 
 // Pemilihan tujuan menu saja; izin akses tetap harus diperiksa oleh backend.
 export function getB4HomeHref(pathname: string, role: string, schoolStaff?: boolean) {
+  if (role === "siswa" || role === "alumni") return STUDENT_HOME;
+  if (role === "admin" || role === "administrator" || (role === "guru" && schoolStaff)) return ADMIN_HOME;
+  if (role === "guru" && schoolStaff === false) return "/profile";
   if (pathname === "/admin" || pathname.startsWith("/admin/")) return ADMIN_HOME;
   if (pathname === "/siswa" || pathname.startsWith("/siswa/")) return STUDENT_HOME;
-  if (role === "guru" && schoolStaff === false) return "/profile";
-  return role === "admin" || role === "administrator" || (role === "guru" && schoolStaff) ? ADMIN_HOME : STUDENT_HOME;
+  return STUDENT_HOME;
 }

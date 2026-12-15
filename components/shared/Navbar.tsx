@@ -6,6 +6,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { ChevronDown, Menu, X, ArrowUpRight, User, LogOut } from "lucide-react";
 import { getHomeRoute, useUser } from "@/context/UserContext";
+import { getB4HomeHref } from "@/lib/b4-navigation";
 import { useLoginHref } from "@/lib/useLoginHref";
 
 const emptySubscribe = () => () => { };
@@ -37,6 +38,16 @@ function NavbarContent() {
         : currentUser.role === "guru"
           ? "/guru/b-1"
           : "/admin/b-1";
+
+  const b4Role = authUser?.role ?? currentUser.role;
+  const isB4Staff = authUser
+    ? authUser.role === "administrator" ||
+      (authUser.role === "guru" &&
+        (authUser.profil?.sub_peran === "guru_bk" || currentUser.schoolStaff === true))
+    : currentUser.role === "admin" || currentUser.schoolStaff === true;
+  const alumniDanBeasiswaHref = !isLoggedIn
+    ? "/login"
+    : getB4HomeHref(pathname, b4Role, isB4Staff);
 
   const isHome = pathname === "/";
   const isTeam = pathname === "/tim-pengembang";
@@ -147,7 +158,7 @@ function NavbarContent() {
                       <ArrowUpRight className="w-3.5 h-3.5 opacity-50" />
                     </Link>
                     <Link
-                      href="/admin/alumni-perguruan-tinggi"
+                      href={alumniDanBeasiswaHref}
                       className="flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-purple-50 text-slate-700 hover:text-[#5F089E] text-xs font-semibold transition-colors"
                       onClick={() => setServicesDropdownOpen(false)}
                     >
