@@ -43,7 +43,7 @@ test('follow-up questions match the current scholarship context and never claim 
 test('first visit shows an invitation without scores, cards, or example recommendations',()=>{
  const load=harness(),View=load('components/b4/StudentRecommendationsApi.tsx').default;
  const html=renderToStaticMarkup(React.createElement(View));
- assert.match(html,/Tanya Eightracer AI/);assert.doesNotMatch(html,/Skor Kecocokan|bc4-scholarCard|86\/100|Beasiswa Unggulan|Dian Permata/);
+ assert.match(html,/Mulai Rekomendasi AI/);assert.doesNotMatch(html,/Skor Kecocokan|bc4-scholarCard|86\/100|Beasiswa Unggulan|Dian Permata/);
 });
 test('stored detail shows evaluation and information before reasoning, with a clear discussion link',()=>{
  const load=harness();const items=load('lib/b4-recommendation-data.ts').parseStudentRecommendations(generated);
@@ -51,14 +51,14 @@ test('stored detail shows evaluation and information before reasoning, with a cl
  const html=renderToStaticMarkup(React.createElement(View,{id:items[0].key}));
  assert.ok(html.indexOf('Alasan Rekomendasi')>html.indexOf('Informasi Beasiswa'));
  assert.ok(html.indexOf('Alasan Rekomendasi')>html.indexOf('Referensi dari Jejak Alumni'));
- assert.match(html,/Tanya tentang Beasiswa Ini/);assert.doesNotMatch(html,/percakapan demo|Skor Kecocokan \(contoh\)/);
+ assert.match(html,/Bahas Beasiswa Ini/);assert.doesNotMatch(html,/percakapan demo|Skor Kecocokan \(contoh\)/);
  assert.match(html,/bc4-studentRecResultHeader/);
 });
 test('GET reads existing state while explicit POST is self-scoped and validates origin and identity',async()=>{
- const calls=[],load=harness(undefined,async(url,init)=>{calls.push({url,init});return Response.json(generated);});
+ const calls=[],load=harness(undefined,async(url,init)=>{calls.push({url,init});return Response.json(url.endsWith('/rekomendasi-beasiswa/saya')?{data:[],current_page:1,last_page:1,per_page:20,total:0,profile_data_ready:true,state:'ready'}:generated);});
  const get=load('app/api/b4/rekomendasi/route.ts').GET;
  const response=await get(new NextRequest('http://localhost:3000/api/b4/rekomendasi?role=siswa',{headers:{Cookie:'eightracer_session=test-only'}}));
- assert.equal(response.status,200);assert.equal((await response.json()).state,'ready');assert.equal(calls[0].url,'https://backend.example/api/rekomendasi-beasiswa/saya');assert.equal(calls[0].init.method,'GET');
+ assert.equal(response.status,200,await response.clone().text());assert.equal((await response.json()).state,'ready');assert.equal(calls[0].url,'https://backend.example/api/rekomendasi-beasiswa/saya');assert.equal(calls[0].init.method,'GET');
  const post=load('app/api/b4/recommendations/generate/route.ts').POST;
  const request=(body,origin='http://localhost:3000')=>new NextRequest('http://localhost:3000/api/b4/recommendations/generate',{method:'POST',headers:{Cookie:'eightracer_session=test-only',Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(body)});
  assert.equal((await post(request({target_jenjang:'SMA'}))).status,200);
@@ -72,7 +72,7 @@ for(const overview of [true,false])test(`chat ${overview?'calculates on explicit
  const wrapper=load('components/b4/ScholarshipChatApi.tsx').default({});
  const tree=wrapper.type(wrapper.props);
  function nodes(value){return Array.isArray(value)?value.flatMap(nodes):value&&typeof value==='object'&&value.props?[value,...nodes(value.props.children)]:[];}
- const question=overview?'Beasiswa apa yang sesuai dengan profilku?':'Apa saja persyaratannya?';
+ const question=overview?'Beasiswa apa yang cocok buat aku?':'Apa yang perlu aku persiapkan?';
  const button=nodes(tree).find(n=>n.type==='button'&&n.props.children===question);assert.ok(button);assert.equal(button.props.disabled,false);assert.equal(calls.length,0);
  button.props.onClick();await tick();assert.equal(calls.length,1);assert.equal(calls[0].url,overview?'/api/b4/recommendations/generate':'/api/b4/recommendations/chat');
  assert.equal(calls[0].init.body.siswa_id,undefined);assert.ok(updates.length>0);
