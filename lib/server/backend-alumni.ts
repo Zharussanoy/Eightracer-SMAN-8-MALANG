@@ -1,6 +1,7 @@
 import "server-only";
 import { NextRequest } from "next/server";
 import { AuthError, authResponse, clearSession, sessionToken } from "./backend-auth";
+import { b4UnauthorizedError } from "./b4-session";
 
 export async function readBackendAlumni(request: NextRequest, path: string) {
   const token = sessionToken(request);
@@ -16,6 +17,14 @@ export async function readBackendAlumni(request: NextRequest, path: string) {
     headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
     cache: "no-store", redirect: "error", signal: AbortSignal.timeout(35_000),
   }); } catch { throw new AuthError(503, "Data alumni belum dapat dimuat. Silakan coba beberapa saat lagi."); }
+  const payload: unknown = await response.json().catch(() => null);
+  const body = payload && typeof payload === "object" && !Array.isArray(payload)
+    ? payload as Record<string, unknown> : {};
+  // Some local PHP server responses carry Laravel's unauthenticated payload
+  // with a 200 status. Never pass that envelope to the alumni data parser.
+  if (response.status === 401 || body.message === "Unauthenticated.") {
+    throw await b4UnauthorizedError(token, "Layanan alumni menolak permintaan ini, tetapi sesi akunmu masih aktif.");
+  }
   if (!response.ok) throw new AuthError(response.status >= 500 ? 503 : response.status,
     response.status === 401 ? "Sesi telah berakhir. Silakan masuk lagi."
       : response.status === 403 ? "Akun ini tidak memiliki izin membaca data alumni pada layanan ini."
@@ -23,7 +32,8 @@ export async function readBackendAlumni(request: NextRequest, path: string) {
       : response.status === 422 ? "Periksa kembali isian filter alumni."
       : response.status === 429 ? "Terlalu banyak permintaan. Tunggu sebelum mencoba lagi."
       : "Layanan alumni belum tersedia.");
-  try { return await response.json() as unknown; } catch { throw new AuthError(502, "Data alumni belum dapat dimuat. Silakan coba lagi."); }
+  if (payload === null) throw new AuthError(502, "Data alumni belum dapat dimuat. Silakan coba lagi.");
+  return payload;
 }
 export function alumniFailure(error: unknown, request: NextRequest) {
   const status = error instanceof AuthError ? error.status : 502;
