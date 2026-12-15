@@ -28,6 +28,7 @@ import {
   prodiAdminService,
   ptnService,
   siswaProfileService,
+  type KlasterProdiItem,
 } from "@/services/b2";
 import { useUser } from "@/context/UserContext";
 
@@ -425,7 +426,7 @@ export default function RekomProdiSAW() {
   const [activeView, setActiveView] = useState<"cards" | "matrix">("cards");
 
   // State Live Data Klaster Backend
-  const [backendKlasterList, setBackendKlasterList] = useState<any[]>([]);
+  const [backendKlasterList, setBackendKlasterList] = useState<KlasterProdiItem[]>([]);
 
   // ── 5. Fetch Live Data Asesmen & Akademik Siswa dari Backend ──
   const fetchLiveContext = async () => {
@@ -442,7 +443,10 @@ export default function RekomProdiSAW() {
       // 2. Fetch live data asesmen karakteristik & RIASEC
       const asesmenRes = await asesmenService.getAsesmen().catch(() => null);
       if (asesmenRes?.data) {
-        const rawChar: any = asesmenRes.data.karakteristik;
+        const rawChar = asesmenRes.data.karakteristik as
+          | { kode_riasec?: string; kecerdasan_majemuk_dominan?: string }
+          | Array<{ kode_riasec?: string; kecerdasan_majemuk_dominan?: string }>
+          | undefined;
         const char = Array.isArray(rawChar) ? rawChar[0] : rawChar;
         if (char?.kode_riasec) setLiveRiasecCode(char.kode_riasec);
         if (char?.kecerdasan_majemuk_dominan) {
@@ -458,7 +462,7 @@ export default function RekomProdiSAW() {
           setNilaiRata(val);
         } else if (akRes.data.nilai_rapor && Array.isArray(akRes.data.nilai_rapor) && akRes.data.nilai_rapor.length > 0) {
           const total = akRes.data.nilai_rapor.reduce(
-            (acc: number, item: any) => acc + (Number(item.nilai_akhir) || 0),
+            (acc: number, item: { nilai_akhir?: number | string }) => acc + (Number(item.nilai_akhir) || 0),
             0
           );
           const avg = (total / akRes.data.nilai_rapor.length).toFixed(1);
@@ -473,15 +477,17 @@ export default function RekomProdiSAW() {
       }
 
       setSyncNotice("Terhubung ke Database Live SMAN 8 Malang (Klaster & RIASEC)");
-    } catch (err: any) {
-      console.warn("Koneksi live SAW (fallback):", err?.message);
+    } catch (err: unknown) {
+      console.warn("Koneksi live SAW (fallback):", err instanceof Error ? err.message : err);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchLiveContext();
+    Promise.resolve().then(() => {
+      fetchLiveContext();
+    });
   }, [currentUser]);
 
   // ── 6. Susun Alternatif Prodi Dinamis berdasarkan Nilai & Minat Siswa ──
@@ -533,10 +539,12 @@ export default function RekomProdiSAW() {
 
   // Hitung otomatis saat pertama kali komponen termuat
   useEffect(() => {
-    const alternatifs = buildAlternatifs();
-    const hasilAwal = hitungEngineSAW(alternatifs, bobotEdited);
-    setHasil(hasilAwal);
-    setCalculated(true);
+    Promise.resolve().then(() => {
+      const alternatifs = buildAlternatifs();
+      const hasilAwal = hitungEngineSAW(alternatifs, bobotEdited);
+      setHasil(hasilAwal);
+      setCalculated(true);
+    });
   }, [buildAlternatifs]);
 
   // ── 7. Validasi Input ──

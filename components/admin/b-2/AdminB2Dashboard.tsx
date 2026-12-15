@@ -8,7 +8,6 @@ import {
   Download,
   Eye,
   FileSpreadsheet,
-  Filter,
   FolderOpen,
   GraduationCap,
   Info,
@@ -34,8 +33,38 @@ import {
   eligibilitasService,
   importExcelService,
   ImportExcelResult,
-  siswaAdminService
+  siswaAdminService,
+  type ExportPdfRow,
+  type RankingListItem,
+  type SiswaAdminRecord
 } from "@/services/b2";
+
+interface RankingRowItem {
+  id?: string | number;
+  rank: number;
+  nama: string;
+  nisn: string;
+  kelas?: string;
+  nilaiRataRata: number;
+  skor: number;
+  status: string;
+}
+
+interface LiveSiswaRowItem extends SiswaDataItem {
+  kelengkapanPersen?: number;
+  komponenKurang?: string[];
+  rawItem?: SiswaAdminRecord;
+}
+
+type SiswaApiRow = SiswaAdminRecord & {
+  nama?: string;
+  kelas?: string;
+  gender?: string;
+  statusKelengkapan?: string;
+  kelengkapanDetail?: string;
+  nilai_rapor_avg?: string;
+  rekomendasi_prodi?: Array<{ klaster?: { nama_klaster?: string } }>;
+};
 import {
   DATA_MANAJEMEN_SISWA,
   DATA_MINAT_RIASEC,
@@ -48,6 +77,58 @@ import {
 } from "./mockDataAdminB2";
 
 // Komponen Lingkaran Donut Nilai Rapor
+interface DetailSkorKomponenItem {
+  raw: number;
+  normalisasi: number;
+}
+
+interface AdminDetailSkorData {
+  siswa: {
+    id: number | string;
+    nisn: string;
+    nama_lengkap: string;
+    kelas?: string;
+  };
+  hasil_eligibilitas: {
+    periode: string | null;
+    peringkat: number;
+    total_skor_akhir: number;
+    status_eligible: string;
+    tanggal_kalkulasi: string | null;
+  };
+  rincian_komponen: {
+    rapor: DetailSkorKomponenItem;
+    tka: DetailSkorKomponenItem;
+    prestasi: DetailSkorKomponenItem;
+    presensi: DetailSkorKomponenItem;
+    karakter: DetailSkorKomponenItem;
+    organisasi: DetailSkorKomponenItem;
+  };
+}
+
+interface RankingRowSummary {
+  id: number | string;
+  rank: number;
+  nama: string;
+  nisn: string;
+  kelas?: string;
+  skor: number;
+  status: string;
+}
+
+const KOMPONEN_ELIGIBILITAS_LABELS: Array<{
+  key: keyof AdminDetailSkorData["rincian_komponen"];
+  label: string;
+  barColor: string;
+}> = [
+  { key: "rapor", label: "Nilai Rapor", barColor: "bg-[#6941C6]" },
+  { key: "tka", label: "Nilai TKA", barColor: "bg-[#226CE0]" },
+  { key: "prestasi", label: "Prestasi", barColor: "bg-[#148557]" },
+  { key: "presensi", label: "Presensi / Kehadiran", barColor: "bg-[#0E9384]" },
+  { key: "karakter", label: "Catatan Karakter", barColor: "bg-[#B54708]" },
+  { key: "organisasi", label: "Keaktifan Organisasi", barColor: "bg-[#7F56D9]" },
+];
+
 function CircularProgress({ value, label }: { value: number; label: string }) {
   // Nilai 0 - 100
   const radius = 28;
@@ -111,7 +192,6 @@ export default function AdminB2Dashboard() {
   const [filterStatus, setFilterStatus] = useState("Semua Status");
   const [filterGender, setFilterGender] = useState("Semua Gender");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [currentPage, setCurrentPage] = useState(1);
 
 
   const [selectedDetailSiswa, setSelectedDetailSiswa] = useState<SiswaDataItem | null>(null);
@@ -135,10 +215,10 @@ export default function AdminB2Dashboard() {
       });
       // Segera sinkronkan ulang tabel ranking dengan data hasil kalkulasi terbaru
       await fetchLiveRanking(1, searchRanking);
-    } catch (err: any) {
+    } catch (err: unknown) {
       setCalcNotification({
         type: "error",
-        message: err?.message || "Terjadi kesalahan saat memproses kalkulasi eligibilitas di backend.",
+        message: (err instanceof Error ? err.message : null) || "Terjadi kesalahan saat memproses kalkulasi eligibilitas di backend.",
       });
     } finally {
       setIsCalculating(false);
@@ -146,7 +226,7 @@ export default function AdminB2Dashboard() {
   };
 
   // Integrasi Backend: Live Data Ranking Eligibilitas (RankingController)
-  const [rankingData, setRankingData] = useState<any[]>(DATA_RANKING_ELIGIBILITAS);
+  const [rankingData, setRankingData] = useState<RankingRowItem[]>(DATA_RANKING_ELIGIBILITAS);
   const [isRankingLoading, setIsRankingLoading] = useState(false);
   const [rankingPage, setRankingPage] = useState(1);
   const [rankingPagination, setRankingPagination] = useState({
@@ -167,7 +247,7 @@ export default function AdminB2Dashboard() {
 
       if (res?.data?.data && Array.isArray(res.data.data)) {
         const paginated = res.data;
-        const mapped = paginated.data.map((item: any) => ({
+        const mapped = paginated.data.map((item: RankingListItem) => ({
           id: item.siswa?.id || String(item.rank),
           rank: item.rank,
           nama: item.siswa?.nama_lengkap || "Siswa",
@@ -191,10 +271,48 @@ export default function AdminB2Dashboard() {
         });
         setRankingPage(page);
       }
-    } catch (err: any) {
-      console.warn("Koneksi Backend Ranking (fallback ke mock):", err?.message);
+    } catch (err: unknown) {
+      console.warn("Koneksi Backend Ranking (fallback ke mock):", err instanceof Error ? err.message : err);
     } finally {
       setIsRankingLoading(false);
+    }
+  };
+
+  // Modal Detail Skor 6 Komponen Eligibilitas (UC-08)
+  const [detailSkorModalOpen, setDetailSkorModalOpen] = useState(false);
+  const [isDetailSkorLoading, setIsDetailSkorLoading] = useState(false);
+  const [detailSkorError, setDetailSkorError] = useState<string | null>(null);
+  const [detailSkorData, setDetailSkorData] = useState<AdminDetailSkorData | null>(null);
+  const [detailSkorRowFallback, setDetailSkorRowFallback] = useState<RankingRowSummary | null>(null);
+
+  const handleOpenDetailSkor = async (row: RankingRowSummary) => {
+    setDetailSkorModalOpen(true);
+    setDetailSkorRowFallback(row);
+    setDetailSkorData(null);
+    setDetailSkorError(null);
+    setIsDetailSkorLoading(true);
+
+    try {
+      const res = await eligibilitasService.getDetailSkorSiswaAdmin(row.id);
+      if (res?.data?.rincian_komponen) {
+        setDetailSkorData({
+          ...res.data,
+          siswa: {
+            ...res.data.siswa,
+            kelas: row.kelas,
+          },
+        });
+      } else {
+        setDetailSkorError("Detail skor 6 komponen tidak tersedia dari server.");
+      }
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Gagal mengambil rincian 6 komponen skor eligibilitas dari backend.";
+      setDetailSkorError(message);
+    } finally {
+      setIsDetailSkorLoading(false);
     }
   };
 
@@ -208,7 +326,7 @@ export default function AdminB2Dashboard() {
       tanggal_unduh: string;
       total_siswa: number;
     };
-    daftar_peringkat: any[];
+    daftar_peringkat: ExportPdfRow[];
   } | null>(null);
 
   const handleDownloadExcel = async (params?: { kelas?: string; jurusan_id?: number | string }) => {
@@ -219,10 +337,10 @@ export default function AdminB2Dashboard() {
         type: "success",
         message: "Laporan eligibilitas format Excel/CSV berhasil diunduh dari backend!",
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       setCalcNotification({
         type: "error",
-        message: err?.message || "Gagal mengunduh laporan Excel.",
+        message: (err instanceof Error ? err.message : null) || "Gagal mengunduh laporan Excel.",
       });
     } finally {
       setIsExportingExcel(false);
@@ -241,10 +359,10 @@ export default function AdminB2Dashboard() {
       } else {
         throw new Error("Gagal mengambil data laporan eligibilitas dari backend.");
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setCalcNotification({
         type: "error",
-        message: err?.message || "Gagal memuat pratinjau dokumen PDF laporan eligibilitas.",
+        message: (err instanceof Error ? err.message : null) || "Gagal memuat pratinjau dokumen PDF laporan eligibilitas.",
       });
     } finally {
       setIsExportingPdf(false);
@@ -423,8 +541,8 @@ export default function AdminB2Dashboard() {
         fetchLiveSiswa(1, searchSiswa, filterKelas),
         fetchLiveRanking(1, searchRanking),
       ]);
-    } catch (err: any) {
-      setImportError(err?.message || "Terjadi kesalahan saat memproses impor berkas Excel.");
+    } catch (err: unknown) {
+      setImportError((err instanceof Error ? err.message : null) || "Terjadi kesalahan saat memproses impor berkas Excel.");
     } finally {
       setIsImporting(false);
     }
@@ -443,7 +561,7 @@ export default function AdminB2Dashboard() {
     URL.revokeObjectURL(url);
   };
 
-  const [liveSiswaList, setLiveSiswaList] = useState<any[]>([]);
+  const [liveSiswaList, setLiveSiswaList] = useState<LiveSiswaRowItem[]>([]);
   const [isSiswaLoading, setIsSiswaLoading] = useState(false);
   const [siswaPage, setSiswaPage] = useState(1);
   const [siswaPagination, setSiswaPagination] = useState({
@@ -469,6 +587,43 @@ export default function AdminB2Dashboard() {
   const [formSiswaTanggalLahir, setFormSiswaTanggalLahir] = useState("");
   const [formSiswaNilaiTka, setFormSiswaNilaiTka] = useState("");
   const [formSiswaAlamat, setFormSiswaAlamat] = useState("");
+  const [formSiswaFoto, setFormSiswaFoto] = useState<File | null>(null);
+  const [formSiswaFotoPreview, setFormSiswaFotoPreview] = useState<string | null>(null);
+  const [formSiswaFotoError, setFormSiswaFotoError] = useState<string | null>(null);
+
+  const handleSelectFormSiswaFoto = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    setFormSiswaFotoError(null);
+    if (!file) return;
+
+    const allowedTypes = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
+    if (!allowedTypes.includes(file.type)) {
+      setFormSiswaFotoError("Format foto tidak didukung. Gunakan JPG, PNG, atau WEBP.");
+      e.target.value = "";
+      return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      setFormSiswaFotoError("Ukuran file melebihi batas maksimal 2 MB.");
+      e.target.value = "";
+      return;
+    }
+
+    if (formSiswaFotoPreview) {
+      URL.revokeObjectURL(formSiswaFotoPreview);
+    }
+    setFormSiswaFoto(file);
+    setFormSiswaFotoPreview(URL.createObjectURL(file));
+  };
+
+  const handleClearFormSiswaFoto = () => {
+    if (formSiswaFotoPreview) {
+      URL.revokeObjectURL(formSiswaFotoPreview);
+    }
+    setFormSiswaFoto(null);
+    setFormSiswaFotoPreview(null);
+    setFormSiswaFotoError(null);
+  };
 
   const handleOpenAddSiswaModal = () => {
     setFormSiswaNisn("");
@@ -482,6 +637,7 @@ export default function AdminB2Dashboard() {
     setFormSiswaTanggalLahir("");
     setFormSiswaNilaiTka("");
     setFormSiswaAlamat("");
+    handleClearFormSiswaFoto();
     setAddSiswaError(null);
     setIsAddSiswaModalOpen(true);
   };
@@ -501,7 +657,7 @@ export default function AdminB2Dashboard() {
       setIsAddingSiswa(true);
       setAddSiswaError(null);
 
-      const payload: any = {
+      const payload: Parameters<typeof siswaAdminService.create>[0] = {
         nisn: formSiswaNisn.trim(),
         nama_lengkap: formSiswaNama.trim(),
         jenis_kelamin: formSiswaGender,
@@ -519,11 +675,24 @@ export default function AdminB2Dashboard() {
       }
 
       const res = await siswaAdminService.create(payload);
-      alert(res?.message || `Siswa "${formSiswaNama}" berhasil didaftarkan ke sistem.`);
+
+      let fotoNotice = "";
+      if (formSiswaFoto && res?.data?.id) {
+        try {
+          await siswaAdminService.uploadFoto(res.data.id, formSiswaFoto);
+          fotoNotice = " Pas foto siswa berhasil diunggah.";
+        } catch (fotoErr: unknown) {
+          const fotoMsg = fotoErr instanceof Error ? fotoErr.message : "gagal diunggah";
+          fotoNotice = ` Namun unggah pas foto gagal (${fotoMsg}). Anda dapat mengunggah ulang di halaman Edit Siswa.`;
+        }
+      }
+
+      alert((res?.message || `Siswa "${formSiswaNama}" berhasil didaftarkan ke sistem.`) + fotoNotice);
+      handleClearFormSiswaFoto();
       setIsAddSiswaModalOpen(false);
       fetchLiveSiswa(1, "", "");
-    } catch (err: any) {
-      setAddSiswaError(err?.message || "Gagal menambahkan data siswa ke sistem.");
+    } catch (err: unknown) {
+      setAddSiswaError((err instanceof Error ? err.message : null) || "Gagal menambahkan data siswa ke sistem.");
     } finally {
       setIsAddingSiswa(false);
     }
@@ -541,8 +710,14 @@ export default function AdminB2Dashboard() {
       if (res?.data) {
         const paginatedData = res.data.data || res.data;
         if (Array.isArray(paginatedData)) {
-          const mapped = paginatedData.map((item: any) => {
-            const namaKelas = item.riwayat_kelas?.[0]?.kelas?.nama_kelas || item.kelas || "-";
+          const mapped: LiveSiswaRowItem[] = paginatedData.map((item: SiswaApiRow) => {
+            const rkList = item.riwayat_kelas;
+            const namaKelas =
+              (Array.isArray(rkList) && rkList.length > 0
+                ? rkList[rkList.length - 1]?.kelas?.nama_kelas || rkList[0]?.kelas?.nama_kelas
+                : undefined) ||
+              item.kelas ||
+              "-";
             const initials = item.nama_lengkap
               ? item.nama_lengkap
                   .split(" ")
@@ -551,6 +726,31 @@ export default function AdminB2Dashboard() {
                   .join("")
                   .toUpperCase()
               : "SW";
+
+            const persen =
+              typeof item.kelengkapan_persen === "number" && !Number.isNaN(item.kelengkapan_persen)
+                ? Math.round(item.kelengkapan_persen)
+                : undefined;
+
+            const komponenKurang = Array.isArray(item.komponen_kurang)
+              ? item.komponen_kurang.filter((k): k is string => typeof k === "string" && k.trim().length > 0)
+              : [];
+
+            const rawStatus = (item.status_kelengkapan || item.statusKelengkapan || "").trim();
+            let normalizedStatus: "Lengkap" | "Verifikasi Berkas" | "Belum Lengkap";
+            if (rawStatus === "Lengkap" || rawStatus === "Verifikasi Berkas" || rawStatus === "Belum Lengkap") {
+              normalizedStatus = rawStatus;
+            } else if (persen !== undefined) {
+              normalizedStatus = persen >= 100 ? "Lengkap" : persen >= 70 ? "Verifikasi Berkas" : "Belum Lengkap";
+            } else {
+              normalizedStatus = "Belum Lengkap";
+            }
+
+            const detailText =
+              persen !== undefined
+                ? `(${persen}%)`
+                : item.kelengkapanDetail || (normalizedStatus === "Lengkap" ? "(100%)" : "(0%)");
+
             return {
               id: String(item.id),
               initials,
@@ -558,10 +758,12 @@ export default function AdminB2Dashboard() {
               nama: item.nama_lengkap || item.nama || "Siswa",
               nisn: item.nisn || "-",
               kelas: namaKelas,
-              gender: item.jenis_kelamin === "L" ? "Laki-laki" : item.jenis_kelamin === "P" ? "Perempuan" : item.gender || "Laki-laki",
-              statusKelengkapan: item.statusKelengkapan || "Lengkap",
-              kelengkapanDetail: item.kelengkapanDetail || "(100%)",
-              rataRapor: item.nilai_rapor_avg ? parseFloat(item.nilai_rapor_avg) : 88.5,
+              gender: (item.jenis_kelamin === "P" || item.gender === "Perempuan" ? "Perempuan" : "Laki-laki") as "Laki-laki" | "Perempuan",
+              statusKelengkapan: normalizedStatus,
+              kelengkapanDetail: detailText,
+              kelengkapanPersen: persen,
+              komponenKurang,
+              rataRapor: item.nilai_rapor_avg ? parseFloat(item.nilai_rapor_avg) : 0,
               rekomendasiMinat: item.rekomendasi_prodi?.[0]?.klaster?.nama_klaster || "Riset Saintifik",
               rawItem: item,
             };
@@ -607,7 +809,7 @@ export default function AdminB2Dashboard() {
     return matchSearch && matchKelas && matchStatus && matchGender;
   });
 
-  const displayedSiswa = liveSiswaList.length > 0 ? liveSiswaList : filteredSiswaMock;
+  const displayedSiswa: LiveSiswaRowItem[] = liveSiswaList.length > 0 ? liveSiswaList : filteredSiswaMock;
 
   const handleSelectAll = (checked: boolean) => {
     if (checked) {
@@ -641,8 +843,8 @@ export default function AdminB2Dashboard() {
         await siswaAdminService.delete(id);
         alert(`Data siswa ${nama} berhasil dihapus.`);
         fetchLiveSiswa(siswaPage, searchSiswa, filterKelas);
-      } catch (err: any) {
-        alert(err?.message || "Gagal menghapus data siswa.");
+      } catch (err: unknown) {
+        alert((err instanceof Error ? err.message : null) || "Gagal menghapus data siswa.");
       }
     }
   };
@@ -1338,13 +1540,22 @@ export default function AdminB2Dashboard() {
                         <td className="px-5 py-3.5 text-right">
                           <button
                             type="button"
-                            title="Detail Skor Siswa"
-                            onClick={() => {
-                              alert(`Detail Skor untuk ${row.nama} (Peringkat #${row.rank}, Skor Akhir: ${row.skor})`);
-                            }}
-                            className="text-[#667085] hover:text-[#6941C6] font-bold px-2 py-1 cursor-pointer transition-colors"
+                            title="Lihat Detail Skor 6 Komponen"
+                            onClick={() =>
+                              handleOpenDetailSkor({
+                                id: row.id ?? row.rank,
+                                rank: row.rank,
+                                nama: row.nama,
+                                nisn: row.nisn,
+                                kelas: row.kelas,
+                                skor: Number(row.skor) || 0,
+                                status: row.status,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-[#6941C6] bg-[#F9F5FF] hover:bg-[#F4EBFF] border border-[#E9D7FE] cursor-pointer transition-colors"
                           >
-                            •••
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>Detail</span>
                           </button>
                         </td>
                       </tr>
@@ -1662,17 +1873,46 @@ export default function AdminB2Dashboard() {
                           </div>
                         )}
                         {siswa.statusKelengkapan === "Verifikasi Berkas" && (
-                          <span className="inline-block px-2.5 py-1 rounded-full bg-[#FEF0C7] text-[#B54708] text-[10px] font-semibold">
-                            Verifikasi Berkas
-                          </span>
+                          <div
+                            className="inline-flex flex-col items-start gap-0.5"
+                            title={
+                              siswa.komponenKurang && siswa.komponenKurang.length > 0
+                                ? `Komponen kurang: ${siswa.komponenKurang.join(", ")}`
+                                : undefined
+                            }
+                          >
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FEF0C7] text-[#B54708] text-[10px] font-semibold">
+                              <span>Verifikasi Berkas</span>
+                              {siswa.kelengkapanPersen !== undefined && (
+                                <span className="font-bold">({siswa.kelengkapanPersen}%)</span>
+                              )}
+                            </span>
+                            {siswa.komponenKurang && siswa.komponenKurang.length > 0 && (
+                              <span className="text-[9px] text-[#B54708] leading-tight">
+                                Kurang: {siswa.komponenKurang.join(", ")}
+                              </span>
+                            )}
+                          </div>
                         )}
                         {siswa.statusKelengkapan === "Belum Lengkap" && (
-                          <div className="inline-flex flex-col">
-                            <span className="px-2.5 py-1 rounded-full bg-[#FEE4E2] text-[#D92D20] text-[10px] font-semibold">
-                              Belum Lengkap
+                          <div
+                            className="inline-flex flex-col items-start gap-0.5"
+                            title={
+                              siswa.komponenKurang && siswa.komponenKurang.length > 0
+                                ? `Komponen kurang: ${siswa.komponenKurang.join(", ")}`
+                                : undefined
+                            }
+                          >
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FEE4E2] text-[#D92D20] text-[10px] font-semibold">
+                              <span>Belum Lengkap</span>
+                              {siswa.kelengkapanPersen !== undefined && (
+                                <span className="font-bold">({siswa.kelengkapanPersen}%)</span>
+                              )}
                             </span>
-                            <span className="text-[9px] text-[#D92D20] mt-0.5">
-                              {siswa.kelengkapanDetail}
+                            <span className="text-[9px] text-[#D92D20] leading-tight">
+                              {siswa.komponenKurang && siswa.komponenKurang.length > 0
+                                ? `Kurang: ${siswa.komponenKurang.join(", ")}`
+                                : siswa.kelengkapanDetail}
                             </span>
                           </div>
                         )}
@@ -2138,6 +2378,77 @@ export default function AdminB2Dashboard() {
                 />
               </div>
 
+              {/* Upload Pas Foto Siswa (Khusus Admin) */}
+              <div className="p-3.5 rounded-xl bg-[#FAF7FD] border border-[#E9D7FE] space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-[11px] font-bold text-[#410070]">
+                    Pas Foto Siswa (Opsional)
+                  </label>
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-[#E9D7FE] text-[#6941C6]">
+                    Rasio 3:4 &bull; Maks. 2 MB
+                  </span>
+                </div>
+
+                <div className="flex items-start gap-3.5">
+                  <div className="w-[72px] aspect-[3/4] rounded-lg border-2 border-dashed border-[#D6BBFB] bg-white overflow-hidden shrink-0 flex items-center justify-center">
+                    {formSiswaFotoPreview ? (
+                      <img
+                        src={formSiswaFotoPreview}
+                        alt="Pratinjau Pas Foto"
+                        className="w-full h-full object-cover object-top"
+                      />
+                    ) : (
+                      <span className="text-[9px] text-center text-[#9E77ED] font-semibold px-1 leading-tight">
+                        Pas Foto 3:4
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex-1 space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-[#F9F5FF] border border-[#D6BBFB] text-[#5F089E] font-semibold text-[11px] cursor-pointer transition-colors">
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>{formSiswaFoto ? "Ganti Foto" : "Pilih Pas Foto"}</span>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          onChange={handleSelectFormSiswaFoto}
+                          className="hidden"
+                        />
+                      </label>
+                      {formSiswaFoto && (
+                        <button
+                          type="button"
+                          onClick={handleClearFormSiswaFoto}
+                          className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[#D92D20] hover:bg-[#FEE4E2]/60 transition-colors cursor-pointer"
+                        >
+                          Hapus
+                        </button>
+                      )}
+                    </div>
+
+                    {formSiswaFoto && (
+                      <p className="text-[10px] text-[#344054] font-medium truncate">
+                        {formSiswaFoto.name} ({(formSiswaFoto.size / 1024).toFixed(0)} KB)
+                      </p>
+                    )}
+
+                    {formSiswaFotoError && (
+                      <p className="text-[10px] text-[#D92D20] font-semibold">
+                        {formSiswaFotoError}
+                      </p>
+                    )}
+
+                    <div className="text-[10px] text-[#667085] leading-relaxed bg-white/80 rounded-lg p-2 border border-[#F4EBFF]">
+                      <span className="font-semibold text-[#410070]">Ketentuan Pas Foto:</span>{" "}
+                      Gunakan pas foto resmi rasio <strong>3:4</strong> (potret), format{" "}
+                      <strong>JPG, PNG, atau WEBP</strong>, ukuran maksimal{" "}
+                      <strong>2 MB</strong>. Foto akan otomatis diunggah setelah data siswa tersimpan.
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               {/* Footer Modal Form */}
               <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#EAECF0]">
                 <button
@@ -2339,6 +2650,198 @@ export default function AdminB2Dashboard() {
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Detail Skor 6 Komponen Eligibilitas (UC-08) */}
+      {detailSkorModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14141C]/50 backdrop-blur-xs p-4">
+          <div className="w-full max-w-2xl rounded-2xl bg-white border border-[#EAECF0] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            {/* Header Modal */}
+            <div className="px-6 py-4 border-b border-[#EAECF0] bg-[#FAF7FD] flex items-center justify-between gap-4">
+              <div>
+                <h3 className="text-[15px] font-bold text-[#1F1729]">
+                  Rincian Skor 6 Komponen Eligibilitas
+                </h3>
+                <p className="text-[12px] text-[#667085] mt-0.5">
+                  {detailSkorData?.siswa.nama_lengkap || detailSkorRowFallback?.nama || "Siswa"} • NISN{" "}
+                  {detailSkorData?.siswa.nisn || detailSkorRowFallback?.nisn || "-"}
+                  {(detailSkorData?.siswa.kelas || detailSkorRowFallback?.kelas) && (
+                    <> • {detailSkorData?.siswa.kelas || detailSkorRowFallback?.kelas}</>
+                  )}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetailSkorModalOpen(false)}
+                aria-label="Tutup modal detail skor"
+                className="w-8 h-8 rounded-lg hover:bg-purple-100/70 flex items-center justify-center text-[#667085] hover:text-[#1F1729] transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Body Modal */}
+            <div className="p-6 overflow-y-auto space-y-5">
+              {/* Ringkasan Peringkat & Skor */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="p-3 rounded-xl bg-[#F9F5FF] border border-[#E9D7FE]">
+                  <p className="text-[10px] font-semibold uppercase text-[#6941C6]">Peringkat</p>
+                  <p className="text-[18px] font-extrabold text-[#1F1729] mt-0.5">
+                    #
+                    {String(
+                      detailSkorData?.hasil_eligibilitas.peringkat ??
+                        detailSkorRowFallback?.rank ??
+                        "-"
+                    ).padStart(2, "0")}
+                  </p>
+                </div>
+                <div className="p-3 rounded-xl bg-[#F8F9FC] border border-[#EAECF0]">
+                  <p className="text-[10px] font-semibold uppercase text-[#667085]">Total Skor</p>
+                  <p className="text-[18px] font-extrabold text-[#6941C6] mt-0.5">
+                    {(
+                      detailSkorData?.hasil_eligibilitas.total_skor_akhir ??
+                      detailSkorRowFallback?.skor ??
+                      0
+                    )
+                      .toFixed(2)
+                      .replace(".", ",")}
+                  </p>
+                </div>
+                <div className="p-3 rounded-xl bg-[#F8F9FC] border border-[#EAECF0]">
+                  <p className="text-[10px] font-semibold uppercase text-[#667085]">Status</p>
+                  <div className="mt-1">
+                    {(() => {
+                      const statusText =
+                        detailSkorData?.hasil_eligibilitas.status_eligible ||
+                        detailSkorRowFallback?.status ||
+                        "-";
+                      const isElig = statusText.toLowerCase() === "eligible";
+                      const isCad = statusText.toLowerCase() === "cadangan";
+                      return (
+                        <span
+                          className={`px-2 py-0.5 rounded-md text-[11px] font-bold inline-block ${
+                            isElig
+                              ? "bg-[#DCFCE7] text-[#148557]"
+                              : isCad
+                              ? "bg-[#FEF0C7] text-[#B54708]"
+                              : "bg-[#FEE4E2] text-[#D92D20]"
+                          }`}
+                        >
+                          {statusText}
+                        </span>
+                      );
+                    })()}
+                  </div>
+                </div>
+                <div className="p-3 rounded-xl bg-[#F8F9FC] border border-[#EAECF0]">
+                  <p className="text-[10px] font-semibold uppercase text-[#667085]">Periode</p>
+                  <p className="text-[12px] font-bold text-[#1F1729] mt-1">
+                    {detailSkorData?.hasil_eligibilitas.periode || filterPeriode}
+                  </p>
+                </div>
+              </div>
+
+              {/* Loading State */}
+              {isDetailSkorLoading && (
+                <div className="py-10 flex flex-col items-center justify-center gap-2 text-[#667085]">
+                  <Loader2 className="w-6 h-6 animate-spin text-[#6941C6]" />
+                  <p className="text-[12px] font-medium">
+                    Memuat rincian 6 komponen skor dari backend...
+                  </p>
+                </div>
+              )}
+
+              {/* Error State */}
+              {!isDetailSkorLoading && detailSkorError && (
+                <div className="p-4 rounded-xl bg-[#FEE4E2] border border-[#FECDCA] text-[#D92D20] flex items-start gap-2.5 text-[12px]">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold">Gagal Memuat Detail Skor</p>
+                    <p className="mt-0.5">{detailSkorError}</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Rincian 6 Komponen */}
+              {!isDetailSkorLoading && detailSkorData && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-[12px] font-bold text-[#1F1729]">
+                      Breakdown 6 Komponen Penilaian
+                    </h4>
+                    {detailSkorData.hasil_eligibilitas.tanggal_kalkulasi && (
+                      <span className="text-[11px] text-[#667085]">
+                        Dikalkulasi:{" "}
+                        {new Date(
+                          detailSkorData.hasil_eligibilitas.tanggal_kalkulasi
+                        ).toLocaleDateString("id-ID", {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                        })}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {KOMPONEN_ELIGIBILITAS_LABELS.map(({ key, label, barColor }) => {
+                      const item = detailSkorData.rincian_komponen[key];
+                      const rawVal = Number(item?.raw ?? 0);
+                      const normVal = Number(item?.normalisasi ?? 0);
+                      const pct = Math.max(0, Math.min(100, normVal));
+                      return (
+                        <div
+                          key={key}
+                          className="p-3.5 rounded-xl border border-[#EAECF0] bg-white space-y-2"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[12px] font-bold text-[#1F1729]">
+                              {label}
+                            </span>
+                            <span className="text-[13px] font-extrabold text-[#6941C6]">
+                              {normVal.toFixed(2).replace(".", ",")}
+                            </span>
+                          </div>
+                          <div className="w-full h-2 rounded-full bg-[#F2F4F7] overflow-hidden">
+                            <div
+                              className={`h-full rounded-full ${barColor} transition-all duration-500`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                          <div className="flex items-center justify-between text-[10.5px] text-[#667085]">
+                            <span>Skor Mentah (Raw): {rawVal.toFixed(2).replace(".", ",")}</span>
+                            <span>Normalisasi: {normVal.toFixed(2).replace(".", ",")}</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Footer Modal */}
+            <div className="px-6 py-3.5 border-t border-[#EAECF0] bg-[#F8F9FC] flex items-center justify-between gap-3">
+              {detailSkorRowFallback?.id ? (
+                <Link
+                  href={`/admin/b2/edit-siswa/${detailSkorRowFallback.id}`}
+                  className="text-[12px] font-semibold text-[#6941C6] hover:text-[#53389E] hover:underline"
+                >
+                  Kelola Data Akademik Siswa →
+                </Link>
+              ) : (
+                <span />
+              )}
+              <button
+                type="button"
+                onClick={() => setDetailSkorModalOpen(false)}
+                className="px-4 py-2 rounded-lg bg-[#6941C6] hover:bg-[#53389E] text-white text-[12px] font-semibold transition-colors cursor-pointer"
+              >
+                Tutup
+              </button>
             </div>
           </div>
         </div>

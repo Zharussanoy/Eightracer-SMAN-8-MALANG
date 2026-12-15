@@ -23,21 +23,21 @@ export default function BiodataProfileCard({
       <div className="w-full flex flex-col items-center">
 
         {biodata.fotoUrl ? (
-          <div className="w-[96px] h-[140px] relative overflow-hidden rounded-[2px] shadow-sm shrink-0 bg-red-600">
+          <div className="w-[108px] aspect-[3/4] relative overflow-hidden rounded-[10px] border border-[#DECFE8] shadow-sm shrink-0 bg-white">
             <Image
               src={biodata.fotoUrl}
               alt={biodata.nama}
-              width={96}
-              height={140}
-              className="w-full h-full object-cover"
+              fill
+              sizes="108px"
+              className="object-cover object-top"
               priority
             />
           </div>
         ) : (
-          <div className="w-[100px] h-[142px] rounded-[10px] border-2 border-dashed border-[#DECFE8] bg-white flex flex-col items-center justify-center text-slate-300 shrink-0 shadow-2xs">
+          <div className="w-[108px] aspect-[3/4] rounded-[10px] border-2 border-dashed border-[#DECFE8] bg-white flex flex-col items-center justify-center text-slate-300 shrink-0 shadow-2xs">
             <User className="w-9 h-9 text-slate-300 stroke-[1.5]" />
             <span className="text-[10px] text-slate-400 mt-1.5 font-medium tracking-wide">
-              Foto Siswa
+              Foto Siswa 3:4
             </span>
           </div>
         )}

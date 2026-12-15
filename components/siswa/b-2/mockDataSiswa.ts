@@ -58,9 +58,6 @@ export const DAFTAR_KELAS_B2 = [
   "XII-C",
   "XII MIPA 1",
   "XII MIPA 2",
-  "XII-C",
-  "XII MIPA 1",
-  "XII MIPA 2",
   "XII MIPA 3",
   "XII MIPA 4",
   "XII IPS 1",
@@ -128,6 +125,7 @@ export interface KarakteristikProfileSummary {
   nama: string;
   nisn: string;
   kelas: string;
+  fotoUrl?: string;
   status: "Eligible" | "Perlu Peningkatan" | "Tidak Eligible";
   ringkasan: string;
   pembaruanTerakhir: string;

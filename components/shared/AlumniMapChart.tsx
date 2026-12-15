@@ -28,8 +28,7 @@ import {
   Search,
   RotateCcw,
 } from "lucide-react";
-import { useUser } from "@/context/UserContext";
-import { API_BASE_URL, getToken } from "@/lib/api";
+import { fetchAlumniStatistik, type ApiAlumniStatistik } from "@/lib/alumni";
 
 export interface KampusItem {
   id: number;
@@ -110,79 +109,78 @@ interface ProvinceFeatureItem {
   centerXY: [number, number];
 }
 
-interface ApiStatistikKampus {
-  perguruan_tinggi_id: number;
-  nama_pt: string;
-  total_alumni: number;
-  prodi_favorit?: string | null;
-}
-
-interface ApiStatistikProvinsi {
-  provinsi: string;
-  persentase?: number;
-  total_alumni?: number;
-  kampus?: ApiStatistikKampus[];
-}
-
-interface ApiStatistikResponse {
-  per_provinsi?: ApiStatistikProvinsi[];
-}
-
 const SVG_WIDTH = 900;
 const SVG_HEIGHT = 550;
 
-export default function AlumniMapChart() {
-  const { authReady } = useUser();
+interface AlumniMapChartProps {
+  statistikData?: ApiAlumniStatistik | null;
+  isLoadingExternal?: boolean;
+}
+
+function mapStatistikToProvinsiData(
+  statistik?: ApiAlumniStatistik | null,
+): Record<string, ProvinsiData> {
+  const mapped: Record<string, ProvinsiData> = {};
+  (statistik?.per_provinsi || []).forEach((prov) => {
+    if (!prov.provinsi) return;
+    mapped[prov.provinsi] = {
+      persentase: prov.persentase ?? 0,
+      totalAlumni: prov.total_alumni ?? 0,
+      kampus: (prov.kampus || []).map((k) => ({
+        id: k.perguruan_tinggi_id,
+        nama: k.nama_pt,
+        alumni: k.total_alumni,
+        favorit: k.prodi_favorit || "-",
+      })),
+    };
+  });
+  return mapped;
+}
+
+export default function AlumniMapChart({
+  statistikData,
+  isLoadingExternal,
+}: AlumniMapChartProps = {}) {
   const [selectedProvince, setSelectedProvince] = useState<string | null>(null);
-  const [persebaranData, setPersebaranData] = useState<Record<string, ProvinsiData>>({});
-  const [isLoadingStatistik, setIsLoadingStatistik] = useState(true);
+  const [fetchedData, setFetchedData] = useState<Record<string, ProvinsiData>>({});
+  const [isFetchingStatistik, setIsFetchingStatistik] = useState(
+    statistikData === undefined && isLoadingExternal === undefined,
+  );
 
   useEffect(() => {
-    if (!authReady) return;
+    if (statistikData !== undefined || isLoadingExternal !== undefined) return;
 
     const controller = new AbortController();
-    const token = getToken();
-    const headers: Record<string, string> = { Accept: "application/json" };
-    if (token) {
-      headers.Authorization = `Bearer ${token}`;
-    }
-
-    fetch(`${API_BASE_URL}/alumni/statistik`, {
-      headers,
-      signal: controller.signal,
-    })
-      .then((res) => (res.ok ? res.json() : Promise.reject(res)))
-      .then((json: ApiStatistikResponse) => {
-        const mapped: Record<string, ProvinsiData> = {};
-        (json.per_provinsi || []).forEach((prov) => {
-          if (!prov.provinsi) return;
-          mapped[prov.provinsi] = {
-            persentase: prov.persentase ?? 0,
-            totalAlumni: prov.total_alumni ?? 0,
-            kampus: (prov.kampus || []).map((k) => ({
-              id: k.perguruan_tinggi_id,
-              nama: k.nama_pt,
-              alumni: k.total_alumni,
-              favorit: k.prodi_favorit || "-",
-            })),
-          };
-        });
-        setPersebaranData(mapped);
+    fetchAlumniStatistik(controller.signal)
+      .then((json) => {
+        if (!controller.signal.aborted) {
+          setFetchedData(mapStatistikToProvinsiData(json));
+        }
       })
       .catch((err) => {
         if ((err as Error)?.name === "AbortError") return;
-        setPersebaranData({});
+        setFetchedData({});
       })
       .finally(() => {
         if (!controller.signal.aborted) {
-          setIsLoadingStatistik(false);
+          setIsFetchingStatistik(false);
         }
       });
 
     return () => {
       controller.abort();
     };
-  }, [authReady]);
+  }, [statistikData, isLoadingExternal]);
+
+  const persebaranData = useMemo(
+    () =>
+      statistikData !== undefined
+        ? mapStatistikToProvinsiData(statistikData)
+        : fetchedData,
+    [statistikData, fetchedData],
+  );
+  const isLoadingStatistik =
+    isLoadingExternal !== undefined ? isLoadingExternal : isFetchingStatistik;
   const [selectedKampus, setSelectedKampus] = useState<KampusItem | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
 

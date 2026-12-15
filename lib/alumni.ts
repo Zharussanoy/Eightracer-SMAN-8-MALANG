@@ -1,7 +1,9 @@
+import { api } from "@/lib/api";
 import type { AlumniItem } from "@/components/admin/direktori-alumni/types";
 
 export interface ApiAlumni {
   id: number;
+  siswa_id: number;
   nama: string | null;
   nisn?: string | null;
   kelas?: string | null;
@@ -36,13 +38,43 @@ export interface ApiAlumni {
   }> | null;
 }
 
+export interface ApiAlumniFilterOptions {
+  univ: string[];
+  prodi: Record<string, string[]>;
+  jalur: string[];
+}
+
 export interface ApiAlumniPage {
   data: ApiAlumni[];
-  meta: { last_page: number };
+  meta: {
+    total?: number;
+    per_page?: number;
+    current_page?: number;
+    last_page: number;
+  };
+  filter_options?: ApiAlumniFilterOptions;
+}
+
+export interface ApiAlumniStatistik {
+  total_alumni_nasional: number;
+  provinsi_null_count: number;
+  per_provinsi: Array<{
+    provinsi: string;
+    total_alumni: number;
+    persentase: number;
+    kampus: Array<{
+      perguruan_tinggi_id: number;
+      nama_pt: string;
+      nama_singkat: string | null;
+      total_alumni: number;
+      prodi_favorit: string | null;
+    }>;
+  }>;
 }
 
 function readScore(value: number | string | null): number | null {
-  if (value == null || (typeof value === "string" && value.trim() === "")) return null;
+  if (value == null || (typeof value === "string" && value.trim() === ""))
+    return null;
   const score = Number(value);
   return Number.isFinite(score) ? score : null;
 }
@@ -62,12 +94,17 @@ export function mapApiAlumniToItem(api: ApiAlumni): AlumniItem {
   const nilaiRapor = readScore(api.nilai_rapor);
   const skorUtbk = readScore(api.skor_utbk);
   const pilihan = api.pilihan_ke == null ? "" : String(api.pilihan_ke).trim();
-  const sertifikat = (api.sertifikat ?? []).map(({ nama_kompetisi, tingkat, peringkat, tahun }) =>
-    [nama_kompetisi?.trim(), tingkat, peringkat, tahun].filter(Boolean).join(" · "),
-  ).filter(Boolean);
+  const sertifikat = (api.sertifikat ?? [])
+    .map(({ nama_kompetisi, tingkat, peringkat, tahun }) =>
+      [nama_kompetisi?.trim(), tingkat, peringkat, tahun]
+        .filter(Boolean)
+        .join(" · "),
+    )
+    .filter(Boolean);
 
   return {
     id: String(api.id),
+    siswaId: String(api.siswa_id),
     nisn: api.nisn ?? "-",
     nama: api.nama?.trim() || "-",
     kelas: api.kelas?.trim() || undefined,
@@ -82,19 +119,200 @@ export function mapApiAlumniToItem(api: ApiAlumni): AlumniItem {
     statusPdss: api.status_pdss?.trim() || undefined,
     statusPenerimaan: api.status_penerimaan ?? "-",
     jenjang: api.strata ?? "-",
-    nilai: (api.jalur_masuk === "SNBT" || /utbk/i.test(api.sub_jalur ?? ""))
-      ? skorUtbk ?? nilaiRapor
-      : nilaiRapor ?? skorUtbk,
+    nilai:
+      api.jalur_masuk === "SNBT" || /utbk/i.test(api.sub_jalur ?? "")
+        ? (skorUtbk ?? nilaiRapor)
+        : (nilaiRapor ?? skorUtbk),
     nilaiRapor,
     skorUtbk,
     sertifikat,
     hasSnbpCertificate: api.is_memiliki_sertifikat_snbp ?? undefined,
     isKipk: api.is_kipk ?? null,
     jalurLainnya: api.jalur_lainnya ?? api.sub_jalur ?? undefined,
-    lembagaPenyalur: api.jenis_kampus === "Luar Negeri" ? api.lembaga_penyalur ?? "" : "",
+    lembagaPenyalur:
+      api.jenis_kampus === "Luar Negeri" ? (api.lembaga_penyalur ?? "") : "",
     pelamarKipk: api.pelamar_kipk ?? "",
     beasiswa: api.beasiswa ?? "",
     beasiswaLainnya: api.beasiswa_lainnya ?? "",
     pekerjaan: api.pekerjaan ?? "",
+  };
+}
+
+export interface AlumniDirectoryResult {
+  items: AlumniItem[];
+  total: number;
+  filterOptions: ApiAlumniFilterOptions | null;
+}
+
+const CACHE_TTL_MS = 60_000;
+let directoryCache: { expiresAt: number; data: AlumniDirectoryResult } | null = null;
+let directoryInFlight: Promise<AlumniDirectoryResult> | null = null;
+let statistikCache: { expiresAt: number; data: ApiAlumniStatistik } | null = null;
+let statistikInFlight: Promise<ApiAlumniStatistik> | null = null;
+
+export async function fetchAlumniDirectory(
+  signal?: AbortSignal,
+  forceRefresh = false,
+): Promise<AlumniDirectoryResult> {
+  const now = Date.now();
+  if (!forceRefresh && directoryCache && directoryCache.expiresAt > now) {
+    return directoryCache.data;
+  }
+
+  if (!forceRefresh && directoryInFlight && !signal) {
+    return directoryInFlight;
+  }
+
+  const run = async (): Promise<AlumniDirectoryResult> => {
+    const loadPage = (page: number) =>
+      api.get<ApiAlumniPage>("/alumni", { query: { per_page: 250, page }, signal });
+    const firstPage = await loadPage(1);
+    const rows = [...firstPage.data];
+
+    for (let page = 2; page <= firstPage.meta.last_page; page++) {
+      const result = await loadPage(page);
+      rows.push(...result.data);
+    }
+
+    const items = [...new Map(rows.map((row) => [row.id, mapApiAlumniToItem(row)])).values()];
+    const result: AlumniDirectoryResult = {
+      items,
+      total: firstPage.meta.total ?? items.length,
+      filterOptions: firstPage.filter_options ?? null,
+    };
+    directoryCache = { expiresAt: Date.now() + CACHE_TTL_MS, data: result };
+    return result;
+  };
+
+  if (!signal) {
+    directoryInFlight = run().finally(() => {
+      directoryInFlight = null;
+    });
+    return directoryInFlight;
+  }
+
+  return run();
+}
+
+export async function fetchAlumniStatistik(
+  signal?: AbortSignal,
+  forceRefresh = false,
+): Promise<ApiAlumniStatistik> {
+  const now = Date.now();
+  if (!forceRefresh && statistikCache && statistikCache.expiresAt > now) {
+    return statistikCache.data;
+  }
+
+  if (!forceRefresh && statistikInFlight && !signal) {
+    return statistikInFlight;
+  }
+
+  const run = async (): Promise<ApiAlumniStatistik> => {
+    const data = await api.get<ApiAlumniStatistik>("/alumni/statistik", { signal });
+    statistikCache = { expiresAt: Date.now() + CACHE_TTL_MS, data };
+    return data;
+  };
+
+  if (!signal) {
+    statistikInFlight = run().finally(() => {
+      statistikInFlight = null;
+    });
+    return statistikInFlight;
+  }
+
+  return run();
+}
+
+export interface AlumniSummaryMetrics {
+  totalAlumni: number;
+  diterimaPtn: number;
+  top3Ptn: Array<{ kode: string; nama: string; count: number }>;
+  jalurCounts: { snbp: number; snbt: number; mandiri: number };
+  jalurPercentages: { snbp: number; snbt: number; mandiri: number };
+}
+
+function isAcceptedAlumni(item: AlumniItem): boolean {
+  const status = (item.statusPenerimaan || "").trim().toLowerCase();
+  return !status || status === "-" || status.includes("diterima");
+}
+
+function isPtnAlumni(item: AlumniItem): boolean {
+  if (item.jenisKampus) return item.jenisKampus === "Negeri";
+  const code = (item.kampusKode || "").toUpperCase();
+  return code !== "STAN" && code !== "TELKOM" && code !== "NTU";
+}
+
+function deriveCampusBadge(nama: string, kode?: string): string {
+  const cleanKode = kode?.trim();
+  if (cleanKode && cleanKode !== "-") return cleanKode;
+  const words = nama
+    .replace(/[^a-zA-Z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length > 0 && !["dan", "di", "the", "of"].includes(w.toLowerCase()));
+  if (words.length >= 2) {
+    return words
+      .slice(0, 4)
+      .map((w) => w[0].toUpperCase())
+      .join("");
+  }
+  return nama.slice(0, 6).toUpperCase();
+}
+
+export function computeAlumniSummary(
+  alumniList: AlumniItem[],
+  statistik?: ApiAlumniStatistik | null,
+): AlumniSummaryMetrics {
+  const ptnAccepted = alumniList.filter((item) => isAcceptedAlumni(item) && isPtnAlumni(item));
+
+  const campusMap = new Map<string, { kode: string; nama: string; count: number }>();
+  for (const item of ptnAccepted) {
+    const nama = item.kampus?.trim();
+    if (!nama || nama === "-") continue;
+    const kode = deriveCampusBadge(nama, item.kampusKode);
+    const existing = campusMap.get(nama);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      campusMap.set(nama, { kode, nama, count: 1 });
+    }
+  }
+
+  // Fallback ke statistik per_provinsi jika alumniList belum tersedia
+  if (campusMap.size === 0 && statistik?.per_provinsi?.length) {
+    for (const prov of statistik.per_provinsi) {
+      for (const k of prov.kampus ?? []) {
+        const nama = k.nama_pt?.trim();
+        if (!nama) continue;
+        const kode = deriveCampusBadge(nama, k.nama_singkat ?? undefined);
+        const existing = campusMap.get(nama);
+        if (existing) {
+          existing.count += k.total_alumni;
+        } else {
+          campusMap.set(nama, { kode, nama, count: k.total_alumni });
+        }
+      }
+    }
+  }
+
+  const top3Ptn = Array.from(campusMap.values())
+    .sort((a, b) => b.count - a.count || a.kode.localeCompare(b.kode))
+    .slice(0, 3);
+
+  const accepted = alumniList.filter(isAcceptedAlumni);
+  const snbp = accepted.filter((item) => /^snbp$/i.test((item.jalur || "").trim())).length;
+  const snbt = accepted.filter((item) => /^snbt$/i.test((item.jalur || "").trim())).length;
+  const mandiri = accepted.filter((item) => /mandiri/i.test(item.jalur || "")).length;
+  const totalJalur = snbp + snbt + mandiri;
+
+  const snbpPct = totalJalur > 0 ? Math.round((snbp / totalJalur) * 100) : 0;
+  const snbtPct = totalJalur > 0 ? Math.round((snbt / totalJalur) * 100) : 0;
+  const mandiriPct = totalJalur > 0 ? Math.max(0, 100 - snbpPct - snbtPct) : 0;
+
+  return {
+    totalAlumni: alumniList.length,
+    diterimaPtn: ptnAccepted.length || statistik?.total_alumni_nasional || 0,
+    top3Ptn,
+    jalurCounts: { snbp, snbt, mandiri },
+    jalurPercentages: { snbp: snbpPct, snbt: snbtPct, mandiri: mandiriPct },
   };
 }

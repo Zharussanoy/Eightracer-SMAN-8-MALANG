@@ -9,13 +9,15 @@ export async function POST(request: NextRequest) {
     const payload: unknown = await request.json().catch(() => { throw new AuthError(400, "JSON tidak valid."); });
     if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new AuthError(422, "Isi email atau NISN dan kata sandi.");
     const input = payload as Record<string, unknown>;
-    if (Object.keys(input).some((key) => !["email", "nisn", "password"].includes(key)) || ("email" in input) === ("nisn" in input)) {
-      throw new AuthError(422, "Gunakan salah satu identifier: email atau NISN. Jangan mengirim role.");
+    const identifiers = ["email", "nisn", "username"].filter((key) => key in input);
+    if (Object.keys(input).some((key) => !["email", "nisn", "username", "password"].includes(key)) || identifiers.length !== 1) {
+      throw new AuthError(422, "Gunakan salah satu identifier: email, NISN, atau username. Jangan mengirim role.");
     }
-    const value = input.email ?? input.nisn;
+    const value = input.email ?? input.nisn ?? input.username;
     const identifier = typeof value === "string" ? loginIdentifier(value) : null;
-    if (!identifier || ("nisn" in input && !("nisn" in identifier)) || ("email" in input && !("email" in identifier))) {
-      throw new AuthError(422, "Masukkan alamat email yang valid atau NISN 10 digit.");
+    const key = identifiers[0];
+    if (!identifier || (key === "nisn" && !("nisn" in identifier)) || (key === "email" && !("email" in identifier)) || (key === "username" && !("username" in identifier))) {
+      throw new AuthError(422, "Masukkan alamat email yang valid, NISN 10 digit, atau username.");
     }
     if (typeof input.password !== "string" || input.password.length === 0 || input.password.length > 256) {
       throw new AuthError(422, "Isi kata sandi akun.", { password: ["Isi kata sandi akun."] });

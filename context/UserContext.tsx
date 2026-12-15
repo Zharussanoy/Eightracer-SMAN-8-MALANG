@@ -243,24 +243,24 @@ export function UserProvider({ children }: { children: ReactNode }) {
         authUser?.role === "guru" ||
         currentUser.role === "admin" ||
         currentUser.role === "guru";
-    const sharedUser = { ...currentUser,
-        backendRole:b4Session.user?.backendRole,
-        emailVerified:b4Session.user?.emailVerified,
-        accountActive:b4Session.user?.accountActive,
+    const sharedUser = {
+        ...currentUser,
+        backendRole: b4Session.user?.backendRole,
+        emailVerified: b4Session.user?.emailVerified,
+        accountActive: b4Session.user?.accountActive,
         schoolStaff,
-        schoolRole:b4Session.user?.schoolRole ?? null,
+        schoolRole: b4Session.user?.schoolRole ?? null,
     };
     const effectiveAuthStatus: UserContextType["authStatus"] = !authReady
         ? "loading"
         : isLoggedIn
-        ? "authenticated"
-        : b4Session.authStatus === "unavailable"
-        ? "unavailable"
-        : "anonymous";
+            ? "authenticated"
+            : b4Session.authStatus === "unavailable"
+                ? "unavailable"
+                : "anonymous";
 
     useEffect(() => {
         let cancelled = false;
-        let restoredLocalUser = false;
 
         queueMicrotask(() => {
             if (cancelled) return;
@@ -269,7 +269,6 @@ export function UserProvider({ children }: { children: ReactNode }) {
                 const savedUserStr = localStorage.getItem(AUTH_USER_KEY);
                 if (savedUserStr) {
                     const parsedUser = normalizeSharedAuthUser(JSON.parse(savedUserStr));
-                    restoredLocalUser = true;
                     setAuthUser(parsedUser);
                     setCurrentPreset(presetForAuthUser(parsedUser));
                     setCurrentUser(toUserProfile(parsedUser));
@@ -289,20 +288,20 @@ export function UserProvider({ children }: { children: ReactNode }) {
 
             setAuthReady(true);
 
-        // Pulihkan sesi dari cookie HttpOnly, termasuk saat cache profil lokal kosong.
-        if (!restoredLocalUser) void fetch("/api/auth/me", { cache: "no-store", credentials: "same-origin", signal: AbortSignal.timeout(20_000) })
-            .then(async (response) => {
-                if (cancelled) return;
-                if (response.status === 401) {
-                    if (localStorage.getItem(AUTH_USER_KEY) && !localStorage.getItem(DEMO_SESSION_KEY)) {
-                        clearAuth();
+            // Pulihkan sesi dari cookie HttpOnly, termasuk saat cache profil lokal kosong.
+            void fetch("/api/auth/me", { cache: "no-store", credentials: "same-origin", signal: AbortSignal.timeout(20_000) })
+                .then(async (response) => {
+                    if (cancelled) return;
+                    if (response.status === 401) {
+                        if (localStorage.getItem(AUTH_USER_KEY) && !localStorage.getItem(DEMO_SESSION_KEY)) {
+                            clearAuth();
+                        }
+                        return;
                     }
-                    return;
-                }
-                const payload: unknown = await response.json().catch(() => null);
-                if (response.ok) applyAuthUser(normalizeSharedAuthUser(payload));
-            })
-            .catch(() => undefined);
+                    const payload: unknown = await response.json().catch(() => null);
+                    if (response.ok) applyAuthUser(normalizeSharedAuthUser(payload));
+                })
+                .catch(() => undefined);
 
         });
 
@@ -516,11 +515,11 @@ export function UserProvider({ children }: { children: ReactNode }) {
     return (
         <UserContext.Provider
             value={{
-                currentUser:sharedUser,
-                authStatus:effectiveAuthStatus,
-                authMessage:b4Session.authMessage,
+                currentUser: sharedUser,
+                authStatus: effectiveAuthStatus,
+                authMessage: b4Session.authMessage,
                 schoolStaff,
-                refreshSession:b4Session.refreshSession,
+                refreshSession: b4Session.refreshSession,
                 currentPreset,
                 isLoggedIn,
                 isLoadingAuth: !authReady,

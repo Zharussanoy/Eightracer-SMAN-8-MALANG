@@ -27,6 +27,7 @@ import {
 } from "@/lib/pendataan";
 import type { FormDataPendataan } from "@/types/user";
 import type { AdminRole } from "./types";
+import SearchableSelect, { type Option } from "./SearchableSelect";
 import "./AdminFormSection.css";
 
 type Mode = "lainnya" | "snbp";
@@ -180,7 +181,7 @@ export default function AdminFormSection({
 }: AdminFormSectionProps) {
   const { currentUser } = useUser();
   const storageKey = pendataanStorageKey(currentUser.id);
-  const allowed = role === "alumni" || role === "admin";
+  const allowed = role === "alumni" || role === "admin" || role === "siswa";
   const [drafts, setDrafts] = useState<Record<Mode, FormDataPendataan> | null>(
     null,
   );
@@ -190,6 +191,13 @@ export default function AdminFormSection({
   const [success, setSuccess] = useState(false);
   const [saving, setSaving] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const [ptOptions, setPtOptions] = useState<Option[]>([]);
+  const [ptJenis, setPtJenis] = useState<Record<string, string>>({});
+  const [kampusManual, setKampusManual] = useState(false);
+  const [ptId, setPtId] = useState<Record<string, number>>({});
+  const [prodiOptions, setProdiOptions] = useState<Option[]>([]);
+  const [prodiJenjang, setProdiJenjang] = useState<Record<string, string>>({});
+  const [jurusanManual, setJurusanManual] = useState(false);
 
   useEffect(() => {
     if (!allowed) return;
@@ -228,6 +236,93 @@ export default function AdminFormSection({
     return () => window.clearTimeout(timer);
   }, [allowed, currentUser, storageKey]);
 
+  useEffect(() => {
+    if (!allowed) return;
+    const controller = new AbortController();
+    (async () => {
+      try {
+        const options: Option[] = [];
+        const jenis: Record<string, string> = {};
+        const ids: Record<string, number> = {};
+        let page = 1;
+        let lastPage = 1;
+        do {
+          const { data, meta } = await apiFetch<{
+            data: {
+              id: number;
+              nama_pt: string;
+              nama_singkat?: string | null;
+              jenis_pt?: string | null;
+            }[];
+            meta: { last_page: number };
+          }>("/perguruan-tinggi", {
+            signal: controller.signal,
+            cache: "no-store",
+            params: { per_page: 100, page },
+          });
+          for (const pt of data) {
+            const nama = pt.nama_pt?.trim().toUpperCase();
+            if (!nama || nama in jenis) continue;
+            jenis[nama] = pt.jenis_pt ?? "";
+            ids[nama] = pt.id;
+            options.push({
+              value: nama,
+              label: pt.nama_singkat ? `${nama} (${pt.nama_singkat})` : nama,
+            });
+          }
+          lastPage = meta?.last_page ?? 1;
+          page += 1;
+        } while (page <= lastPage);
+        options.sort((a, b) => a.label.localeCompare(b.label));
+        setPtJenis(jenis);
+        setPtId(ids);
+        setPtOptions(options);
+      } catch (err) {
+        // Daftar PT gagal dimuat; form tetap bisa diisi lewat pilihan Lainnya.
+        console.error("Gagal memuat daftar perguruan tinggi:", err);
+      }
+    })();
+    return () => controller.abort();
+  }, [allowed]);
+
+  const kampusAktif = drafts?.[mode]?.kampus ?? "";
+  useEffect(() => {
+    const id = ptId[kampusAktif];
+    if (!allowed || !id) {
+      setProdiOptions([]);
+      setProdiJenjang({});
+      return;
+    }
+    const controller = new AbortController();
+    (async () => {
+      try {
+        const { data } = await apiFetch<{
+          data: { nama_prodi: string; jenjang?: string | null }[];
+        }>("/prodi", {
+          signal: controller.signal,
+          cache: "no-store",
+          params: { perguruan_tinggi_id: id },
+        });
+        const options: Option[] = [];
+        const jenjang: Record<string, string> = {};
+        for (const prodi of data) {
+          const nama = prodi.nama_prodi?.trim().toUpperCase();
+          if (!nama || nama in jenjang) continue;
+          jenjang[nama] = prodi.jenjang ?? "";
+          options.push({ value: nama, label: nama });
+        }
+        options.sort((a, b) => a.label.localeCompare(b.label));
+        setProdiJenjang(jenjang);
+        setProdiOptions(options);
+      } catch (err) {
+        console.error("Gagal memuat daftar program studi:", err);
+        setProdiOptions([]);
+        setProdiJenjang({});
+      }
+    })();
+    return () => controller.abort();
+  }, [allowed, kampusAktif, ptId]);
+
   if (!allowed) {
     return (
       <p className="rounded-3xl border border-slate-200 bg-white p-8 text-center text-sm">
@@ -239,6 +334,19 @@ export default function AdminFormSection({
 
   const draft = drafts[mode];
   const snbp = mode === "snbp";
+  const kampusDiDaftar = ptOptions.some(
+    (option) => option.value === draft.kampus,
+  );
+  const tampilManual =
+    kampusManual ||
+    (draft.kampus !== "" && ptOptions.length > 0 && !kampusDiDaftar);
+  const jurusanDiDaftar = prodiOptions.some(
+    (option) => option.value === draft.jurusan,
+  );
+  const tampilManualJurusan =
+    jurusanManual ||
+    prodiOptions.length === 0 ||
+    (draft.jurusan !== "" && !jurusanDiDaftar);
   const needsScores = !snbp && perluRincianUtbk(draft.jalur);
   const nextStep = !snbp && (!draft.jalur || needsScores) && !showScores;
   const showAchievement =
@@ -382,31 +490,56 @@ export default function AdminFormSection({
     }
   }
 
-  const studyLabel = snbp ? "Jurusan/Program Studi" : "Jurusan/Program Studi/Departemen";
+  const studyLabel = snbp
+    ? "Jurusan/Program Studi"
+    : "Jurusan/Program Studi/Departemen";
   const studyFields = (
     <div className="pendataan-columns">
-      <Field
-        label={studyLabel}
-        help={
-          <>
-            <Required />
-            Cukup program studi yang kamu jalani.
-            <br />
-            <strong>Tulis secara lengkap dan huruf kapital</strong>, seperti
-            TEKNIK LINGKUNGAN.
-          </>
-        }
-      >
-        <input
-          className="pendataan-control"
-          placeholder={studyLabel}
-          required
-          value={draft.jurusan}
-          onChange={(event) =>
-            update({ jurusan: event.target.value.toUpperCase() })
+      <div className="pendataan-field">
+        <span className="sr-only">{studyLabel}</span>
+        <span className="pendataan-help">
+          <Required />
+          Pilih program studi dari daftar sesuai perguruan tinggi yang dipilih.
+          Jika tidak ada, pilih <strong>Lainnya</strong> lalu tulis namanya
+          dengan huruf kapital.
+        </span>
+        <SearchableSelect
+          options={[
+            ...prodiOptions,
+            { value: "LAINNYA", label: "Lainnya (tulis manual)" },
+          ]}
+          value={tampilManualJurusan ? "LAINNYA" : draft.jurusan}
+          placeholder={
+            prodiOptions.length > 0
+              ? "Pilih Program Studi"
+              : "Pilih perguruan tinggi dulu"
           }
+          onChange={(value) => {
+            if (value === "LAINNYA") {
+              setJurusanManual(true);
+              update({ jurusan: "" });
+              return;
+            }
+            setJurusanManual(false);
+            const jenjang = prodiJenjang[value] ?? "";
+            update({
+              jurusan: value,
+              ...(STRATA_OPTIONS.includes(jenjang) ? { jenjang } : {}),
+            });
+          }}
         />
-      </Field>
+        {tampilManualJurusan && (
+          <input
+            className="pendataan-control"
+            placeholder={studyLabel}
+            required
+            value={draft.jurusan}
+            onChange={(event) =>
+              update({ jurusan: event.target.value.toUpperCase() })
+            }
+          />
+        )}
+      </div>
       <SelectField
         label="Strata Pendidikan"
         options={STRATA_OPTIONS}
@@ -594,43 +727,60 @@ export default function AdminFormSection({
                   snbp ? undefined : "pendataan-columns pendataan-campus-row"
                 }
               >
-                <Field
-                  label="Nama Perguruan Tinggi"
-                  help={
-                    snbp ? (
-                      <>
-                        <Required />
-                        Tulis nama perguruan tinggi dengan{" "}
-                        <strong>ejaan lengkap dan huruf kapital.</strong>
-                        <br />
-                        Misalnya IPB, tulis INSTITUT PERTANIAN BOGOR.
-                      </>
-                    ) : (
-                      <>
-                        <Required />
-                        Cukup perguruan tinggi yang kamu jalani.
-                        <br />
-                        <strong>
-                          Tulis nama perguruan tinggi dengan lengkap dan huruf
-                          kapital.
-                        </strong>
-                      </>
-                    )
-                  }
-                >
-                  <input
-                    className="pendataan-control"
-                    placeholder="Nama Perguruan Tinggi"
-                    required
-                    value={draft.kampus}
-                    onChange={(event) =>
+                <div className="pendataan-field">
+                  <span className="sr-only">Nama Perguruan Tinggi</span>
+                  <span className="pendataan-help">
+                    <Required />
+                    Pilih perguruan tinggi dari daftar. Jika tidak ada, pilih{" "}
+                    <strong>Lainnya</strong> lalu tulis namanya dengan huruf
+                    kapital.
+                  </span>
+                  <SearchableSelect
+                    options={[
+                      ...ptOptions,
+                      { value: "LAINNYA", label: "Lainnya (tulis manual)" },
+                    ]}
+                    value={tampilManual ? "LAINNYA" : draft.kampus}
+                    placeholder="Pilih Perguruan Tinggi"
+                    onChange={(value) => {
+                      if (value === "LAINNYA") {
+                        setKampusManual(true);
+                        setJurusanManual(false);
+                        update({ kampus: "", kampusKode: "", jurusan: "" });
+                        return;
+                      }
+                      setKampusManual(false);
+                      const jenis = ptJenis[value] ?? "";
+                      const jenisKampus =
+                        jenis === "Kedinasan"
+                          ? "Ikatan Dinas"
+                          : JENIS_KAMPUS_OPTIONS.includes(jenis)
+                            ? jenis
+                            : draft.jenisKampus;
+                      setJurusanManual(false);
                       update({
-                        kampus: event.target.value.toUpperCase(),
+                        kampus: value,
                         kampusKode: "",
-                      })
-                    }
+                        jenisKampus,
+                        jurusan: value === draft.kampus ? draft.jurusan : "",
+                      });
+                    }}
                   />
-                </Field>
+                  {tampilManual && (
+                    <input
+                      className="pendataan-control"
+                      placeholder="Nama Perguruan Tinggi"
+                      required
+                      value={draft.kampus}
+                      onChange={(event) =>
+                        update({
+                          kampus: event.target.value.toUpperCase(),
+                          kampusKode: "",
+                        })
+                      }
+                    />
+                  )}
+                </div>
                 {!snbp && (
                   <SelectField
                     label="Jenis Perguruan Tinggi"

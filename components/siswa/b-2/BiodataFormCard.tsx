@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { BiodataSiswa, DAFTAR_KELAS_B2 } from "./mockDataSiswa";
+import { BiodataSiswa } from "./mockDataSiswa";
 import {
   Save,
   X,
@@ -10,6 +10,7 @@ import {
   RefreshCw,
   CheckCircle2,
   ChevronDown,
+  Lock,
 } from "lucide-react";
 
 interface BiodataFormCardProps {
@@ -35,12 +36,21 @@ export default function BiodataFormCard({
     field: keyof BiodataSiswa,
     value: string
   ) => {
+    // NIS, NISN, dan Kelas bersifat terkunci (dikelola Admin/Sekolah)
+    if (field === "nis" || field === "nisn" || field === "kelas") {
+      return;
+    }
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    onSave(formData);
+    onSave({
+      ...formData,
+      nis: biodata.nis,
+      nisn: biodata.nisn,
+      kelas: biodata.kelas,
+    });
     setShowToast(true);
     setTimeout(() => setShowToast(false), 4000);
   };
@@ -138,46 +148,27 @@ export default function BiodataFormCard({
             />
           </div>
 
-          {/* Kelas */}
+          {/* Kelas (Terkunci - Dikelola Admin/Sekolah) */}
           <div>
             <label
               htmlFor="form-kelas"
-              className="text-xs sm:text-sm font-medium text-[#344054] mb-1.5 block"
+              className="text-xs sm:text-sm font-medium text-[#344054] mb-1.5 flex items-center gap-1.5"
             >
-              Kelas
+              <span>Kelas</span>
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
+                <Lock className="w-2.5 h-2.5" /> Terkunci
+              </span>
             </label>
 
             <div className="relative w-full max-w-[260px]">
-              {isEditing ? (
-                <select
-                  id="form-kelas"
-                  value={formData.kelas}
-                  onChange={(e) =>
-                    handleInputChange("kelas", e.target.value)
-                  }
-                  className="w-full px-5 py-3 h-[52px] rounded-[16px] border-2 border-[#5F089E] bg-white font-bold text-base text-[#101828] outline-none appearance-none cursor-pointer pr-10 focus:ring-2 focus:ring-[#5F089E]/20"
-                >
-                  {DAFTAR_KELAS_B2.map((k) => (
-                    <option key={k} value={k}>
-                      {k}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  id="form-kelas"
-                  type="text"
-                  readOnly
-                  value={biodata.kelas}
-                  className="w-full px-5 py-3 h-[52px] rounded-[16px] border-2 border-[#5F089E] bg-white font-bold text-base text-[#101828] outline-none pr-10 cursor-default"
-                />
-              )}
-
-              {isEditing && (
-                <div className="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none text-[#101828]">
-                  <ChevronDown className="w-5 h-5 font-bold stroke-[2.5]" />
-                </div>
-              )}
+              <input
+                id="form-kelas"
+                type="text"
+                readOnly
+                disabled
+                value={biodata.kelas}
+                className="w-full px-5 py-3 h-[52px] rounded-[16px] border-2 border-[#DECFE8] bg-slate-50 font-bold text-base text-slate-600 outline-none pr-10 cursor-not-allowed"
+              />
             </div>
           </div>
 
@@ -292,29 +283,49 @@ export default function BiodataFormCard({
             </div>
           </div>
 
-          {/* NIS / NISN */}
-          <div className="pt-1">
-            <label
-              htmlFor="form-nis"
-              className="text-xs sm:text-sm font-medium text-[#344054] mb-1.5 block"
-            >
-              NIS / NISN
-            </label>
+          {/* NIS & NISN (Terkunci - Dikelola Admin/Sekolah) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1 max-w-[360px]">
+            <div>
+              <label
+                htmlFor="form-nis"
+                className="text-xs sm:text-sm font-medium text-[#344054] mb-1.5 flex items-center gap-1.5"
+              >
+                <span>NIS</span>
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
+                  <Lock className="w-2.5 h-2.5" /> Terkunci
+                </span>
+              </label>
 
-            <input
-              id="form-nis"
-              type="text"
-              readOnly={!isEditing}
-              value={isEditing ? formData.nis : biodata.nis}
-              onChange={(e) =>
-                handleInputChange("nis", e.target.value)
-              }
-              className={`w-full max-w-[155px] px-4 py-3 h-[52px] rounded-[16px] border-2 border-[#5F089E] bg-white font-bold text-base text-[#101828] text-center outline-none transition-all ${
-                isEditing
-                  ? "focus:ring-2 focus:ring-[#5F089E]/20"
-                  : "cursor-default"
-              }`}
-            />
+              <input
+                id="form-nis"
+                type="text"
+                readOnly
+                disabled
+                value={biodata.nis}
+                className="w-full px-4 py-3 h-[52px] rounded-[16px] border-2 border-[#DECFE8] bg-slate-50 font-bold text-base text-slate-600 text-center outline-none cursor-not-allowed"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="form-nisn"
+                className="text-xs sm:text-sm font-medium text-[#344054] mb-1.5 flex items-center gap-1.5"
+              >
+                <span>NISN</span>
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
+                  <Lock className="w-2.5 h-2.5" /> Terkunci
+                </span>
+              </label>
+
+              <input
+                id="form-nisn"
+                type="text"
+                readOnly
+                disabled
+                value={biodata.nisn}
+                className="w-full px-4 py-3 h-[52px] rounded-[16px] border-2 border-[#DECFE8] bg-slate-50 font-bold text-base text-slate-600 text-center outline-none cursor-not-allowed"
+              />
+            </div>
           </div>
 
           {/* Tombol Simpan dan Batal */}
