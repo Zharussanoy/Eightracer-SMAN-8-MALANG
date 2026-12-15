@@ -19,6 +19,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import {
+  alumniAdminService,
   eligibilitasService,
   akademikService,
   type AkademikSiswaResponse,
@@ -216,6 +217,8 @@ export default function RankingEligibilitas() {
 
   const [leaderboardList, setLeaderboardList] = useState<RankingListItem[]>([]);
   const [akademikData, setAkademikData] = useState<AkademikSiswaResponse | null>(null);
+  const [liveAlumniSerupa, setLiveAlumniSerupa] = useState<AlumniSerupa[]>([]);
+  const [liveAvgAlumni, setLiveAvgAlumni] = useState<number | null>(null);
   const [searchLeaderboard, setSearchLeaderboard] = useState("");
   const [activeTab, setActiveTab] = useState<"detail" | "leaderboard">("detail");
   const [isLoading, setIsLoading] = useState(false);
@@ -227,13 +230,21 @@ export default function RankingEligibilitas() {
     try {
       const isRoleAdminGuru = currentUser?.role === "admin" || currentUser?.role === "guru";
 
-      // 1. Fetch live detail skor siswa
+      // 1. Fetch live ranking leaderboard seangkatan (seluruh siswa)
+      const rankingRes = await eligibilitasService.getRankingList({ per_page: 100 }).catch(() => null);
+      const rankingRows = rankingRes?.data?.data && Array.isArray(rankingRes.data.data) ? rankingRes.data.data : [];
+      if (rankingRows.length > 0) {
+        setLeaderboardList(rankingRows);
+      }
+      const fallbackAdminSiswaId = rankingRows[0]?.siswa?.id ?? 1;
+
+      // 2. Fetch live detail skor siswa
       let detailRes: Awaited<ReturnType<typeof eligibilitasService.getDetailSkorSiswaAdmin>> | null = null;
       if (isRoleAdminGuru) {
-        detailRes = await eligibilitasService.getDetailSkorSiswaAdmin(1).catch(() => null);
+        detailRes = await eligibilitasService.getDetailSkorSiswaAdmin(fallbackAdminSiswaId).catch(() => null);
       } else {
         detailRes = await eligibilitasService.getDetailSkorSiswaSaya().catch(async () => {
-          return await eligibilitasService.getDetailSkorSiswaAdmin(1);
+          return await eligibilitasService.getDetailSkorSiswaAdmin(fallbackAdminSiswaId);
         });
       }
 
@@ -242,17 +253,66 @@ export default function RankingEligibilitas() {
         setSyncNotice("Terhubung ke Engine Eligibilitas SMAN 8 Malang (Live API)");
       }
 
-      // 2. Fetch live ranking leaderboard seangkatan
-      const rankingRes = await eligibilitasService.getRankingList({ per_page: 25 }).catch(() => null);
-      if (rankingRes?.data?.data && Array.isArray(rankingRes.data.data)) {
-        setLeaderboardList(rankingRes.data.data);
-      }
-
-      // 3. Fetch data akademik rapor siswa
-      const targetSiswaId = detailRes?.data?.siswa?.id || (isRoleAdminGuru ? 1 : undefined);
-      const akRes = await akademikService.getAkademik({ siswa_id: targetSiswaId }).catch(() => null);
+      // 3. Fetch data akademik rapor siswa & data alumni pembanding live
+      const targetSiswaId = detailRes?.data?.siswa?.id || (isRoleAdminGuru ? fallbackAdminSiswaId : undefined);
+      const [akRes, alumniPubRes] = await Promise.all([
+        akademikService.getAkademik({ siswa_id: targetSiswaId }).catch(() => null),
+        alumniAdminService.getAllPublic({ per_page: 100 }).catch(() => null),
+      ]);
       if (akRes?.data) {
         setAkademikData(akRes.data);
+      }
+
+      const alumniItems = alumniPubRes?.data ?? [];
+      if (Array.isArray(alumniItems) && alumniItems.length > 0) {
+        const numericGrades = alumniItems
+          .map((a) => Number(a.nilai_rapor ?? a.nilai_rapor_pendaftaran))
+          .filter((n) => Number.isFinite(n) && n > 0);
+        if (numericGrades.length > 0) {
+          const avgAlm = Math.round(numericGrades.reduce((s, n) => s + n, 0) / numericGrades.length);
+          setLiveAvgAlumni(avgAlm);
+        }
+
+        const myRapor =
+          Number(detailRes?.data?.rincian_komponen?.rapor?.raw) ||
+          (akRes?.data?.nilai_rapor && akRes.data.nilai_rapor.length > 0
+            ? akRes.data.nilai_rapor.reduce((acc, r) => acc + (Number(r.nilai_akhir) || 0), 0) /
+              akRes.data.nilai_rapor.length
+            : 90);
+
+        const similarRows: AlumniSerupa[] = alumniItems
+          .map((a) => {
+            const nama = a.nama || a.siswa?.nama_lengkap || "Alumni";
+            const nilai = Number(a.nilai_rapor ?? a.nilai_rapor_pendaftaran) || 0;
+            const prodi = a.prodi || a.program_studi || "-";
+            const ptn = a.univ_singkat || a.univ || a.perguruan_tinggi?.nama_singkat || a.perguruan_tinggi?.nama_pt || "-";
+            const thn = a.tahun_lulus || a.siswa?.tahun_lulus || "2024";
+            const initial = nama
+              .split(" ")
+              .map((w) => w[0])
+              .slice(0, 2)
+              .join("")
+              .toUpperCase();
+            return {
+              nama,
+              initial: initial || "AL",
+              tahun: `${prodi} · ${ptn} (${thn})`,
+              nilai: nilai > 0 ? nilai.toFixed(1) : "0.0",
+              nilaiNum: nilai,
+              diff: nilai > 0 ? Math.abs(nilai - myRapor) : 999,
+              statusKemiripan: (nilai > 0 && Math.abs(nilai - myRapor) <= 2 ? "Sangat mirip" : "Mirip") as
+                | "Sangat mirip"
+                | "Mirip",
+            };
+          })
+          .filter((a) => a.nilaiNum > 0)
+          .sort((a, b) => a.diff - b.diff)
+          .slice(0, 4)
+          .map(({ diff: _d, nilaiNum: _n, ...rest }) => rest);
+
+        if (similarRows.length > 0) {
+          setLiveAlumniSerupa(similarRows);
+        }
       }
     } catch (err: unknown) {
       console.warn("Koneksi detail skor siswa (fallback):", err instanceof Error ? err.message : err);
@@ -282,7 +342,7 @@ export default function RankingEligibilitas() {
 
       return Object.values(mapelMap).map((m) => {
         const nilaiKamu = Math.round(m.total / m.count);
-        const rataAlumni = 88;
+        const rataAlumni = liveAvgAlumni ?? 88;
         const diff = nilaiKamu - rataAlumni;
         const selisih = diff > 0 ? `+${diff}` : `${diff}`;
         const selisihStatus: "positif" | "negatif" | "netral" = diff > 0 ? "positif" : diff < 0 ? "negatif" : "netral";
@@ -298,7 +358,7 @@ export default function RankingEligibilitas() {
       });
     }
     return DATA_DETAIL_TABEL;
-  }, [akademikData]);
+  }, [akademikData, liveAvgAlumni]);
 
   // Dynamic grafik data
   const dynamicGrafikItems: PerbandinganKategori[] = useMemo(() => {
@@ -827,7 +887,7 @@ export default function RankingEligibilitas() {
                 </p>
 
                 <div className="space-y-2.5">
-                  {DATA_ALUMNI_SERUPA.map((alumni) => {
+                  {(liveAlumniSerupa.length > 0 ? liveAlumniSerupa : DATA_ALUMNI_SERUPA).map((alumni) => {
                     const isSangatMirip = alumni.statusKemiripan === "Sangat mirip";
                     return (
                       <div

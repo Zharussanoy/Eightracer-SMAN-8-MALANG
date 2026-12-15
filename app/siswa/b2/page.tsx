@@ -41,12 +41,14 @@ import {
   KarakteristikProfileSummary,
   METRIK_KARAKTERISTIK,
   MOCK_CATATAN_LIST,
+  MapelPilihanItem,
   NILAI_AKADEMIK,
   NILAI_MAPEL_PILIHAN,
   NilaiSemester,
   OVERALL_SKOR,
   OverallSkor,
   RECAP_ASESMEN,
+  RecapAsesmen,
 } from "@/components/siswa/b-2/mockDataSiswa";
 
 function Breadcrumb({ tab }: { tab: SiswaTab }) {
@@ -73,7 +75,7 @@ function Breadcrumb({ tab }: { tab: SiswaTab }) {
 
 interface RawNilaiRaporItem {
   mata_pelajaran_id?: number;
-  mata_pelajaran?: { nama_mata_pelajaran?: string };
+  mata_pelajaran?: { nama_mapel?: string; nama_mata_pelajaran?: string; kelompok?: string };
   semester: number;
   nilai_akhir: string | number;
 }
@@ -116,6 +118,15 @@ export default function SiswaDashboardPage() {
   const [liveMetrics, setLiveMetrics] = useState<KarakteristikMetric[]>([]);
   const [liveOverallSkor, setLiveOverallSkor] = useState<OverallSkor | null>(null);
   const [liveNilaiDashboard, setLiveNilaiDashboard] = useState<NilaiSemester[]>([]);
+  const [liveRecapAsesmen, setLiveRecapAsesmen] = useState<RecapAsesmen[]>([]);
+  const [liveMapelPilihan, setLiveMapelPilihan] = useState<MapelPilihanItem[]>([]);
+  const [rawNilaiRapor, setRawNilaiRapor] = useState<RawNilaiRaporItem[]>([]);
+  const [hasLoadedAkademik, setHasLoadedAkademik] = useState(false);
+  const [liveMetaAkademik, setLiveMetaAkademik] = useState<{ tkaVal: string; totalPrestasi: string }>({
+    tkaVal: "-",
+    totalPrestasi: "0",
+  });
+  const [selectedAkademikTahun, setSelectedAkademikTahun] = useState<string>("Semua Tahun");
   const [isLoadingAkademik, setIsLoadingAkademik] = useState(false);
 
   const [biodata, setBiodata] = useState<BiodataSiswa>(INITIAL_BIODATA_SISWA);
@@ -214,6 +225,14 @@ export default function SiswaDashboardPage() {
 
         if (resAkademik?.data) {
           const { siswa, nilai_rapor, prestasi } = resAkademik.data;
+          setHasLoadedAkademik(true);
+          if (Array.isArray(nilai_rapor)) {
+            setRawNilaiRapor(nilai_rapor as RawNilaiRaporItem[]);
+          }
+          setLiveMetaAkademik({
+            tkaVal: siswa?.nilai_tka ? Number(siswa.nilai_tka).toFixed(1) : "-",
+            totalPrestasi: Array.isArray(prestasi) ? String(prestasi.length) : "0",
+          });
 
           if (Array.isArray(nilai_rapor) && nilai_rapor.length > 0) {
             const mapelMap = new Map<
@@ -225,17 +244,22 @@ export default function SiswaDashboardPage() {
                 sem2: string | number;
                 sem3: string | number;
                 scores: number[];
+                perSemester: Array<{ semester: number; nilai: number }>;
               }
             >();
             const semTotals: Record<number, { sum: number; count: number }> = {
               1: { sum: 0, count: 0 },
               2: { sum: 0, count: 0 },
               3: { sum: 0, count: 0 },
+              4: { sum: 0, count: 0 },
+              5: { sum: 0, count: 0 },
+              6: { sum: 0, count: 0 },
             };
             const semMapelMap = new Map<number, Array<{ nama: string; nilai: number }>>();
 
             (nilai_rapor as RawNilaiRaporItem[]).forEach((nr) => {
               const name =
+                nr.mata_pelajaran?.nama_mapel ||
                 nr.mata_pelajaran?.nama_mata_pelajaran ||
                 `Mata Pelajaran #${nr.mata_pelajaran_id}`;
               const scoreNum = parseFloat(String(nr.nilai_akhir));
@@ -248,6 +272,7 @@ export default function SiswaDashboardPage() {
                   sem2: "-",
                   sem3: "-",
                   scores: [] as number[],
+                  perSemester: [],
                 });
               }
 
@@ -258,6 +283,7 @@ export default function SiswaDashboardPage() {
 
               if (!isNaN(scoreNum)) {
                 item.scores.push(scoreNum);
+                item.perSemester.push({ semester: nr.semester, nilai: Math.round(scoreNum) });
                 if (semTotals[nr.semester]) {
                   semTotals[nr.semester].sum += scoreNum;
                   semTotals[nr.semester].count += 1;
@@ -278,6 +304,26 @@ export default function SiswaDashboardPage() {
                 return { semester: sem, rata, mapel };
               });
             setLiveNilaiDashboard(dashboardSemesters);
+
+            const livePilihan: MapelPilihanItem[] = Array.from(mapelMap.values())
+              .filter((m) => m.scores.length > 0)
+              .map((m) => {
+                const rata = Math.round(m.scores.reduce((a, b) => a + b, 0) / m.scores.length);
+                return {
+                  nama: m.mataPelajaran,
+                  nilai: rata,
+                  kompetensi: m.perSemester
+                    .sort((a, b) => a.semester - b.semester)
+                    .map((ps) => ({
+                      nama: `Semester ${ps.semester}`,
+                      deskripsi: `Capaian nilai akhir rapor ${m.mataPelajaran} pada Semester ${ps.semester}`,
+                      nilai: ps.nilai,
+                    })),
+                };
+              })
+              .sort((a, b) => b.nilai - a.nilai)
+              .slice(0, 6);
+            setLiveMapelPilihan(livePilihan);
 
             const mappedRows: AkademikMapelRow[] = Array.from(mapelMap.values()).map(
               (m) => {
@@ -300,12 +346,14 @@ export default function SiswaDashboardPage() {
 
             setLiveMapelList(mappedRows);
 
-            const calculatedTrends: TrendItem[] = [1, 2, 3].map((s) => ({
+            const activeSemesters = [1, 2, 3, 4, 5, 6].filter((s) => semTotals[s].count > 0);
+            const trendSems = activeSemesters.length > 0 ? activeSemesters : [1, 2, 3];
+            const calculatedTrends: TrendItem[] = trendSems.map((s) => ({
               semester: `Semester ${s}`,
               nilai:
                 semTotals[s].count > 0
                   ? Math.round(semTotals[s].sum / semTotals[s].count)
-                  : 88,
+                  : 0,
             }));
             setLiveTrends(calculatedTrends);
 
@@ -432,6 +480,32 @@ export default function SiswaDashboardPage() {
           }
         }
 
+        // Bangun Recap Asesmen & Metrik Karakteristik live dari data Backend
+        const livePrestasiAll =
+          (resAkademik?.data?.prestasi_murid || resAkademik?.data?.prestasi || []) as Array<{
+            jenis_prestasi?: string;
+          }>;
+        const prestasiAkademikCount = livePrestasiAll.filter(
+          (p) => (p.jenis_prestasi || "").toLowerCase() !== "non-akademik" && (p.jenis_prestasi || "").toLowerCase() !== "non akademik"
+        ).length;
+        const prestasiNonAkademikCount = livePrestasiAll.filter(
+          (p) => (p.jenis_prestasi || "").toLowerCase() === "non-akademik" || (p.jenis_prestasi || "").toLowerCase() === "non akademik"
+        ).length;
+        const prestasiAkademikScore = Math.min(100, prestasiAkademikCount * 25);
+        const prestasiNonAkademikScore = Math.min(100, prestasiNonAkademikCount * 25);
+
+        const presensiListForMetric = resAkademik?.data?.presensi || resAkademik?.data?.rekap_presensi || [];
+        const presensiVals = Array.isArray(presensiListForMetric)
+          ? presensiListForMetric.map((p) => Number(p.persentase_kehadiran)).filter((n) => !isNaN(n) && n > 0)
+          : [];
+        const livePresensiPct =
+          presensiVals.length > 0
+            ? Math.min(100, Math.round(presensiVals.reduce((a, b) => a + b, 0) / presensiVals.length))
+            : 0;
+
+        let liveRiasecScore = 0;
+        let liveMiScore = 0;
+
         if (resAsesmen?.data) {
           const { karakteristik, riasec, multiple_intelligence } = resAsesmen.data;
 
@@ -445,9 +519,6 @@ export default function SiswaDashboardPage() {
             }));
           }
 
-          // Menjaga agar 5 baris metrik karakteristik selalu lengkap dan seimbang sesuai UI/UX Figma (Gambar 1)
-          const updatedMetrics: KarakteristikMetric[] = METRIK_KARAKTERISTIK.map((m) => ({ ...m }));
-
           if (riasec) {
             const riasecScores = [
               riasec.realistic_score,
@@ -456,35 +527,39 @@ export default function SiswaDashboardPage() {
               riasec.social_score,
               riasec.enterprising_score,
               riasec.conventional_score,
-            ].filter((s) => s !== null && s !== undefined).map(Number);
+            ]
+              .filter((s) => s !== null && s !== undefined)
+              .map(Number);
 
-            const maxRiasec = riasecScores.length > 0 ? Math.max(...riasecScores) : 92;
-            const idxRiasec = updatedMetrics.findIndex((m) => m.kategori.toLowerCase().includes("riasec"));
-            if (idxRiasec !== -1) {
-              updatedMetrics[idxRiasec] = {
-                kategori: "Riasec",
-                persentase: maxRiasec,
-              };
-            }
+            liveRiasecScore = riasecScores.length > 0 ? Math.min(100, Math.round(Math.max(...riasecScores))) : 0;
           }
 
           if (Array.isArray(multiple_intelligence) && multiple_intelligence.length > 0) {
             const validScores = multiple_intelligence
               .map((mi) => Number(mi.skor))
               .filter((s) => !isNaN(s) && s > 0);
-            const avgMi = validScores.length > 0
-              ? Math.round(validScores.reduce((a, b) => a + b, 0) / validScores.length)
-              : 88;
-            const idxKm = updatedMetrics.findIndex((m) => m.kategori.toLowerCase().includes("kecerdasan"));
-            if (idxKm !== -1) {
-              updatedMetrics[idxKm] = {
-                kategori: "Kecerdasan Majemuk",
-                persentase: avgMi,
-              };
-            }
+            liveMiScore =
+              validScores.length > 0
+                ? Math.min(100, Math.round(validScores.reduce((a, b) => a + b, 0) / validScores.length))
+                : 0;
           }
+        }
 
-          setLiveMetrics(updatedMetrics);
+        if (resAkademik?.data || resAsesmen?.data) {
+          setLiveRecapAsesmen([
+            { kategori: "Riasec", skor: liveRiasecScore, total: 100 },
+            { kategori: "Prestasi", skor: prestasiAkademikScore, total: 100 },
+            { kategori: "Prestasi Non Akademik", skor: prestasiNonAkademikScore, total: 100 },
+            { kategori: "Kecerdasan Majemuk", skor: liveMiScore, total: 100 },
+          ]);
+
+          setLiveMetrics([
+            { kategori: "Riasec", persentase: liveRiasecScore },
+            { kategori: "Prestasi", persentase: prestasiAkademikScore },
+            { kategori: "Prestasi non akademik", persentase: prestasiNonAkademikScore },
+            { kategori: "Kecerdasan Majemuk", persentase: liveMiScore },
+            { kategori: "Presensi", persentase: livePresensiPct },
+          ]);
         }
       } finally {
         if (isMounted) setIsLoadingAkademik(false);
@@ -626,33 +701,162 @@ export default function SiswaDashboardPage() {
 
 
 
-        {activeTab === "Akademik" && (
-          <div className="flex flex-col gap-6">
+        {activeTab === "Akademik" && (() => {
+          const filteredRawRapor = rawNilaiRapor.filter((nr) => {
+            if (selectedAkademikTahun === "Semua Tahun") return true;
+            if (selectedAkademikTahun === "2025 / 2026") return nr.semester === 5 || nr.semester === 6;
+            if (selectedAkademikTahun === "2024 / 2025") return nr.semester === 3 || nr.semester === 4;
+            if (selectedAkademikTahun === "2023 / 2024") return nr.semester === 1 || nr.semester === 2;
+            return false;
+          });
 
-            <AkademikHeaderCard
-              siswaData={{
-                nama: biodata.nama,
-                nisn: biodata.nisn,
-                kelas: biodata.kelas,
-                status: biodata.status,
-                fotoUrl: biodata.fotoUrl,
-              }}
-              summaryCards={liveSummaryCards.length > 0 ? liveSummaryCards : undefined}
-              mapelData={liveMapelList.length > 0 ? liveMapelList : undefined}
-            />
+          const fMapelMap = new Map<
+            string,
+            {
+              id: string;
+              mataPelajaran: string;
+              sem1: string | number;
+              sem2: string | number;
+              sem3: string | number;
+              scores: number[];
+            }
+          >();
+          const fSemTotals: Record<number, { sum: number; count: number }> = {
+            1: { sum: 0, count: 0 },
+            2: { sum: 0, count: 0 },
+            3: { sum: 0, count: 0 },
+            4: { sum: 0, count: 0 },
+            5: { sum: 0, count: 0 },
+            6: { sum: 0, count: 0 },
+          };
 
+          filteredRawRapor.forEach((nr) => {
+            const name =
+              nr.mata_pelajaran?.nama_mapel ||
+              nr.mata_pelajaran?.nama_mata_pelajaran ||
+              `Mata Pelajaran #${nr.mata_pelajaran_id}`;
+            const scoreNum = parseFloat(String(nr.nilai_akhir));
+            if (!fMapelMap.has(name)) {
+              fMapelMap.set(name, {
+                id: String(nr.mata_pelajaran_id || name),
+                mataPelajaran: name,
+                sem1: "-",
+                sem2: "-",
+                sem3: "-",
+                scores: [],
+              });
+            }
+            const item = fMapelMap.get(name)!;
+            if (selectedAkademikTahun === "Semua Tahun") {
+              if (nr.semester === 1) item.sem1 = scoreNum;
+              if (nr.semester === 2) item.sem2 = scoreNum;
+              if (nr.semester === 3) item.sem3 = scoreNum;
+            } else if (selectedAkademikTahun === "2024 / 2025") {
+              if (nr.semester === 3) item.sem1 = scoreNum;
+              if (nr.semester === 4) item.sem2 = scoreNum;
+            } else if (selectedAkademikTahun === "2025 / 2026") {
+              if (nr.semester === 5) item.sem1 = scoreNum;
+              if (nr.semester === 6) item.sem2 = scoreNum;
+            } else if (selectedAkademikTahun === "2023 / 2024") {
+              if (nr.semester === 1) item.sem1 = scoreNum;
+              if (nr.semester === 2) item.sem2 = scoreNum;
+            }
+            if (!isNaN(scoreNum)) {
+              item.scores.push(scoreNum);
+              if (fSemTotals[nr.semester]) {
+                fSemTotals[nr.semester].sum += scoreNum;
+                fSemTotals[nr.semester].count += 1;
+              }
+            }
+          });
 
-            <div className="grid grid-cols-1 lg:grid-cols-[1fr_420px] gap-6 items-stretch">
-              <AkademikTablePanel
-                data={liveMapelList.length > 0 ? liveMapelList : undefined}
-                isLoading={isLoadingAkademik}
+          const fRows: AkademikMapelRow[] = Array.from(fMapelMap.values()).map((m) => {
+            const avg =
+              m.scores.length > 0
+                ? (m.scores.reduce((a, b) => a + b, 0) / m.scores.length).toFixed(1)
+                : "-";
+            const avgNum = parseFloat(avg);
+            return {
+              id: m.id,
+              mataPelajaran: m.mataPelajaran,
+              sem1: m.sem1,
+              sem2: m.sem2,
+              sem3: m.sem3,
+              rataRata: avg,
+              predikat: !isNaN(avgNum) && avgNum >= 85 ? "A" : "B",
+            };
+          });
+
+          const fScores = filteredRawRapor
+            .map((nr) => parseFloat(String(nr.nilai_akhir)))
+            .filter((n) => !isNaN(n));
+          const fAvg =
+            fScores.length > 0
+              ? (fScores.reduce((a, b) => a + b, 0) / fScores.length).toFixed(1)
+              : "0.0";
+
+          const fSummaryCards = hasLoadedAkademik
+            ? [
+                {
+                  label: "RATA-RATA RAPOR",
+                  value: fAvg,
+                  detail:
+                    selectedAkademikTahun === "Semua Tahun"
+                      ? "Dari seluruh mata pelajaran"
+                      : `Periode TA ${selectedAkademikTahun}`,
+                },
+                {
+                  label: "NILAI TKA",
+                  value: liveMetaAkademik.tkaVal,
+                  detail: "Skor Tes Kemampuan Akademik",
+                },
+                {
+                  label: "TOTAL MAPEL",
+                  value: String(fMapelMap.size),
+                  detail: "Mata pelajaran terdata",
+                },
+                {
+                  label: "PRESTASI SISWA",
+                  value: liveMetaAkademik.totalPrestasi,
+                  detail: "Capaian terverifikasi",
+                },
+              ]
+            : liveSummaryCards;
+
+          const fActiveSems = [1, 2, 3, 4, 5, 6].filter((s) => fSemTotals[s].count > 0);
+          const fTrends: TrendItem[] = fActiveSems.map((s) => ({
+            semester: `Semester ${s}`,
+            nilai: Math.round(fSemTotals[s].sum / fSemTotals[s].count),
+          }));
+
+          return (
+            <div className="flex flex-col gap-6">
+              <AkademikHeaderCard
+                siswaData={{
+                  nama: biodata.nama,
+                  nisn: biodata.nisn,
+                  kelas: biodata.kelas,
+                  status: biodata.status,
+                  fotoUrl: biodata.fotoUrl,
+                }}
+                summaryCards={fSummaryCards.length > 0 ? fSummaryCards : undefined}
+                mapelData={hasLoadedAkademik ? fRows : liveMapelList.length > 0 ? liveMapelList : undefined}
+                selectedTahun={selectedAkademikTahun}
+                onTahunChange={setSelectedAkademikTahun}
               />
-              <AkademikTrendPanel
-                trends={liveTrends.length > 0 ? liveTrends : undefined}
-              />
+
+              <div className="grid grid-cols-1 lg:grid-cols-[1fr_420px] gap-6 items-stretch">
+                <AkademikTablePanel
+                  data={hasLoadedAkademik ? fRows : liveMapelList.length > 0 ? liveMapelList : undefined}
+                  isLoading={isLoadingAkademik}
+                />
+                <AkademikTrendPanel
+                  trends={hasLoadedAkademik ? fTrends : liveTrends.length > 0 ? liveTrends : undefined}
+                />
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {activeTab === "Karakteristik" && (
           <div className="flex flex-col gap-6 sm:gap-7">
@@ -731,9 +935,9 @@ export default function SiswaDashboardPage() {
 
 
             <DashboardChartsWrapper
-              recapData={RECAP_ASESMEN}
+              recapData={liveRecapAsesmen.length > 0 ? liveRecapAsesmen : RECAP_ASESMEN}
               nilaiData={liveNilaiDashboard.length > 0 ? liveNilaiDashboard : NILAI_AKADEMIK}
-              mapelPilihanData={NILAI_MAPEL_PILIHAN}
+              mapelPilihanData={liveMapelPilihan.length > 0 ? liveMapelPilihan : NILAI_MAPEL_PILIHAN}
             />
           </div>
         )}

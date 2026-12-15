@@ -1,12 +1,15 @@
 "use client";
 
 import {
+  alumniAdminService,
+  AlumniTracerItem,
   eligibilitasService,
   KlasterProdiItem,
   KlasterProdiPayload,
   PerguruanTinggiItem,
   prodiAdminService,
   ptnService,
+  siswaAdminService,
 } from "@/services/b2";
 import {
   AlertCircle,
@@ -123,6 +126,77 @@ const TOP_PTN_SMARIHASTA = [
   },
 ];
 
+type TopPtnItem = (typeof TOP_PTN_SMARIHASTA)[number];
+
+interface KuotaProdiPtnRow {
+  prodi: string;
+  jenjang: string;
+  rumpun: "SAINTEK" | "SOSHUM";
+  kuota_snbp: number;
+  peminat: number;
+  ketetatan: string;
+}
+
+const KUOTA_RINCI_PTN: Record<string, KuotaProdiPtnRow[]> = {
+  ub: [
+    { prodi: "Pendidikan Dokter", jenjang: "S1", rumpun: "SAINTEK", kuota_snbp: 65, peminat: 1580, ketetatan: "4.1%" },
+    { prodi: "Teknik Informatika", jenjang: "S1", rumpun: "SAINTEK", kuota_snbp: 68, peminat: 1490, ketetatan: "4.6%" },
+    { prodi: "Sistem Informasi", jenjang: "S1", rumpun: "SAINTEK", kuota_snbp: 64, peminat: 1120, ketetatan: "5.7%" },
+    { prodi: "Ilmu Hukum", jenjang: "S1", rumpun: "SOSHUM", kuota_snbp: 150, peminat: 1620, ketetatan: "9.3%" },
+    { prodi: "Manajemen", jenjang: "S1", rumpun: "SOSHUM", kuota_snbp: 105, peminat: 1430, ketetatan: "7.3%" },
+    { prodi: "Akuntansi", jenjang: "S1", rumpun: "SOSHUM", kuota_snbp: 100, peminat: 1280, ketetatan: "7.8%" },
+  ],
+  um: [
+    { prodi: "Teknik Informatika", jenjang: "S1", rumpun: "SAINTEK", kuota_snbp: 54, peminat: 980, ketetatan: "5.5%" },
+    { prodi: "Psikologi", jenjang: "S1", rumpun: "SOSHUM", kuota_snbp: 84, peminat: 1210, ketetatan: "6.9%" },
+    { prodi: "Manajemen", jenjang: "S1", rumpun: "SOSHUM", kuota_snbp: 96, peminat: 1350, ketetatan: "7.1%" },
+    { prodi: "Pendidikan Matematika", jenjang: "S1", rumpun: "SAINTEK", kuota_snbp: 60, peminat: 620, ketetatan: "9.7%" },
+    { prodi: "Ilmu Kesehatan Masyarakat", jenjang: "S1", rumpun: "SAINTEK", kuota_snbp: 66, peminat: 890, ketetatan: "7.4%" },
+  ],
+  its: [
+    { prodi: "Teknik Informatika", jenjang: "S1", rumpun: "SAINTEK", kuota_snbp: 56, peminat: 1640, ketetatan: "3.4%" },
+    { prodi: "Sistem Informasi", jenjang: "S1", rumpun: "SAINTEK", kuota_snbp: 48, peminat: 1180, ketetatan: "4.1%" },
+    { prodi: "Teknik Elektro", jenjang: "S1", rumpun: "SAINTEK", kuota_snbp: 52, peminat: 840, ketetatan: "6.2%" },
+    { prodi: "Teknik Industri", jenjang: "S1", rumpun: "SAINTEK", kuota_snbp: 50, peminat: 1090, ketetatan: "4.6%" },
+    { prodi: "Statistika", jenjang: "S1", rumpun: "SAINTEK", kuota_snbp: 44, peminat: 760, ketetatan: "5.8%" },
+  ],
+  unair: [
+    { prodi: "Kedokteran", jenjang: "S1", rumpun: "SAINTEK", kuota_snbp: 60, peminat: 1710, ketetatan: "3.5%" },
+    { prodi: "Farmasi", jenjang: "S1", rumpun: "SAINTEK", kuota_snbp: 56, peminat: 1240, ketetatan: "4.5%" },
+    { prodi: "Kedokteran Gigi", jenjang: "S1", rumpun: "SAINTEK", kuota_snbp: 50, peminat: 1120, ketetatan: "4.5%" },
+    { prodi: "Ilmu Hukum", jenjang: "S1", rumpun: "SOSHUM", kuota_snbp: 72, peminat: 1050, ketetatan: "6.9%" },
+    { prodi: "Manajemen", jenjang: "S1", rumpun: "SOSHUM", kuota_snbp: 65, peminat: 1180, ketetatan: "5.5%" },
+  ],
+  ugm: [
+    { prodi: "Kedokteran", jenjang: "S1", rumpun: "SAINTEK", kuota_snbp: 53, peminat: 1920, ketetatan: "2.8%" },
+    { prodi: "Ilmu Komputer", jenjang: "S1", rumpun: "SAINTEK", kuota_snbp: 30, peminat: 1140, ketetatan: "2.6%" },
+    { prodi: "Farmasi", jenjang: "S1", rumpun: "SAINTEK", kuota_snbp: 72, peminat: 1510, ketetatan: "4.8%" },
+    { prodi: "Psikologi", jenjang: "S1", rumpun: "SOSHUM", kuota_snbp: 68, peminat: 1680, ketetatan: "4.0%" },
+    { prodi: "Hukum", jenjang: "S1", rumpun: "SOSHUM", kuota_snbp: 99, peminat: 1590, ketetatan: "6.2%" },
+  ],
+  ui: [
+    { prodi: "Pendidikan Dokter", jenjang: "S1", rumpun: "SAINTEK", kuota_snbp: 55, peminat: 1890, ketetatan: "2.9%" },
+    { prodi: "Ilmu Komputer", jenjang: "S1", rumpun: "SAINTEK", kuota_snbp: 46, peminat: 1540, ketetatan: "3.0%" },
+    { prodi: "Ilmu Hukum", jenjang: "S1", rumpun: "SOSHUM", kuota_snbp: 110, peminat: 1940, ketetatan: "5.7%" },
+    { prodi: "Manajemen", jenjang: "S1", rumpun: "SOSHUM", kuota_snbp: 78, peminat: 1820, ketetatan: "4.3%" },
+    { prodi: "Akuntansi", jenjang: "S1", rumpun: "SOSHUM", kuota_snbp: 72, peminat: 1560, ketetatan: "4.6%" },
+  ],
+  itb: [
+    { prodi: "STEI - Komputasi", jenjang: "S1", rumpun: "SAINTEK", kuota_snbp: 105, peminat: 2450, ketetatan: "4.3%" },
+    { prodi: "FTI - Sistem & Proses", jenjang: "S1", rumpun: "SAINTEK", kuota_snbp: 130, peminat: 1890, ketetatan: "6.9%" },
+    { prodi: "SBM (Sekolah Bisnis & Manajemen)", jenjang: "S1", rumpun: "SOSHUM", kuota_snbp: 75, peminat: 1760, ketetatan: "4.3%" },
+    { prodi: "SF (Sekolah Farmasi)", jenjang: "S1", rumpun: "SAINTEK", kuota_snbp: 68, peminat: 1210, ketetatan: "5.6%" },
+    { prodi: "SAPPK (Arsitektur & PWK)", jenjang: "S1", rumpun: "SAINTEK", kuota_snbp: 82, peminat: 1340, ketetatan: "6.1%" },
+  ],
+  ipb: [
+    { prodi: "Ilmu Komputer", jenjang: "S1", rumpun: "SAINTEK", kuota_snbp: 56, peminat: 1320, ketetatan: "4.2%" },
+    { prodi: "Teknologi Pangan", jenjang: "S1", rumpun: "SAINTEK", kuota_snbp: 52, peminat: 980, ketetatan: "5.3%" },
+    { prodi: "Ilmu Gizi", jenjang: "S1", rumpun: "SAINTEK", kuota_snbp: 48, peminat: 1150, ketetatan: "4.2%" },
+    { prodi: "Statistika dan Sains Data", jenjang: "S1", rumpun: "SAINTEK", kuota_snbp: 45, peminat: 890, ketetatan: "5.1%" },
+    { prodi: "Manajemen", jenjang: "S1", rumpun: "SOSHUM", kuota_snbp: 64, peminat: 1290, ketetatan: "5.0%" },
+  ],
+};
+
 // Opsi Kecerdasan Majemuk Dominan Gardner
 const OPSI_KECERDASAN = [
   "Logis-Matematis",
@@ -159,6 +233,33 @@ export default function ManajemenMasterProdi() {
   const [ptnList, setPtnList] = useState<PerguruanTinggiItem[]>([]);
   const [isLoadingPtn, setIsLoadingPtn] = useState(false);
   const [searchPtn, setSearchPtn] = useState("");
+  const [selectedPtnDetail, setSelectedPtnDetail] = useState<TopPtnItem | null>(null);
+  const [searchProdiPtn, setSearchProdiPtn] = useState("");
+  const [ptnAlumniList, setPtnAlumniList] = useState<AlumniTracerItem[]>([]);
+  const [isLoadingPtnAlumni, setIsLoadingPtnAlumni] = useState(false);
+
+  const handleOpenKuotaRinci = async (ptn: TopPtnItem) => {
+    setSelectedPtnDetail(ptn);
+    setSearchProdiPtn("");
+    setPtnAlumniList([]);
+    setIsLoadingPtnAlumni(true);
+    try {
+      const resAdmin = await alumniAdminService
+        .getAllAdmin({ ptn_diterima: ptn.nama_pt })
+        .catch(() => null);
+      const adminRows = resAdmin?.data?.data ?? [];
+      if (adminRows.length > 0) {
+        setPtnAlumniList(adminRows);
+      } else {
+        const resPub = await alumniAdminService
+          .getAllPublic({ univ: ptn.nama_pt, per_page: 20 })
+          .catch(() => null);
+        setPtnAlumniList(resPub?.data ?? []);
+      }
+    } finally {
+      setIsLoadingPtnAlumni(false);
+    }
+  };
 
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -182,6 +283,36 @@ export default function ManajemenMasterProdi() {
 
 
   const [isSyncingKuota, setIsSyncingKuota] = useState(false);
+  const [liveTotalSiswa, setLiveTotalSiswa] = useState(0);
+  const [liveSaintekKlaster, setLiveSaintekKlaster] = useState(0);
+  const [liveSoshumKlaster, setLiveSoshumKlaster] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    const loadLiveStats = async () => {
+      const [siswaRes, saintekRes, soshumRes] = await Promise.all([
+        siswaAdminService.getAll({ per_page: 1 }).catch(() => null),
+        prodiAdminService.getAll({ kelompok_rumpun: "SAINTEK", per_page: 1 }).catch(() => null),
+        prodiAdminService.getAll({ kelompok_rumpun: "SOSHUM", per_page: 1 }).catch(() => null),
+      ]);
+      if (!active) return;
+      setLiveTotalSiswa(siswaRes?.data?.total ?? 0);
+      setLiveSaintekKlaster(saintekRes?.data?.total ?? 0);
+      setLiveSoshumKlaster(soshumRes?.data?.total ?? 0);
+    };
+    loadLiveStats();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const liveKuotaEligible = Math.round(liveTotalSiswa * 0.4);
+  const totalRumpunKlaster = liveSaintekKlaster + liveSoshumKlaster;
+  const saintekShare = totalRumpunKlaster > 0 ? liveSaintekKlaster / totalRumpunKlaster : 0.6;
+  const liveKuotaMipa = Math.round(liveKuotaEligible * saintekShare);
+  const liveKuotaIps = Math.max(0, liveKuotaEligible - liveKuotaMipa);
+  const liveMipaPct = liveKuotaEligible > 0 ? ((liveKuotaMipa / liveKuotaEligible) * 100).toFixed(1) : "0.0";
+  const liveIpsPct = liveKuotaEligible > 0 ? ((liveKuotaIps / liveKuotaEligible) * 100).toFixed(1) : "0.0";
 
   const fetchProdiList = async (page = 1) => {
     try {
@@ -464,9 +595,9 @@ export default function ManajemenMasterProdi() {
             <p className="text-[11px] font-semibold text-[#6E6678] uppercase tracking-wider">
               Total Kuota Eligible SNBP
             </p>
-            <p className="text-[24px] font-bold text-[#6941C6] mt-1">168 Siswa</p>
+            <p className="text-[24px] font-bold text-[#6941C6] mt-1">{liveKuotaEligible} Siswa</p>
             <p className="text-[11px] text-[#6E6678] mt-0.5">
-              40% Kuota Akreditasi A (dari 420 siswa)
+              40% Kuota Akreditasi A (dari {liveTotalSiswa} siswa)
             </p>
           </div>
           <div className="w-11 h-11 rounded-full bg-[#F4EBFF] text-[#7F56D9] flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform duration-200">
@@ -477,11 +608,11 @@ export default function ManajemenMasterProdi() {
         <div className="bg-white rounded-xl p-5 border border-[#EAECF0] shadow-xs flex items-center justify-between hover:shadow-md hover:-translate-y-1 hover:border-blue-200 transition-all duration-200 group">
           <div>
             <p className="text-[11px] font-semibold text-[#6E6678] uppercase tracking-wider">
-              Alokasi Kuota MIPA
+              Alokasi Kuota MIPA / SAINTEK
             </p>
-            <p className="text-[24px] font-bold text-[#1F1729] mt-1">96 Siswa</p>
+            <p className="text-[24px] font-bold text-[#1F1729] mt-1">{liveKuotaMipa} Siswa</p>
             <p className="text-[11px] text-[#148557] font-medium mt-0.5">
-              57.1% Porsi Jurusan MIPA
+              {liveMipaPct}% Porsi ({liveSaintekKlaster} Klaster SAINTEK)
             </p>
           </div>
           <div className="w-11 h-11 rounded-full bg-[#EFF8FF] text-[#175CD3] flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform duration-200">
@@ -492,11 +623,11 @@ export default function ManajemenMasterProdi() {
         <div className="bg-white rounded-xl p-5 border border-[#EAECF0] shadow-xs flex items-center justify-between hover:shadow-md hover:-translate-y-1 hover:border-red-200 transition-all duration-200 group">
           <div>
             <p className="text-[11px] font-semibold text-[#6E6678] uppercase tracking-wider">
-              Alokasi Kuota IPS
+              Alokasi Kuota IPS / SOSHUM
             </p>
-            <p className="text-[24px] font-bold text-[#1F1729] mt-1">72 Siswa</p>
+            <p className="text-[24px] font-bold text-[#1F1729] mt-1">{liveKuotaIps} Siswa</p>
             <p className="text-[11px] text-[#B54708] font-medium mt-0.5">
-              42.9% Porsi Jurusan IPS
+              {liveIpsPct}% Porsi ({liveSoshumKlaster} Klaster SOSHUM)
             </p>
           </div>
           <div className="w-11 h-11 rounded-full bg-[#FEF3F2] text-[#B42318] flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform duration-200">
@@ -652,10 +783,29 @@ export default function ManajemenMasterProdi() {
                       </tr>
                     ) : (
                       prodiList.map((prodi, idx) => {
-                        const isSoshum =
-                          prodi.deskripsi?.toLowerCase().includes("soshum") ||
-                          prodi.nama_klaster?.toLowerCase().includes("hukum") ||
-                          prodi.nama_klaster?.toLowerCase().includes("ekonomi");
+                        const namaLower = (prodi.nama_klaster || "").toLowerCase();
+                        const deskLower = (prodi.deskripsi || "").toLowerCase();
+                        const isSoshum = prodi.kelompok_rumpun
+                          ? prodi.kelompok_rumpun.toUpperCase() === "SOSHUM"
+                          : deskLower.includes("soshum") ||
+                            (!deskLower.includes("saintek") &&
+                              [
+                                "hukum",
+                                "ekonomi",
+                                "manajemen",
+                                "akuntansi",
+                                "bisnis",
+                                "komunikasi",
+                                "psikologi",
+                                "humaniora",
+                                "sosial",
+                                "politik",
+                                "hubungan internasional",
+                                "pendidikan",
+                                "bahasa",
+                                "sastra",
+                                "seni",
+                              ].some((kw) => namaLower.includes(kw)));
                         return (
                           <tr
                             key={prodi.id}
@@ -851,10 +1001,14 @@ export default function ManajemenMasterProdi() {
                   </div>
 
                   <div className="mt-4 pt-3 border-t border-[#F2F4F7]">
-                    <span className="text-[10.5px] font-semibold text-[#7F56D9] hover:text-[#53389E] inline-flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenKuotaRinci(ptn)}
+                      className="text-[11px] font-semibold text-[#7F56D9] hover:text-[#53389E] inline-flex items-center gap-1 cursor-pointer transition-colors"
+                    >
                       <span>Lihat Kuota Rinci</span>
-                      <ChevronRight className="w-3 h-3" />
-                    </span>
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 </div>
               ))}
@@ -1064,6 +1218,208 @@ export default function ManajemenMasterProdi() {
                 ) : (
                   <span>Ya, Hapus</span>
                 )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL KUOTA RINCI PTN */}
+      {selectedPtnDetail && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelectedPtnDetail(null);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/45 backdrop-blur-xs animate-in fade-in"
+        >
+          <div className="relative w-full max-w-[720px] max-h-[90vh] flex flex-col rounded-2xl bg-white shadow-xl border border-[#E9D7FE] overflow-hidden text-[#1F2937]">
+            {/* Header */}
+            <div className="flex items-start justify-between gap-3 p-5 border-b border-[#EAECF0] bg-[#FAF9FE] shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-11 h-11 rounded-xl bg-[#F4EBFF] text-[#7F56D9] font-bold text-[14px] flex items-center justify-center border border-[#E9D7FE] shrink-0">
+                  {selectedPtnDetail.nama_singkat}
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="font-bold text-[15px] text-[#1F1729] truncate">
+                      Kuota Rinci SNBP — {selectedPtnDetail.nama_pt}
+                    </h3>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#DCFCE7] text-[#148557] border border-[#86EFAC]">
+                      Akreditasi {selectedPtnDetail.akreditasi}
+                    </span>
+                  </div>
+                  <p className="text-[11.5px] text-[#6E6678] flex items-center gap-1 mt-0.5">
+                    <MapPin className="w-3 h-3 text-[#98A2B3]" />
+                    {selectedPtnDetail.kota}, {selectedPtnDetail.provinsi}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedPtnDetail(null)}
+                className="w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer shrink-0"
+                title="Tutup Modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="p-5 space-y-5 overflow-y-auto">
+              {/* Ringkasan Kuota */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="p-3 rounded-xl bg-[#F9F5FF] border border-[#E9D7FE]">
+                  <p className="text-[10px] font-semibold text-[#6941C6] uppercase">Daya Tampung SNBP</p>
+                  <p className="text-[15px] font-bold text-[#1F1729] mt-0.5">
+                    {selectedPtnDetail.daya_tampung_snbp} Kursi
+                  </p>
+                </div>
+                <div className="p-3 rounded-xl bg-[#F8F9FC] border border-[#EAECF0]">
+                  <p className="text-[10px] font-semibold text-[#667085] uppercase">Rasio Ketetatan</p>
+                  <p className="text-[15px] font-bold text-[#6941C6] mt-0.5">
+                    {selectedPtnDetail.rasio_ketetatan}
+                  </p>
+                </div>
+                <div className="p-3 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0]">
+                  <p className="text-[10px] font-semibold text-[#15803D] uppercase">Fokus Unggulan</p>
+                  <p className="text-[12.5px] font-bold text-[#148557] mt-1">
+                    {selectedPtnDetail.favorit_jalur}
+                  </p>
+                </div>
+                <div className="p-3 rounded-xl bg-[#F8F9FC] border border-[#EAECF0]">
+                  <p className="text-[10px] font-semibold text-[#667085] uppercase">Alumni SMARIHASTA</p>
+                  <p className="text-[15px] font-bold text-[#1F1729] mt-0.5">
+                    {isLoadingPtnAlumni ? "..." : `${ptnAlumniList.length} Terdata`}
+                  </p>
+                </div>
+              </div>
+
+              {/* Tabel Rincian Kuota Prodi */}
+              <div className="space-y-2.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <h4 className="text-[13px] font-bold text-[#1F1729] flex items-center gap-1.5">
+                    <BookOpen className="w-4 h-4 text-[#7F56D9]" />
+                    <span>Rincian Daya Tampung Program Studi Favorit</span>
+                  </h4>
+                  <div className="relative w-full sm:w-56">
+                    <Search className="w-3.5 h-3.5 text-[#667085] absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      placeholder="Cari program studi..."
+                      value={searchProdiPtn}
+                      onChange={(e) => setSearchProdiPtn(e.target.value)}
+                      className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-[#D0D5DD] text-[11.5px] text-[#1F1729] focus:outline-hidden focus:ring-1 focus:ring-[#7F56D9]"
+                    />
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto rounded-xl border border-[#EAECF0]">
+                  <table className="w-full text-left text-[11.5px]">
+                    <thead className="bg-[#F8F9FC] border-b border-[#EAECF0] text-[#475467] uppercase text-[10px] font-bold">
+                      <tr>
+                        <th className="px-3.5 py-2.5">Program Studi</th>
+                        <th className="px-3 py-2.5 text-center">Jenjang</th>
+                        <th className="px-3 py-2.5 text-center">Rumpun</th>
+                        <th className="px-3 py-2.5 text-right">Kuota SNBP</th>
+                        <th className="px-3 py-2.5 text-right">Peminat</th>
+                        <th className="px-3.5 py-2.5 text-right">Ketetatan</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#EAECF0]">
+                      {(KUOTA_RINCI_PTN[selectedPtnDetail.id] || [])
+                        .filter(
+                          (row) =>
+                            !searchProdiPtn.trim() ||
+                            row.prodi.toLowerCase().includes(searchProdiPtn.toLowerCase()) ||
+                            row.rumpun.toLowerCase().includes(searchProdiPtn.toLowerCase())
+                        )
+                        .map((row) => (
+                          <tr key={row.prodi} className="hover:bg-[#FAF9FE] transition-colors">
+                            <td className="px-3.5 py-2.5 font-semibold text-[#1F1729]">{row.prodi}</td>
+                            <td className="px-3 py-2.5 text-center text-[#475467]">{row.jenjang}</td>
+                            <td className="px-3 py-2.5 text-center">
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                                  row.rumpun === "SAINTEK"
+                                    ? "bg-[#EFF8FF] text-[#175CD3]"
+                                    : "bg-[#FEF3F2] text-[#B42318]"
+                                }`}
+                              >
+                                {row.rumpun}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2.5 text-right font-bold text-[#1F1729]">
+                              {row.kuota_snbp} Kursi
+                            </td>
+                            <td className="px-3 py-2.5 text-right text-[#475467]">
+                              {row.peminat.toLocaleString("id-ID")}
+                            </td>
+                            <td className="px-3.5 py-2.5 text-right font-bold text-[#6941C6]">
+                              {row.ketetatan}
+                            </td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Rekam Jejak Alumni SMARIHASTA di PTN Ini */}
+              <div className="space-y-2">
+                <h4 className="text-[13px] font-bold text-[#1F1729] flex items-center gap-1.5">
+                  <GraduationCap className="w-4 h-4 text-[#7F56D9]" />
+                  <span>Rekam Jejak Alumni SMARIHASTA di {selectedPtnDetail.nama_singkat}</span>
+                </h4>
+                {isLoadingPtnAlumni ? (
+                  <div className="p-4 rounded-xl border border-[#EAECF0] bg-[#F8F9FC] flex items-center justify-center gap-2 text-[11.5px] text-[#667085]">
+                    <Loader2 className="w-4 h-4 animate-spin text-[#7F56D9]" />
+                    <span>Memuat data alumni dari database...</span>
+                  </div>
+                ) : ptnAlumniList.length === 0 ? (
+                  <div className="p-3.5 rounded-xl border border-[#EAECF0] bg-[#F8F9FC] text-[11.5px] text-[#667085]">
+                    Belum ada data alumni terdata untuk {selectedPtnDetail.nama_pt} pada database saat ini.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-44 overflow-y-auto pr-1">
+                    {ptnAlumniList.map((alm, idx) => (
+                      <div
+                        key={alm.id ?? idx}
+                        className="p-3 rounded-xl border border-[#EAECF0] bg-[#FAF9FE] flex items-start justify-between gap-2 text-[11px]"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-bold text-[#1F1729] truncate">
+                            {alm.siswa?.nama_lengkap || alm.nama || "Alumni"}
+                          </p>
+                          <p className="text-[#6941C6] font-medium truncate">
+                            {alm.program_studi || alm.prodi || "-"}
+                          </p>
+                          <p className="text-[10px] text-[#667085] mt-0.5">
+                            Jalur: {alm.jalur_masuk || "-"} &bull; Lulus{" "}
+                            {alm.siswa?.tahun_lulus || alm.tahun_lulus || alm.buku_alumni?.tahun_lulusan || "-"}
+                          </p>
+                        </div>
+                        {(alm.nilai_rapor_pendaftaran || alm.nilai_rapor) && (
+                          <span className="px-2 py-0.5 rounded-md bg-white border border-[#E9D7FE] text-[10px] font-bold text-[#53389E] shrink-0">
+                            Rapor {Number(alm.nilai_rapor_pendaftaran ?? alm.nilai_rapor).toFixed(2)}
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="flex items-center justify-end p-4 border-t border-[#EAECF0] bg-[#FAF9FE] shrink-0">
+              <button
+                type="button"
+                onClick={() => setSelectedPtnDetail(null)}
+                className="px-4 py-2 rounded-lg bg-[#7F56D9] hover:bg-[#6941C6] text-white text-[12px] font-semibold transition-colors cursor-pointer"
+              >
+                Tutup
               </button>
             </div>
           </div>

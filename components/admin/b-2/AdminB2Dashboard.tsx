@@ -184,7 +184,7 @@ export default function AdminB2Dashboard() {
 
   // State pencarian ranking eligibilitas
   const [searchRanking, setSearchRanking] = useState("");
-  const [filterPeriode, setFilterPeriode] = useState("2026/2027 Ganjil");
+  const [filterPeriode, setFilterPeriode] = useState("2025/2026 Genap");
 
   // State manajemen data siswa
   const [searchSiswa, setSearchSiswa] = useState("");
@@ -208,13 +208,13 @@ export default function AdminB2Dashboard() {
     try {
       setIsCalculating(true);
       setCalcNotification(null);
-      const res = await eligibilitasService.kalkulasiOtomatis();
+      const res = await eligibilitasService.kalkulasiOtomatis({ periode: filterPeriode });
       setCalcNotification({
         type: "success",
         message: res?.message || "Kalkulasi ranking eligibilitas berhasil diproses di backend!",
       });
       // Segera sinkronkan ulang tabel ranking dengan data hasil kalkulasi terbaru
-      await fetchLiveRanking(1, searchRanking);
+      await fetchLiveRanking(1, searchRanking, filterPeriode);
     } catch (err: unknown) {
       setCalcNotification({
         type: "error",
@@ -236,13 +236,14 @@ export default function AdminB2Dashboard() {
     to: DATA_RANKING_ELIGIBILITAS.length,
   });
 
-  const fetchLiveRanking = async (page = 1, search = searchRanking) => {
+  const fetchLiveRanking = async (page = 1, search = searchRanking, periode = filterPeriode) => {
     try {
       setIsRankingLoading(true);
       const res = await eligibilitasService.getRankingList({
         page,
         per_page: 10,
         search: search.trim() || undefined,
+        periode: periode || undefined,
       });
 
       if (res?.data?.data && Array.isArray(res.data.data)) {
@@ -332,7 +333,10 @@ export default function AdminB2Dashboard() {
   const handleDownloadExcel = async (params?: { kelas?: string; jurusan_id?: number | string }) => {
     try {
       setIsExportingExcel(true);
-      await eligibilitasService.downloadExportExcel(params);
+      await eligibilitasService.downloadExportExcel({
+        ...params,
+        periode: filterPeriode || undefined,
+      });
       setCalcNotification({
         type: "success",
         message: "Laporan eligibilitas format Excel/CSV berhasil diunduh dari backend!",
@@ -352,6 +356,7 @@ export default function AdminB2Dashboard() {
       setIsExportingPdf(true);
       const res = await eligibilitasService.getExportPdfData({
         kelas: filterKelasParam && filterKelasParam !== "Semua Kelas" ? filterKelasParam : undefined,
+        periode: filterPeriode || undefined,
       });
       if (res?.data) {
         setPdfReportData(res.data);
@@ -539,7 +544,7 @@ export default function AdminB2Dashboard() {
       // Sinkronkan ulang data siswa dan ranking live
       await Promise.all([
         fetchLiveSiswa(1, searchSiswa, filterKelas),
-        fetchLiveRanking(1, searchRanking),
+        fetchLiveRanking(1, searchRanking, filterPeriode),
       ]);
     } catch (err: unknown) {
       setImportError((err instanceof Error ? err.message : null) || "Terjadi kesalahan saat memproses impor berkas Excel.");
@@ -562,6 +567,7 @@ export default function AdminB2Dashboard() {
   };
 
   const [liveSiswaList, setLiveSiswaList] = useState<LiveSiswaRowItem[]>([]);
+  const [hasLoadedLiveSiswa, setHasLoadedLiveSiswa] = useState(false);
   const [isSiswaLoading, setIsSiswaLoading] = useState(false);
   const [siswaPage, setSiswaPage] = useState(1);
   const [siswaPagination, setSiswaPagination] = useState({
@@ -703,6 +709,7 @@ export default function AdminB2Dashboard() {
       setIsSiswaLoading(true);
       const res = await siswaAdminService.getAll({
         page,
+        per_page: 100,
         nama_lengkap: nama || undefined,
         kelas: kelas && kelas !== "Semua Kelas" ? kelas : undefined,
       });
@@ -769,6 +776,7 @@ export default function AdminB2Dashboard() {
             };
           });
           setLiveSiswaList(mapped);
+          setHasLoadedLiveSiswa(true);
           setSiswaPagination({
             total: res.data.total ?? mapped.length,
             currentPage: res.data.current_page ?? page,
@@ -786,7 +794,7 @@ export default function AdminB2Dashboard() {
   };
 
   useEffect(() => {
-    fetchLiveRanking(1, "");
+    fetchLiveRanking(1, "", filterPeriode);
     fetchLiveSiswa(1, "", "");
   }, []);
 
@@ -796,12 +804,28 @@ export default function AdminB2Dashboard() {
       item.nisn.includes(searchRanking)
   );
 
-  const filteredSiswaMock = DATA_MANAJEMEN_SISWA.filter((item) => {
+  const availableKelasOptions = hasLoadedLiveSiswa
+    ? Array.from(
+        new Set(
+          liveSiswaList
+            .map((item) => item.kelas)
+            .filter((k): k is string => Boolean(k && k !== "-"))
+        )
+      ).sort((a, b) => a.localeCompare(b, "id", { numeric: true }))
+    : ["MIPA", "IPS"];
+
+  const siswaSource: LiveSiswaRowItem[] = hasLoadedLiveSiswa ? liveSiswaList : DATA_MANAJEMEN_SISWA;
+
+  const displayedSiswa: LiveSiswaRowItem[] = siswaSource.filter((item) => {
+    const q = searchSiswa.trim().toLowerCase();
     const matchSearch =
-      item.nama.toLowerCase().includes(searchSiswa.toLowerCase()) ||
-      item.nisn.includes(searchSiswa);
+      !q ||
+      item.nama.toLowerCase().includes(q) ||
+      item.nisn.toLowerCase().includes(q);
     const matchKelas =
-      filterKelas === "Semua Kelas" || item.kelas.includes(filterKelas);
+      filterKelas === "Semua Kelas" ||
+      item.kelas.toLowerCase() === filterKelas.toLowerCase() ||
+      item.kelas.toLowerCase().includes(filterKelas.toLowerCase());
     const matchStatus =
       filterStatus === "Semua Status" || item.statusKelengkapan === filterStatus;
     const matchGender =
@@ -809,7 +833,72 @@ export default function AdminB2Dashboard() {
     return matchSearch && matchKelas && matchStatus && matchGender;
   });
 
-  const displayedSiswa: LiveSiswaRowItem[] = liveSiswaList.length > 0 ? liveSiswaList : filteredSiswaMock;
+  const totalSiswaLive = hasLoadedLiveSiswa ? siswaPagination.total || liveSiswaList.length : 0;
+  const kuotaEligibleLive = Math.round(totalSiswaLive * 0.4);
+  const siswaLengkapCount = liveSiswaList.filter((s) => s.statusKelengkapan === "Lengkap").length;
+  const persenLengkapLive =
+    totalSiswaLive > 0 ? Number(((siswaLengkapCount / totalSiswaLive) * 100).toFixed(1)) : 0;
+  const siswaLakiCount = liveSiswaList.filter((s) => s.gender === "Laki-laki").length;
+  const siswaPerempuanCount = liveSiswaList.filter((s) => s.gender === "Perempuan").length;
+  const tkaValues = liveSiswaList
+    .map((s) => Number(s.rawItem?.nilai_tka))
+    .filter((n) => Number.isFinite(n) && n > 0);
+  const rataTkaLive =
+    tkaValues.length > 0
+      ? (tkaValues.reduce((acc, n) => acc + n, 0) / tkaValues.length).toFixed(1)
+      : "0.0";
+  const totalKelasLive = hasLoadedLiveSiswa ? availableKelasOptions.length : 0;
+
+  const liveKpiHeaderItems = hasLoadedLiveSiswa
+    ? [
+        {
+          id: "total-siswa",
+          label: "Total Siswa Angkatan",
+          value: String(totalSiswaLive),
+          subtext: `${siswaLakiCount} Laki-laki, ${siswaPerempuanCount} Perempuan`,
+          iconType: "users" as const,
+          colorTheme: "blue" as const,
+        },
+        {
+          id: "kuota-eligible",
+          label: "Kuota Eligible SNBP",
+          value: `${kuotaEligibleLive} Siswa`,
+          subtext: `40% dari ${totalSiswaLive} siswa aktif`,
+          iconType: "pin" as const,
+          colorTheme: "purple" as const,
+        },
+        {
+          id: "rata-tka",
+          label: "Rata-rata Nilai TKA",
+          value: rataTkaLive,
+          subtext: `${tkaValues.length} dari ${totalSiswaLive} siswa terdata`,
+          iconType: "chart" as const,
+          colorTheme: "cyan" as const,
+        },
+        {
+          id: "validasi-berkas",
+          label: "Tingkat Kelengkapan Data",
+          value: `${persenLengkapLive.toFixed(1)}%`,
+          subtext: `${siswaLengkapCount} dari ${totalSiswaLive} Lengkap`,
+          iconType: "shield" as const,
+          colorTheme: "green" as const,
+        },
+      ]
+    : KPI_HEADER_ITEMS;
+
+  const SEBARAN_COLORS = ["#226CE0", "#7F56D9", "#148557", "#F59E0B", "#EC4899", "#06B6D4", "#6366F1"];
+  const liveSebaranJurusan = hasLoadedLiveSiswa
+    ? availableKelasOptions.map((kelasNama, idx) => {
+        const jumlah = liveSiswaList.filter((s) => s.kelas === kelasNama).length;
+        const persen = totalSiswaLive > 0 ? Number(((jumlah / totalSiswaLive) * 100).toFixed(1)) : 0;
+        return {
+          nama: `Kelas ${kelasNama}`,
+          jumlah,
+          persen,
+          warna: SEBARAN_COLORS[idx % SEBARAN_COLORS.length],
+        };
+      })
+    : DATA_SEBARAN_JURUSAN;
 
   const handleSelectAll = (checked: boolean) => {
     if (checked) {
@@ -936,7 +1025,7 @@ export default function AdminB2Dashboard() {
 
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-9">
-        {KPI_HEADER_ITEMS.map((kpi) => {
+        {liveKpiHeaderItems.map((kpi) => {
           return (
             <div
               key={kpi.id}
@@ -988,12 +1077,12 @@ export default function AdminB2Dashboard() {
             </h2>
             <p className="text-[12px] text-[#6E6678]">
               Pemetaan sebaran minat bakat RIASEC, capaian rata-rata akademik per
-              semester, dan status kelengkapan biodata 248 siswa angkatan.
+              semester, dan status kelengkapan biodata {totalSiswaLive} siswa angkatan.
             </p>
           </div>
           <div className="inline-flex items-center gap-2 self-start sm:self-auto px-3.5 py-1.5 rounded-full bg-[#F4EBFF] text-[#6941C6] border border-[#E9D7FE] text-[11px] font-semibold shrink-0">
             <Users className="w-3.5 h-3.5" />
-            <span>248 Siswa Terdata</span>
+            <span>{totalSiswaLive} Siswa Terdata</span>
           </div>
         </div>
 
@@ -1003,15 +1092,15 @@ export default function AdminB2Dashboard() {
             <div>
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-[15px] font-bold text-[#1F1729]">
-                  Sebaran Jurusan Asal
+                  Sebaran Kelas / Rombel
                 </h3>
                 <span className="text-[11px] font-semibold text-[#6941C6] bg-white px-2.5 py-0.5 rounded-full border border-[#E9D7FE]">
-                  Total 240 Siswa
+                  Total {totalSiswaLive} Siswa
                 </span>
               </div>
 
               <div className="flex flex-col gap-5 mt-5">
-                {DATA_SEBARAN_JURUSAN.map((jurusan) => (
+                {liveSebaranJurusan.map((jurusan) => (
                   <div key={jurusan.nama} className="flex flex-col gap-1.5">
                     <div className="flex items-center justify-between text-[12px]">
                       <span className="font-semibold text-[#1F1729]">
@@ -1248,9 +1337,9 @@ export default function AdminB2Dashboard() {
                   Total Kuota Tersedia
                 </p>
                 <p className="text-[22px] font-bold text-[#1F1729] mt-0.5">
-                  {STATS_KUOTA_ELIGIBEL.totalKuota}{" "}
+                  {kuotaEligibleLive}{" "}
                   <span className="text-[14px] font-normal text-[#6E6678]">
-                    / {STATS_KUOTA_ELIGIBEL.totalSiswa} Siswa
+                    / {totalSiswaLive} Siswa
                   </span>
                 </p>
               </div>
@@ -1260,26 +1349,34 @@ export default function AdminB2Dashboard() {
             </div>
 
             <div>
-              <div className="w-full h-2 rounded-full bg-[#F2F4F7] overflow-hidden flex mb-2 border border-[#EAECF0]">
-                <div
-                  style={{ width: `${STATS_KUOTA_ELIGIBEL.mipaPersen}%` }}
-                  className="bg-[#7F56D9] h-full"
-                />
-                <div
-                  style={{ width: `${STATS_KUOTA_ELIGIBEL.ipsPersen}%` }}
-                  className="bg-[#D6BBFB] h-full"
-                />
-              </div>
-              <div className="flex justify-between text-[10px] text-[#6E6678]">
-                <span>
-                  {STATS_KUOTA_ELIGIBEL.mipaKuota} MIPA (
-                  {STATS_KUOTA_ELIGIBEL.mipaPersen}%)
-                </span>
-                <span>
-                  {STATS_KUOTA_ELIGIBEL.ipsKuota} IPS (
-                  {STATS_KUOTA_ELIGIBEL.ipsPersen}%)
-                </span>
-              </div>
+              {(() => {
+                const tidakEligibleLive = Math.max(0, totalSiswaLive - kuotaEligibleLive);
+                const eligiblePersen =
+                  totalSiswaLive > 0 ? Math.round((kuotaEligibleLive / totalSiswaLive) * 100) : 0;
+                const nonEligiblePersen = totalSiswaLive > 0 ? Math.max(0, 100 - eligiblePersen) : 0;
+                return (
+                  <>
+                    <div className="w-full h-2 rounded-full bg-[#F2F4F7] overflow-hidden flex mb-2 border border-[#EAECF0]">
+                      <div
+                        style={{ width: `${eligiblePersen}%` }}
+                        className="bg-[#7F56D9] h-full"
+                      />
+                      <div
+                        style={{ width: `${nonEligiblePersen}%` }}
+                        className="bg-[#D6BBFB] h-full"
+                      />
+                    </div>
+                    <div className="flex justify-between text-[10px] text-[#6E6678]">
+                      <span>
+                        {kuotaEligibleLive} Eligible ({eligiblePersen}%)
+                      </span>
+                      <span>
+                        {tidakEligibleLive} Non-Eligible ({nonEligiblePersen}%)
+                      </span>
+                    </div>
+                  </>
+                );
+              })()}
             </div>
           </div>
 
@@ -1292,10 +1389,10 @@ export default function AdminB2Dashboard() {
                 </p>
                 <div className="flex items-center gap-2 mt-0.5">
                   <p className="text-[22px] font-bold text-[#148557]">
-                    {STATS_KUOTA_ELIGIBEL.siswaEligible}
+                    {kuotaEligibleLive}
                   </p>
                   <span className="px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[#148557] text-[10px] font-bold">
-                    100% Valid
+                    40% Kuota
                   </span>
                 </div>
               </div>
@@ -1318,7 +1415,7 @@ export default function AdminB2Dashboard() {
                 </p>
                 <div className="flex items-center gap-2 mt-0.5">
                   <p className="text-[22px] font-bold text-[#D92D20]">
-                    {STATS_KUOTA_ELIGIBEL.tidakEligible}
+                    {Math.max(0, totalSiswaLive - kuotaEligibleLive)}
                   </p>
                   <span className="px-2 py-0.5 rounded-full bg-[#FEE4E2] text-[#D92D20] text-[10px] font-bold">
                     Di luar 40%
@@ -1362,7 +1459,7 @@ export default function AdminB2Dashboard() {
                   onChange={(e) => {
                     const val = e.target.value;
                     setSearchRanking(val);
-                    fetchLiveRanking(1, val);
+                    fetchLiveRanking(1, val, filterPeriode);
                   }}
                   className="flex-1 bg-transparent outline-none text-[12px] text-[#1F1729]"
                 />
@@ -1372,11 +1469,15 @@ export default function AdminB2Dashboard() {
               <div className="relative">
                 <select
                   value={filterPeriode}
-                  onChange={(e) => setFilterPeriode(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setFilterPeriode(val);
+                    fetchLiveRanking(1, searchRanking, val);
+                  }}
                   className="h-9 px-3 pr-8 rounded-lg bg-white border border-[#D0D5DD] text-[#344054] hover:border-[#7F56D9] hover:text-[#6941C6] text-[12px] font-semibold appearance-none cursor-pointer outline-none transition-colors"
                 >
-                  <option>2026/2027 Ganjil</option>
-                  <option>2025/2026 Genap</option>
+                  <option value="2025/2026 Genap">2025/2026 Genap</option>
+                  <option value="2026/2027 Ganjil">2026/2027 Ganjil</option>
                 </select>
                 <ChevronDown className="w-3.5 h-3.5 text-[#6941C6] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
@@ -1384,7 +1485,7 @@ export default function AdminB2Dashboard() {
 
               <button
                 type="button"
-                onClick={() => fetchLiveRanking(1, searchRanking)}
+                onClick={() => fetchLiveRanking(1, searchRanking, filterPeriode)}
                 title="Muat Ulang Ranking dari Backend"
                 className="h-9 px-3.5 rounded-lg bg-white border border-[#D0D5DD] text-[#344054] hover:border-[#7F56D9] hover:text-[#6941C6] text-[12px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
               >
@@ -1578,7 +1679,7 @@ export default function AdminB2Dashboard() {
                 <button
                   type="button"
                   disabled={rankingPage <= 1 || isRankingLoading}
-                  onClick={() => fetchLiveRanking(rankingPage - 1, searchRanking)}
+                  onClick={() => fetchLiveRanking(rankingPage - 1, searchRanking, filterPeriode)}
                   className="px-2.5 py-1 rounded border border-[#D0D5DD] hover:bg-[#F9F5FF] disabled:opacity-40 disabled:pointer-events-none text-[11px] font-semibold text-[#344054] cursor-pointer transition-colors"
                 >
                   Sebelumnya
@@ -1586,7 +1687,7 @@ export default function AdminB2Dashboard() {
                 <button
                   type="button"
                   disabled={rankingPage >= rankingPagination.lastPage || isRankingLoading}
-                  onClick={() => fetchLiveRanking(rankingPage + 1, searchRanking)}
+                  onClick={() => fetchLiveRanking(rankingPage + 1, searchRanking, filterPeriode)}
                   className="px-2.5 py-1 rounded border border-[#D0D5DD] hover:bg-[#F9F5FF] disabled:opacity-40 disabled:pointer-events-none text-[11px] font-semibold text-[#344054] cursor-pointer transition-colors"
                 >
                   Selanjutnya
@@ -1620,7 +1721,11 @@ export default function AdminB2Dashboard() {
             />
             <button
               type="button"
-              onClick={() => fileInputRef.current?.click()}
+              onClick={() => {
+                setImportResult(null);
+                setImportError(null);
+                setImportModalOpen(true);
+              }}
               title="Import Massal Excel/CSV Data Siswa & Rapor"
               className="px-3.5 py-2 rounded-lg border border-[#D0D5DD] bg-white text-[12px] font-semibold text-[#344054] hover:border-[#7F56D9] hover:text-[#6941C6] transition-colors flex items-center gap-1.5 shadow-2xs cursor-pointer"
             >
@@ -1646,9 +1751,11 @@ export default function AdminB2Dashboard() {
               <p className="text-[11px] font-semibold text-[#6E6678]">
                 TOTAL SISWA TERDAFTAR
               </p>
-              <p className="text-[24px] font-bold text-[#1F1729] mt-0.5">420</p>
+              <p className="text-[24px] font-bold text-[#1F1729] mt-0.5">
+                {totalSiswaLive}
+              </p>
               <p className="text-[11px] text-[#6E6678] mt-1">
-                240 MIPA &nbsp;|&nbsp; 180 IPS
+                {siswaLakiCount} Laki-laki &nbsp;|&nbsp; {siswaPerempuanCount} Perempuan
               </p>
             </div>
             <div className="w-10 h-10 rounded-full bg-[#F4EBFF] text-[#7F56D9] flex items-center justify-center">
@@ -1663,7 +1770,9 @@ export default function AdminB2Dashboard() {
                 <p className="text-[11px] font-semibold text-[#6E6678]">
                   DATA LENGKAP
                 </p>
-                <p className="text-[24px] font-bold text-[#1F1729] mt-0.5">382</p>
+                <p className="text-[24px] font-bold text-[#1F1729] mt-0.5">
+                  {siswaLengkapCount}
+                </p>
               </div>
               <div className="w-10 h-10 rounded-full bg-[#DCFCE7] text-[#148557] flex items-center justify-center">
                 <CheckCircle2 className="w-5 h-5" />
@@ -1671,10 +1780,13 @@ export default function AdminB2Dashboard() {
             </div>
             <div className="mt-2">
               <div className="w-full h-2 rounded-full bg-[#F2F4F7] overflow-hidden flex border border-[#EAECF0]">
-                <div style={{ width: "91%" }} className="bg-[#148557] h-full" />
+                <div
+                  style={{ width: `${Math.min(100, Math.max(0, persenLengkapLive))}%` }}
+                  className="bg-[#148557] h-full"
+                />
               </div>
               <p className="text-right text-[10px] text-[#148557] font-bold mt-1">
-                91.0%
+                {persenLengkapLive.toFixed(1)}%
               </p>
             </div>
           </div>
@@ -1684,9 +1796,13 @@ export default function AdminB2Dashboard() {
               <p className="text-[11px] font-semibold text-[#6E6678]">
                 TOTAL KELAS / ROMBEL
               </p>
-              <p className="text-[24px] font-bold text-[#1F1729] mt-0.5">12</p>
+              <p className="text-[24px] font-bold text-[#1F1729] mt-0.5">
+                {totalKelasLive}
+              </p>
               <p className="text-[11px] text-[#6E6678] mt-1">
-                6 Kelas MIPA (1-6) &nbsp;|&nbsp; 6 Kelas IPS (1-3)
+                {totalKelasLive > 0
+                  ? `${availableKelasOptions.slice(0, 4).join(", ")}${availableKelasOptions.length > 4 ? `, +${availableKelasOptions.length - 4} lainnya` : ""}`
+                  : "Belum ada kelas terdata"}
               </p>
             </div>
             <div className="w-10 h-10 rounded-full bg-[#F4EBFF] text-[#7F56D9] flex items-center justify-center">
@@ -1716,9 +1832,12 @@ export default function AdminB2Dashboard() {
                 onChange={(e) => setFilterKelas(e.target.value)}
                 className="h-9 px-3 pr-8 rounded-lg bg-white border border-[#D0D5DD] text-[#344054] text-[12px] appearance-none cursor-pointer outline-none hover:border-[#7F56D9]"
               >
-                <option>Semua Kelas</option>
-                <option>MIPA</option>
-                <option>IPS</option>
+                <option value="Semua Kelas">Semua Kelas</option>
+                {availableKelasOptions.map((kelasOpt) => (
+                  <option key={kelasOpt} value={kelasOpt}>
+                    {kelasOpt}
+                  </option>
+                ))}
               </select>
               <ChevronDown className="w-3.5 h-3.5 text-[#667085] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
@@ -1765,7 +1884,9 @@ export default function AdminB2Dashboard() {
 
           <div className="flex items-center gap-1.5 text-[11px] text-[#6E6678]">
             <span className="w-2 h-2 rounded-full bg-[#148557]" />
-            <span>Menampilkan 420 siswa terdaftar</span>
+            <span>
+              Menampilkan {displayedSiswa.length} dari {totalSiswaLive} siswa terdaftar
+            </span>
           </div>
         </div>
 
@@ -2020,6 +2141,7 @@ export default function AdminB2Dashboard() {
         isOpen={isDetailModalOpen}
         onClose={() => setIsDetailModalOpen(false)}
         siswa={selectedDetailSiswa}
+        totalSiswa={totalSiswaLive}
       />
 
       {importModalOpen && (
@@ -2056,9 +2178,9 @@ export default function AdminB2Dashboard() {
             </div>
 
             {/* Body */}
-            <div className="p-5 space-y-4 text-[12px]">
-              {/* Selected File Card */}
-              {selectedImportFile && (
+            <div className="p-5 space-y-4 text-[12px] max-h-[75vh] overflow-y-auto">
+              {/* Upload Area / Selected File Card */}
+              {selectedImportFile ? (
                 <div className="p-3.5 rounded-xl border border-[#D0D5DD] bg-[#F8F9FC] flex items-center justify-between">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <FileSpreadsheet className="w-4 h-4 text-[#7F56D9] shrink-0" />
@@ -2080,26 +2202,90 @@ export default function AdminB2Dashboard() {
                     Ganti Berkas
                   </button>
                 </div>
-              )}
-
-              {/* Petunjuk Format Kolom */}
-              <div className="p-3.5 rounded-xl bg-[#F4EBFF]/50 border border-[#E9D7FE] text-[#53389E] space-y-1.5">
-                <p className="font-semibold text-[11px] flex items-center gap-1.5">
-                  <Info className="w-3.5 h-3.5 text-[#7F56D9]" />
-                  Format Kolom yang Didukung Backend:
-                </p>
-                <p className="text-[10.5px] leading-relaxed text-[#6941C6]">
-                  Kolom wajib: <strong>nisn</strong>, <strong>nama_lengkap</strong> (atau nama).<br />
-                  Kolom opsional: <strong>nis</strong>, <strong>jenis_kelamin</strong> (L/P), <strong>kelas</strong>, <strong>nilai_tka</strong>, <strong>nilai_rapor</strong>, <strong>kehadiran</strong>.
-                </p>
+              ) : (
                 <button
                   type="button"
-                  onClick={handleDownloadTemplateCsv}
-                  className="text-[11px] font-bold text-[#7F56D9] hover:text-[#53389E] hover:underline flex items-center gap-1 pt-1 cursor-pointer"
+                  disabled={isImporting}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="w-full p-5 rounded-xl border-2 border-dashed border-[#D6BBFB] bg-[#FAF9FE] hover:bg-[#F4EBFF]/60 hover:border-[#7F56D9] transition-colors flex flex-col items-center justify-center gap-1.5 text-center cursor-pointer"
                 >
-                  <Download className="w-3 h-3" />
-                  Unduh Contoh Template CSV
+                  <div className="w-10 h-10 rounded-full bg-[#F4EBFF] text-[#7F56D9] flex items-center justify-center">
+                    <Upload className="w-5 h-5" />
+                  </div>
+                  <p className="font-semibold text-[#1F1729] text-[12.5px]">
+                    Klik untuk memilih berkas Excel / CSV
+                  </p>
+                  <p className="text-[11px] text-[#667085]">
+                    Format didukung: <strong>.xlsx</strong>, <strong>.xls</strong>, atau <strong>.csv</strong> (maks. 10 MB)
+                  </p>
                 </button>
+              )}
+
+              {/* Panduan Format & Isian Kolom */}
+              <div className="p-3.5 rounded-xl bg-[#F4EBFF]/50 border border-[#E9D7FE] text-[#53389E] space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-bold text-[11.5px] flex items-center gap-1.5 text-[#441A87]">
+                    <Info className="w-3.5 h-3.5 text-[#7F56D9] shrink-0" />
+                    Panduan Format &amp; Isian Data Import
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleDownloadTemplateCsv}
+                    className="px-2.5 py-1 rounded-lg bg-[#7F56D9] hover:bg-[#6941C6] text-white text-[10.5px] font-semibold flex items-center gap-1 transition-colors cursor-pointer shrink-0"
+                  >
+                    <Download className="w-3 h-3" />
+                    Unduh Template CSV
+                  </button>
+                </div>
+
+                <ul className="text-[10.5px] leading-relaxed text-[#53389E] space-y-1 list-disc pl-4">
+                  <li>
+                    <strong>Kolom Wajib:</strong>{" "}
+                    <code className="px-1 py-0.5 rounded bg-white/80 font-mono text-[10px]">nisn</code> (10 digit unik, otomatis jadi username &amp; password awal jika siswa baru) dan{" "}
+                    <code className="px-1 py-0.5 rounded bg-white/80 font-mono text-[10px]">nama_lengkap</code> (atau <code className="px-1 py-0.5 rounded bg-white/80 font-mono text-[10px]">nama</code>).
+                  </li>
+                  <li>
+                    <strong>Kolom Opsional:</strong>{" "}
+                    <code className="px-1 py-0.5 rounded bg-white/80 font-mono text-[10px]">nis</code>,{" "}
+                    <code className="px-1 py-0.5 rounded bg-white/80 font-mono text-[10px]">jenis_kelamin</code> (<code className="font-mono text-[10px]">L</code>/<code className="font-mono text-[10px]">P</code>),{" "}
+                    <code className="px-1 py-0.5 rounded bg-white/80 font-mono text-[10px]">kelas</code> (contoh: <code className="font-mono text-[10px]">XII-1</code> / <code className="font-mono text-[10px]">XII MIPA 1</code>),{" "}
+                    <code className="px-1 py-0.5 rounded bg-white/80 font-mono text-[10px]">semester</code> (1–6, default 5),{" "}
+                    <code className="px-1 py-0.5 rounded bg-white/80 font-mono text-[10px]">nilai_tka</code> (0–100),{" "}
+                    <code className="px-1 py-0.5 rounded bg-white/80 font-mono text-[10px]">nilai_rapor</code> (rata-rata 0–100),{" "}
+                    <code className="px-1 py-0.5 rounded bg-white/80 font-mono text-[10px]">kehadiran</code> (persen 0–100, misal <code className="font-mono text-[10px]">98</code>).
+                  </li>
+                  <li>
+                    Baris pertama wajib berisi nama kolom (header). Jika NISN sudah terdaftar, data siswa akan diperbarui otomatis.
+                  </li>
+                </ul>
+
+                {/* Contoh Mini Struktur Kolom */}
+                <div className="overflow-x-auto rounded-lg border border-[#E9D7FE] bg-white">
+                  <table className="w-full text-[9.5px] text-left">
+                    <thead className="bg-[#F9F5FF] text-[#441A87] font-mono">
+                      <tr>
+                        <th className="px-2 py-1 border-b border-[#E9D7FE]">nisn*</th>
+                        <th className="px-2 py-1 border-b border-[#E9D7FE]">nama_lengkap*</th>
+                        <th className="px-2 py-1 border-b border-[#E9D7FE]">jenis_kelamin</th>
+                        <th className="px-2 py-1 border-b border-[#E9D7FE]">kelas</th>
+                        <th className="px-2 py-1 border-b border-[#E9D7FE]">nilai_tka</th>
+                        <th className="px-2 py-1 border-b border-[#E9D7FE]">nilai_rapor</th>
+                        <th className="px-2 py-1 border-b border-[#E9D7FE]">kehadiran</th>
+                      </tr>
+                    </thead>
+                    <tbody className="text-[#475467] font-mono">
+                      <tr>
+                        <td className="px-2 py-1">0081000029</td>
+                        <td className="px-2 py-1">Anggita Auliatuzzahra</td>
+                        <td className="px-2 py-1">P</td>
+                        <td className="px-2 py-1">XII-6</td>
+                        <td className="px-2 py-1">88.5</td>
+                        <td className="px-2 py-1">91.2</td>
+                        <td className="px-2 py-1">98</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
               </div>
 
               {/* Alert Error */}
