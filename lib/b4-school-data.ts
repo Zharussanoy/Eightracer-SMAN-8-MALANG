@@ -43,6 +43,7 @@ export function parseSchoolAnalytics(payload: unknown): AnalyticsData {
     tuitionRanges: grouped ? { university: groupedRanges(grouped.by_university), program: groupedRanges(grouped.by_program) } : undefined,
     asOf: text(source.as_of), total: n(summary.alumni), recipients: n(summary.all_aid), kipk: n(summary.kip),
     notes: Array.isArray(source.notes) ? source.notes.filter((v): v is string => typeof v === "string") : [],
+    scholarshipOptions: rows(row(source.filters).scholarships).map((v) => ({ value: label(v.value), label: label(v.label) })),
     distribution: rows(source.scholarships).map((v) => ({ id: null, label: label(v.label), count: n(v.count) })),
     cohorts: rows(source.kip_by_cohort).map((v) => ({ label: label(v.label), count: n(v.count) })),
     measuredAlumni: n(finance.measured_alumni), ukt: metric(finance.ukt), ipk: metric(finance.ipk),

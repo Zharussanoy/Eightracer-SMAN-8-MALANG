@@ -4,9 +4,9 @@ import { b4Fetch } from "@/lib/b4-fetch";
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { BookOpen, Landmark, ChevronDown } from "lucide-react";
+import Link from "next/link";
 import { usePathname, useSearchParams, useRouter } from "next/navigation";
 import { useUser } from "@/context/UserContext";
-import { getSchoolScholarships } from "@/lib/b4-school-data";
 import type { AnalyticsData } from "@/lib/b4-analytics";
 import B4Shell from "./B4Shell";
 import { AnalyticsBars, AnalyticsDistribution } from "./AnalyticsCharts";
@@ -14,13 +14,16 @@ import { displayTitle } from "@/lib/display-copy";
 
 const known = (value: number | null) => value === null ? "Belum tercatat" : value.toLocaleString("id-ID", { maximumFractionDigits: 2 });
 const money = (value: number | null) => value === null ? "Belum tercatat" : `Rp${value.toLocaleString("id-ID", { maximumFractionDigits: 0 })}`;
-function ScholarshipFilter({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+function ScholarshipFilter({ value, onChange, options, loading }: {
+  value: string;
+  onChange: (value: string) => void;
+  options: NonNullable<AnalyticsData["scholarshipOptions"]>;
+  loading: boolean;
+}) {
   const dropdown = useRef<HTMLDetailsElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLElement>(null);
   const [search, setSearch] = useState("");
-  const [result, setResult] = useState<{ key: string; rows?: { id: string; name: string }[]; error?: string }>();
-  const [selected, setSelected] = useState<{ id: string; name: string }>();
   useEffect(() => {
     const outside = (event: PointerEvent) => { if (event.target instanceof Node && !dropdown.current?.contains(event.target) && dropdown.current) dropdown.current.open = false; };
     const escape = (event: KeyboardEvent) => { if (event.key === "Escape" && dropdown.current?.open) { dropdown.current.open = false; trigger.current?.focus(); } };
@@ -28,27 +31,19 @@ function ScholarshipFilter({ value, onChange }: { value: string; onChange: (valu
     document.addEventListener("keydown", escape);
     return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
   }, []);
-  useEffect(() => {
-    let disposed = false;
-    const timer = setTimeout(async () => {
-      try { const page = await getSchoolScholarships({ search }); if (!disposed) setResult({ key: search, rows: page.data }); }
-      catch { if (!disposed) setResult({ key: search, error: "Pilihan beasiswa belum dapat dimuat." }); }
-    }, 300);
-    return () => { disposed = true; clearTimeout(timer); };
-  }, [search]);
-  const rows = result?.key === search ? result.rows ?? [] : [];
-  const choices = selected && !rows.some((row) => row.id === selected.id) ? [selected, ...rows] : rows;
+  const normalizedSearch = search.trim().toLocaleLowerCase("id");
+  const choices = options.filter((option) => option.label.toLocaleLowerCase("id").includes(normalizedSearch));
   const choose = (id: string) => {
-    setSelected(choices.find((row) => String(row.id) === id)); onChange(id);
+    onChange(id);
     if (dropdown.current) dropdown.current.open = false;
     trigger.current?.focus();
   };
-  const selectedName = value ? choices.find((row) => String(row.id) === value)?.name : null;
+  const selectedName = value ? options.find((option) => option.value === value)?.label : null;
   return <details className="bc4-scholarshipFilter" ref={dropdown} onToggle={(event) => { if (event.currentTarget.open) searchInput.current?.focus(); }}>
     <summary ref={trigger} aria-label="Filter Beasiswa"><span>{displayTitle(selectedName ?? "Beasiswa")}</span><ChevronDown size={17} aria-hidden="true" /></summary>
     <div className="bc4-scholarshipOptions"><label className="b4-searchField"><span className="b4-srOnly">Cari pilihan beasiswa</span><input ref={searchInput} type="search" placeholder="Cari nama beasiswa" maxLength={100} value={search} onChange={(e) => setSearch(e.target.value)} /></label>
-      <div className="bc4-scholarshipChoices" role="group" aria-label="Pilihan beasiswa"><button type="button" aria-pressed={!value} onClick={() => choose("")}>Semua Beasiswa</button>{choices.map((row) => <button key={row.id} type="button" aria-pressed={String(row.id) === value} onClick={() => choose(String(row.id))}>{displayTitle(row.name)}</button>)}</div>
-      {result?.key !== search ? <p role="status">Memuat pilihan…</p> : result.error ? <p role="status">{result.error}</p> : !rows.length && <p role="status">Tidak ada beasiswa yang sesuai.</p>}
+      <div className="bc4-scholarshipChoices" role="group" aria-label="Pilihan beasiswa"><button type="button" aria-pressed={!value} onClick={() => choose("")}>Semua Beasiswa</button>{choices.map((option) => <button key={option.value} type="button" aria-pressed={option.value === value} onClick={() => choose(option.value)}>{displayTitle(option.label)}</button>)}</div>
+      {loading ? <p role="status">Memuat pilihan…</p> : !choices.length && <p role="status">{options.length ? "Tidak ada beasiswa yang sesuai." : "Belum ada pilihan beasiswa."}</p>}
     </div>
   </details>;
 }
@@ -87,18 +82,18 @@ function AnalyticsView({view}:{view:"analytics"|"summary"}){
     if (pdfLock.current || invalidYear) return;
     pdfLock.current = true; setPdfBusy(true); setPdfError("");
     try {
-      const response = await b4Fetch(`/api/b4/reports/alumni-pdf?${search}`, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/pdf, application/json" }, signal: AbortSignal.timeout(60_000) });
+      const response = await b4Fetch(`/api/b4/reports/alumni-pdf?${search}`, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/pdf" }, signal: AbortSignal.timeout(60_000) });
       if (!response.ok) {
         const payload = await response.json().catch(() => null);
         if (response.status === 401) { void refreshSession(); router.replace("/login"); }
-        throw new Error(payload?.message ?? "PDF belum dapat diunduh.");
+        throw new Error(payload?.message ?? "Laporan belum berhasil dibuat. Coba lagi beberapa saat.");
       }
-      if (!response.headers.get("content-type")?.includes("application/pdf")) throw new Error("Respons belum berupa PDF.");
+      if (!response.headers.get("content-type")?.toLowerCase().includes("application/pdf")) throw new Error("Laporan belum berhasil dibuat. Coba lagi beberapa saat.");
       const blob = await response.blob();
-      if (!blob.size || blob.size > 10 * 1024 * 1024 || await blob.slice(0, 5).text() !== "%PDF-") throw new Error("File PDF belum valid. Coba unduh kembali.");
+      if (!blob.size || blob.size > 10 * 1024 * 1024 || await blob.slice(0, 5).text() !== "%PDF-") throw new Error("Laporan belum berhasil dibuat. Coba lagi beberapa saat.");
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a"); link.href = url; link.download = "eightracer-analitik-beasiswa.pdf"; document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    } catch (error) { setPdfError(error instanceof Error ? error.message : "PDF belum dapat diunduh."); }
+    } catch (error) { setPdfError(error instanceof Error ? error.message : "Laporan belum berhasil dibuat. Coba lagi beberapa saat."); }
     finally { pdfLock.current = false; setPdfBusy(false); }
   }
   useEffect(() => {
@@ -123,11 +118,11 @@ function AnalyticsView({view}:{view:"analytics"|"summary"}){
   const rangeMax=Math.max(1,...measuredRanges.map(item=>item.stats.maximum??0));
   const visibleRanges=showAllTuition?measuredRanges:measuredRanges.slice(0,5);
   return <B4Shell title={summary?"Ringkasan Pola Per-Angkatan":"Analitik Beasiswa"} active={summary?"summary":"analytics"} tabQuery={search} description={summary?"Lihat ringkasan alumni dan pola historis bantuan pendidikan berdasarkan angkatan serta periode.":"Tinjau distribusi beasiswa, KIP-K, UKT, dan IPK berdasarkan catatan sekolah."} dataNote="">
-    {authStatus==="loading"?<p role="status">Memeriksa sesi akun…</p>:authStatus!=="authenticated"||!currentUser.schoolStaff ? <p role="alert">Akun ini belum memiliki izin membaca analitik sekolah.</p> : <div className="b4-analyticsPage bc4-analyticsLive">
+    {authStatus==="loading"?<p role="status">Memeriksa sesi akun…</p>:authStatus!=="authenticated"||!currentUser.schoolStaff ? <div className="bc4-empty"><p role="alert">Analitik sekolah khusus Admin atau Guru BK. Masuk dengan akun sekolah yang berwenang untuk melihat laporan.</p><Link className="bc4-button" href="/login?redirect=%2Fadmin%2Fanalitik-beasiswa">Masuk sebagai Guru BK/Admin</Link></div> : <div className="b4-analyticsPage bc4-analyticsLive">
       <div className="b4-analyticsFilters" aria-label="Filter analitik beasiswa">
         <label className="b4-searchField"><span className="b4-srOnly">Angkatan</span><input placeholder="Angkatan" inputMode="numeric" maxLength={4} value={cohort} onChange={(e) => setCohort(e.target.value)} /></label>
         <label className="b4-searchField"><span className="b4-srOnly">Program Studi</span><input placeholder="Program Studi" maxLength={100} value={program} onChange={(e) => setProgram(e.target.value)} /></label>
-        <ScholarshipFilter value={scholarship} onChange={setScholarship} />
+        <ScholarshipFilter value={scholarship} onChange={setScholarship} options={data?.scholarshipOptions ?? []} loading={!data} />
         <label className="b4-searchField"><span className="b4-srOnly">Periode</span><input placeholder="Periode" maxLength={100} value={period} onChange={(e) => setPeriod(e.target.value)} /></label>
       </div>
       {search && <button className="b4-resetFilters" onClick={() => { setCohort(""); setProgram(""); setScholarship(""); setPeriod(""); }}>Reset Filter</button>}
