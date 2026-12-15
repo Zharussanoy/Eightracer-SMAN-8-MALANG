@@ -278,7 +278,7 @@ export default function AdminFormSection({
         setPtId(ids);
         setPtOptions(options);
       } catch (err) {
-        // Daftar PT gagal dimuat; form tetap bisa diisi lewat pilihan Lainnya.
+        if (err instanceof DOMException && err.name === "AbortError") return;
         console.error("Gagal memuat daftar perguruan tinggi:", err);
       }
     })();
@@ -315,6 +315,7 @@ export default function AdminFormSection({
         setProdiJenjang(jenjang);
         setProdiOptions(options);
       } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
         console.error("Gagal memuat daftar program studi:", err);
         setProdiOptions([]);
         setProdiJenjang({});
