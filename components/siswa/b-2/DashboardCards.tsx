@@ -53,7 +53,7 @@ export function RecapAsesmenCard({ data }: RecapAsesmenCardProps) {
 
       <div className="flex flex-col gap-4">
         {data.map((item) => {
-          const pct = Math.round((item.skor / item.total) * 100);
+          const pct = item.total > 0 ? Math.round((item.skor / item.total) * 100) : 0;
           return (
             <div key={item.kategori} className="flex items-center gap-3">
               <span
@@ -98,7 +98,7 @@ function getPredikat(nilai: number): "A" | "B" | "C" {
 // ────────────────────────────────────────────────────────────
 function NilaiSemesterTable({ semesterData }: { semesterData: NilaiSemester }) {
   const [search, setSearch] = useState("");
-  const maxNilai = Math.max(...semesterData.mapel.map((m) => m.nilai));
+  const maxNilai = semesterData.mapel.length > 0 ? Math.max(...semesterData.mapel.map((m) => m.nilai)) : 0;
   const filtered = semesterData.mapel.filter((m) =>
     search.trim() === "" ? true : m.nama.toLowerCase().includes(search.toLowerCase())
   );
@@ -115,7 +115,7 @@ function NilaiSemesterTable({ semesterData }: { semesterData: NilaiSemester }) {
             Nilai Tertinggi Mata Pelajaran
           </h4>
           <p className="font-normal text-[11px] text-[#6E6B78] mt-0.5">
-            Nilai terbaik per mata pelajaran &middot; Semester {semesterData.semester} (data contoh)
+            Nilai terbaik per mata pelajaran &middot; Semester {semesterData.semester}
           </p>
         </div>
         <div className="relative w-full sm:w-[280px]">

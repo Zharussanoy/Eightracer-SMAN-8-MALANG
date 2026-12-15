@@ -1,4 +1,4 @@
-import { apiFetch, API_BASE_URL } from "@/lib/api";
+import { apiFetch, API_BASE_URL, getToken } from "@/lib/api";
 
 // ==========================================
 // 1. AUTH SERVICE
@@ -293,10 +293,13 @@ export const bobotService = {
 // ==========================================
 export const eligibilitasService = {
   // POST /v1/admin/engine/kalkulasi-eligibilitas
-  kalkulasiOtomatis: () =>
+  kalkulasiOtomatis: (params?: { periode?: string; tahun_ajaran?: string; periode_id?: number }) =>
     apiFetch<{ success?: boolean; status?: string; message: string; data?: RankingListItem[] }>(
       "/v1/admin/engine/kalkulasi-eligibilitas",
-      { method: "POST" }
+      {
+        method: "POST",
+        ...(params ? { body: JSON.stringify(params) } : {}),
+      }
     ),
 
   // GET /v1/ranking
@@ -306,6 +309,9 @@ export const eligibilitasService = {
     jurusan?: string;
     status?: string;
     search?: string;
+    periode?: string;
+    tahun_ajaran?: string;
+    periode_id?: number;
   }) =>
     apiFetch<{ status: string; message?: string; data: PaginatedData<RankingListItem> }>("/v1/ranking", { params }),
 
@@ -321,7 +327,13 @@ export const eligibilitasService = {
   getExportExcelUrl: () => `${API_BASE_URL}/v1/admin/ranking/export/excel`,
 
   // GET /v1/admin/ranking/export/pdf
-  getExportPdfData: (params?: { kelas?: string; jurusan_id?: number | string }) =>
+  getExportPdfData: (params?: {
+    kelas?: string;
+    jurusan_id?: number | string;
+    periode?: string;
+    tahun_ajaran?: string;
+    periode_id?: number;
+  }) =>
     apiFetch<{
       status: string;
       message?: string;
@@ -335,18 +347,47 @@ export const eligibilitasService = {
       };
     }>("/v1/admin/ranking/export/pdf", { params }),
 
-  // Pure Frontend Mode: Generate & Download CSV langsung di browser tanpa backend
-  downloadExportExcel: async (params?: { kelas?: string; jurusan_id?: number | string }) => {
-    const csvContent =
-      "Peringkat,Nama Siswa,NISN,Kelas,Total Skor,Rapor,TKA,Prestasi,Karakter,Status\n" +
-      "1,Nadia Putri Ramadhani,0061284731,XII MIPA 1,98.40,94.20,96.00,98.00,95.00,Eligible\n" +
-      "2,Rizky Aditya Pratama,0061284718,XII MIPA 2,97.90,93.85,95.50,96.00,94.00,Eligible\n" +
-      "3,Salsabila Nur Aini,0061284792,XII IPS 1,96.80,92.70,94.00,95.00,96.00,Eligible\n" +
-      "4,Muhammad Farhan,0061284706,XII MIPA 1,95.20,91.45,93.00,92.00,93.00,Eligible\n" +
-      "5,Alya Safitri,0061284765,XII IPS 2,93.70,90.80,90.50,91.00,92.00,Evaluasi\n";
+  // GET /v1/admin/ranking/export/excel
+  downloadExportExcel: async (params?: {
+    kelas?: string;
+    jurusan_id?: number | string;
+    periode?: string;
+    tahun_ajaran?: string;
+    periode_id?: number;
+  }) => {
+    const searchParams = new URLSearchParams();
+    if (params) {
+      for (const [key, value] of Object.entries(params)) {
+        if (value !== undefined && value !== null && value !== "") {
+          searchParams.set(key, String(value));
+        }
+      }
+    }
+    const qs = searchParams.toString();
+    const path = "/v1/admin/ranking/export/excel";
+    const url = `${API_BASE_URL}${path}${qs ? `?${qs}` : ""}`;
+    const token = getToken(path);
+    const headers: Record<string, string> = { Accept: "text/csv, application/json" };
+    if (token) {
+      headers["Authorization"] = `Bearer ${token}`;
+    }
 
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const filename = `laporan-eligibilitas-b2-${new Date().toISOString().slice(0, 10)}.csv`;
+    const res = await fetch(url, {
+      method: "GET",
+      credentials: "same-origin",
+      headers,
+      cache: "no-store",
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error((err as { message?: string }).message || "Gagal mengunduh laporan Excel dari backend.");
+    }
+
+    const blob = await res.blob();
+    const disposition = res.headers.get("Content-Disposition") || "";
+    const match = disposition.match(/filename="?([^"]+)"?/i);
+    const filename = match?.[1] || `laporan-eligibilitas-b2-${new Date().toISOString().slice(0, 10)}.csv`;
 
     const downloadUrl = window.URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -530,7 +571,7 @@ export const asesmenService = {
 // ==========================================
 export const siswaAdminService = {
   // GET /v1/admin/siswa
-  getAll: (params?: { nama_lengkap?: string; nisn?: string; kelas?: string; page?: number }) =>
+  getAll: (params?: { nama_lengkap?: string; nisn?: string; kelas?: string; page?: number; per_page?: number }) =>
     apiFetch<{ status: string; message: string; data: PaginatedData<SiswaAdminRecord> }>("/v1/admin/siswa", { params }),
 
   // GET /v1/admin/siswa/{id}
@@ -729,19 +770,18 @@ export interface ImportExcelResult {
 }
 
 export const importExcelService = {
-  // Pure Frontend Mode: Simulasi impor berkas tanpa request backend
-  importExcel: async (file: File) => {
-    await new Promise((r) => setTimeout(r, 400));
-    return {
-      status: "success",
-      message: `Berkas "${file.name}" berhasil dianalisis & diimpor secara lokal!`,
-      data: {
-        total_baris_diproses: 35,
-        berhasil: 35,
-        gagal: 0,
-        rincian_gagal: [],
-      },
-    };
+  // POST /v1/admin/import/excel
+  importExcel: (file: File) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    return apiFetch<{
+      status: string;
+      message: string;
+      data: ImportExcelResult;
+    }>("/v1/admin/import/excel", {
+      method: "POST",
+      body: formData,
+    });
   },
 
   downloadTemplateCsv: (filename = "template_import_siswa_rapor.csv", customContent?: string) => {
