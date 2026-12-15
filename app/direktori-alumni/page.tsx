@@ -21,6 +21,7 @@ import {
 import { INITIAL_ALUMNI } from "@/components/admin/direktori-alumni/mockData";
 import { api } from "@/lib/api";
 import {
+  invalidateAlumniDirectoryCache,
   mapApiAlumniToItem,
   type ApiAlumniFilterOptions,
   type ApiAlumniPage,
@@ -134,7 +135,13 @@ function AlumniPageContent() {
     requestedTab === "AI Strategi Jurusan" && !canViewStrategyTab
       ? "Ringkasan"
       : requestedTab;
-  const [alumniList, setAlumniList] = useState<AlumniItem[]>([]);
+  const [rawAlumniList, setRawAlumniList] = useState<AlumniItem[]>([]);
+  const [pendataanVersion, setPendataanVersion] = useState(0);
+  const alumniList = useMemo(
+    () => withSavedPendataan(rawAlumniList, currentUser.id),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rawAlumniList, currentUser.id, pendataanVersion],
+  );
   const [totalAlumniCount, setTotalAlumniCount] = useState(0);
   const [filterOptions, setFilterOptions] =
     useState<ApiAlumniFilterOptions | null>(null);
@@ -159,17 +166,15 @@ function AlumniPageContent() {
               .catch(() => null),
           ]);
           if (!controller.signal.aborted) {
-            const merged = withSavedPendataan(dirResult.items, currentUser.id);
-            setAlumniList(merged);
-            setTotalAlumniCount(Math.max(dirResult.total, merged.length));
+            setRawAlumniList(dirResult.items);
+            setTotalAlumniCount(dirResult.total);
             setFilterOptions(dirResult.filterOptions);
             setStatistik(statResult);
           }
         } else {
-          const merged = withSavedPendataan(INITIAL_ALUMNI, currentUser.id);
           if (!controller.signal.aborted) {
-            setAlumniList(merged);
-            setTotalAlumniCount(merged.length);
+            setRawAlumniList(INITIAL_ALUMNI);
+            setTotalAlumniCount(INITIAL_ALUMNI.length);
             setFilterOptions(null);
             setStatistik(null);
           }
@@ -185,7 +190,7 @@ function AlumniPageContent() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [currentUser.id, alumniRefresh]);
+  }, [alumniRefresh]);
   const [selectedIds, setSelectedIds] = useState<string[]>(["alm-1", "alm-2"]);
 
   // Modal State
@@ -231,9 +236,22 @@ function AlumniPageContent() {
   };
 
   // Handlers CRUD Alumni
-  const handleDeleteRow = (id: string) => {
-    setAlumniList((prev) => prev.filter((item) => item.id !== id));
+  const handleDeleteRow = async (id: string) => {
+    if (id === `pendataan:${currentUser.id}`) {
+      try {
+        localStorage.removeItem(pendataanStorageKey(currentUser.id));
+      } catch {
+        // Ignore storage error
+      }
+    } else if (process.env.NEXT_PUBLIC_API_URL && /^\d+$/.test(id)) {
+      await api.delete(`/alumni/${id}`);
+    }
+
+    invalidateAlumniDirectoryCache();
+    setRawAlumniList((prev) => prev.filter((item) => item.id !== id));
+    setPendataanVersion((v) => v + 1);
     setSelectedIds((prev) => prev.filter((item) => item !== id));
+    setTotalAlumniCount((prev) => Math.max(0, prev - 1));
   };
 
   const handleOpenAddModal = () => {
@@ -255,7 +273,7 @@ function AlumniPageContent() {
     editId?: string | null,
   ) => {
     if (editId) {
-      setAlumniList((prev) =>
+      setRawAlumniList((prev) =>
         prev.map((item) =>
           item.id === editId ? { ...alumniData, id: editId } : item,
         ),
@@ -265,7 +283,7 @@ function AlumniPageContent() {
         ...alumniData,
         id: `alm-${Date.now()}`,
       };
-      setAlumniList((prev) => [newEntry, ...prev]);
+      setRawAlumniList((prev) => [newEntry, ...prev]);
     }
     setShowFormModal(false);
   };
@@ -339,12 +357,8 @@ function AlumniPageContent() {
           <AdminFormSection
             key={currentUser.id}
             role={currentRole}
-            onSaveSuccess={(data) => {
-              const item = mapPendataanToItem(
-                data,
-                `pendataan:${currentUser.id}`,
-              );
-              setAlumniList((previous) => upsertPendataan(previous, item));
+            onSaveSuccess={() => {
+              setPendataanVersion((v) => v + 1);
             }}
           />
         )}

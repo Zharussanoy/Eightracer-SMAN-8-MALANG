@@ -8,7 +8,8 @@ export interface ApiAlumni {
   nisn?: string | null;
   kelas?: string | null;
   nomor_wa?: string | null;
-  jenis_kampus?: AlumniItem["jenisKampus"] | null;
+  jenis_kampus?: AlumniItem["jenisKampus"] | string | null;
+  jenis_pt?: AlumniItem["jenisKampus"] | string | null;
   jalur_lainnya?: string | null;
   lembaga_penyalur?: string | null;
   pelamar_kipk?: "YA" | "TIDAK" | null;
@@ -90,10 +91,33 @@ export function alumniKipkLabel(value: AlumniItem["isKipk"]): string {
   return "–";
 }
 
+function normalizeJenisKampus(
+  raw?: string | null,
+  jalurMasuk?: string | null,
+): AlumniItem["jenisKampus"] {
+  const jalur = (jalurMasuk ?? "").trim().toUpperCase();
+  if (jalur === "SWASTA") return "Swasta";
+  if (jalur === "KEDINASAN" || jalur === "TES KEDINASAN") return "Kedinasan";
+  if (jalur === "LUAR NEGERI") return "Luar Negeri";
+
+  const value = (raw ?? "").trim().toLowerCase();
+  if (value === "negeri" || value === "ptn") return "Negeri";
+  if (value === "swasta" || value === "pts") return "Swasta";
+  if (value === "kedinasan" || value === "ikatan dinas" || value === "ptk") {
+    return "Kedinasan";
+  }
+  if (value === "luar negeri" || value === "ptln") return "Luar Negeri";
+  return undefined;
+}
+
 export function mapApiAlumniToItem(api: ApiAlumni): AlumniItem {
   const nilaiRapor = readScore(api.nilai_rapor);
   const skorUtbk = readScore(api.skor_utbk);
   const pilihan = api.pilihan_ke == null ? "" : String(api.pilihan_ke).trim();
+  const jenisKampus = normalizeJenisKampus(
+    api.jenis_kampus ?? api.jenis_pt,
+    api.jalur_masuk,
+  );
   const sertifikat = (api.sertifikat ?? [])
     .map(({ nama_kompetisi, tingkat, peringkat, tahun }) =>
       [nama_kompetisi?.trim(), tingkat, peringkat, tahun]
@@ -111,7 +135,7 @@ export function mapApiAlumniToItem(api: ApiAlumni): AlumniItem {
     angkatan: api.tahun_lulus ? `Alumni ${api.tahun_lulus}` : "-",
     kampus: api.univ ?? "-",
     kampusKode: api.univ_singkat ?? "-",
-    jenisKampus: api.jenis_kampus ?? undefined,
+    jenisKampus,
     jurusan: api.prodi ?? "-",
     jalur: api.jalur_masuk ?? "-",
     nomorWa: api.nomor_wa ?? undefined,
@@ -130,7 +154,7 @@ export function mapApiAlumniToItem(api: ApiAlumni): AlumniItem {
     isKipk: api.is_kipk ?? null,
     jalurLainnya: api.jalur_lainnya ?? api.sub_jalur ?? undefined,
     lembagaPenyalur:
-      api.jenis_kampus === "Luar Negeri" ? (api.lembaga_penyalur ?? "") : "",
+      jenisKampus === "Luar Negeri" ? (api.lembaga_penyalur ?? "") : "",
     pelamarKipk: api.pelamar_kipk ?? "",
     beasiswa: api.beasiswa ?? "",
     beasiswaLainnya: api.beasiswa_lainnya ?? "",
@@ -149,6 +173,11 @@ let directoryCache: { expiresAt: number; data: AlumniDirectoryResult } | null = 
 let directoryInFlight: Promise<AlumniDirectoryResult> | null = null;
 let statistikCache: { expiresAt: number; data: ApiAlumniStatistik } | null = null;
 let statistikInFlight: Promise<ApiAlumniStatistik> | null = null;
+
+export function invalidateAlumniDirectoryCache(): void {
+  directoryCache = null;
+  statistikCache = null;
+}
 
 export async function fetchAlumniDirectory(
   signal?: AbortSignal,
