@@ -8,6 +8,7 @@ import {
   ChevronRight,
   ArrowRight,
   FilterX,
+  Pencil,
 } from "lucide-react";
 import { StudentB1, B1FilterState } from "./types";
 import {
@@ -18,11 +19,13 @@ import {
 interface AdminB1TableSectionProps {
   students: StudentB1[];
   onSelectStudent: (student: StudentB1) => void;
+  onEditStudent?: (student: StudentB1) => void;
 }
 
 export default function AdminB1TableSection({
   students,
   onSelectStudent,
+  onEditStudent,
 }: AdminB1TableSectionProps) {
   const [filterState, setFilterState] = useState<B1FilterState>({
     search: "",
@@ -197,11 +200,10 @@ export default function AdminB1TableSection({
               setFilterState((prev) => ({ ...prev, kecerdasan: e.target.value }));
               setCurrentPage(1);
             }}
-            className={`w-full h-11 appearance-none bg-white border border-slate-200 rounded-xl px-3.5 pr-9 text-xs sm:text-sm font-normal outline-none cursor-pointer transition-colors hover:border-purple-300 focus:border-[#5F089E] ${
-              filterState.kecerdasan === "Semua Kecerdasan"
-                ? "text-slate-500"
-                : "text-slate-800 font-medium"
-            }`}
+            className={`w-full h-11 appearance-none bg-white border border-slate-200 rounded-xl px-3.5 pr-9 text-xs sm:text-sm font-normal outline-none cursor-pointer transition-colors hover:border-purple-300 focus:border-[#5F089E] ${filterState.kecerdasan === "Semua Kecerdasan"
+              ? "text-slate-500"
+              : "text-slate-800 font-medium"
+              }`}
           >
             {kecerdasanOptions.map((opt) => (
               <option key={opt} value={opt} className="text-slate-800">
@@ -220,11 +222,10 @@ export default function AdminB1TableSection({
               setFilterState((prev) => ({ ...prev, riasec: e.target.value }));
               setCurrentPage(1);
             }}
-            className={`w-full h-11 appearance-none bg-white border border-slate-200 rounded-xl px-3.5 pr-8 text-xs sm:text-sm font-normal outline-none cursor-pointer transition-colors hover:border-purple-300 focus:border-[#5F089E] ${
-              filterState.riasec === "Semua RIASEC"
-                ? "text-slate-500"
-                : "text-slate-800 font-medium"
-            }`}
+            className={`w-full h-11 appearance-none bg-white border border-slate-200 rounded-xl px-3.5 pr-8 text-xs sm:text-sm font-normal outline-none cursor-pointer transition-colors hover:border-purple-300 focus:border-[#5F089E] ${filterState.riasec === "Semua RIASEC"
+              ? "text-slate-500"
+              : "text-slate-800 font-medium"
+              }`}
           >
             {riasecOptions.map((opt) => (
               <option key={opt} value={opt} className="text-slate-800">
@@ -243,11 +244,10 @@ export default function AdminB1TableSection({
               setFilterState((prev) => ({ ...prev, kelas: e.target.value }));
               setCurrentPage(1);
             }}
-            className={`w-full h-11 appearance-none bg-white border border-slate-200 rounded-xl px-3.5 pr-8 text-xs sm:text-sm font-normal outline-none cursor-pointer transition-colors hover:border-purple-300 focus:border-[#5F089E] ${
-              filterState.kelas === "Semua Kelas"
-                ? "text-slate-500"
-                : "text-slate-800 font-medium"
-            }`}
+            className={`w-full h-11 appearance-none bg-white border border-slate-200 rounded-xl px-3.5 pr-8 text-xs sm:text-sm font-normal outline-none cursor-pointer transition-colors hover:border-purple-300 focus:border-[#5F089E] ${filterState.kelas === "Semua Kelas"
+              ? "text-slate-500"
+              : "text-slate-800 font-medium"
+              }`}
           >
             {kelasOptions.map((opt) => (
               <option key={opt} value={opt} className="text-slate-800">
@@ -352,14 +352,27 @@ export default function AdminB1TableSection({
 
                   {/* AKSI BUTTON */}
                   <td className="py-3.5 px-3 text-center whitespace-nowrap">
-                    <button
-                      type="button"
-                      onClick={() => onSelectStudent(student)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-50 hover:bg-[#5F089E] hover:text-white text-[#5F089E] text-xs font-bold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs active:scale-95 cursor-pointer border border-purple-100 group/btn"
-                    >
-                      <span>Lihat Detail</span>
-                      <ArrowRight className="w-3 h-3 transition-transform duration-200 group-hover/btn:translate-x-1" />
-                    </button>
+                    <div className="inline-flex items-center gap-1.5">
+                      {onEditStudent && (
+                        <button
+                          type="button"
+                          onClick={() => onEditStudent(student)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-500 hover:text-white text-amber-700 text-xs font-bold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs active:scale-95 cursor-pointer border border-amber-200"
+                          title="Edit Data Siswa"
+                        >
+                          <Pencil className="w-3 h-3" />
+                          <span>Edit</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => onSelectStudent(student)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-50 hover:bg-[#5F089E] hover:text-white text-[#5F089E] text-xs font-bold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs active:scale-95 cursor-pointer border border-purple-100 group/btn"
+                      >
+                        <span>Lihat Detail</span>
+                        <ArrowRight className="w-3 h-3 transition-transform duration-200 group-hover/btn:translate-x-1" />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))
@@ -442,11 +455,10 @@ export default function AdminB1TableSection({
                   key={item}
                   type="button"
                   onClick={() => setCurrentPage(item)}
-                  className={`w-8 h-8 rounded-lg text-xs font-bold flex items-center justify-center transition-all cursor-pointer ${
-                    isActive
-                      ? "bg-[#5F089E] text-white shadow-sm"
-                      : "bg-slate-100 hover:bg-slate-200 text-slate-800"
-                  }`}
+                  className={`w-8 h-8 rounded-lg text-xs font-bold flex items-center justify-center transition-all cursor-pointer ${isActive
+                    ? "bg-[#5F089E] text-white shadow-sm"
+                    : "bg-slate-100 hover:bg-slate-200 text-slate-800"
+                    }`}
                 >
                   {item}
                 </button>
