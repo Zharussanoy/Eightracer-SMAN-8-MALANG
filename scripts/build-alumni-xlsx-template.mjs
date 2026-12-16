@@ -27,25 +27,6 @@ const ALUMNI_COLS = [
   "Pelamar KIP-K",
 ];
 
-const PROGRES_COLS = [
-  "Nama Lengkap",
-  "Tahun Lulus",
-  "Nama Perguruan Tinggi",
-  "Program Studi",
-  "Periode",
-  "Semester",
-  "Status Pendidikan",
-  "IPK",
-  "Penerima KIP-K",
-  "Beasiswa Diterima",
-  "Status Beasiswa",
-  "Catatan Durasi Beasiswa",
-  "Nominal Beasiswa",
-  "UKT per Semester",
-  "IPI Mandiri",
-  "Tanggal Pembaruan",
-];
-
 const CSV_COLS = [
   ...ALUMNI_COLS,
   "Periode",
@@ -91,22 +72,21 @@ function si(s) {
   return strIdx.get(s);
 }
 
-[...ALUMNI_COLS, ...PROGRES_COLS].forEach(si);
+[...CSV_COLS].forEach(si);
 
 const PANDUAN_ROWS = [
   ["Template Impor Serentak Alumni di Perguruan Tinggi", ""],
   ["", ""],
-  ["1. Tab Alumni PT", "Isi 1 baris per catatan penerimaan alumni ke Perguruan Tinggi (PT)."],
+  ["1. Tab Data Alumni", "Isi satu baris untuk satu alumni dan penerimaan PT-nya. Data progres kuliah ada pada baris yang sama."],
   ["Kolom wajib", "Nama Lengkap, Tahun Lulus (4 digit), Nama Perguruan Tinggi, Program Studi, Jenjang Pendidikan, dan Jalur Masuk wajib diisi."],
   ["NISN & Kelas", "NISN (10 digit) dan Kelas Terakhir bersifat opsional. NISN tetap disamarkan di antarmuka."],
-  ["Status & Nilai", "Status Penerimaan default 'diterima'. Tanggal Masuk PT gunakan format YYYY-MM-DD (contoh 2025-08-18)."],
-  ["", ""],
-  ["2. Tab Progres Kuliah", "Opsional: isi riwayat semester, IPK, status KIP-K, beasiswa yang diterima, UKT, dan IPI (khusus jalur Mandiri)."],
-  ["Penghubung baris", "Nama Lengkap dan Tahun Lulus harus persis sama dengan tab Alumni PT. Jika 1 alumni memiliki lebih dari 1 PT, isi Nama Perguruan Tinggi dan Program Studi juga."],
+  ["Status & Nilai", "Status Penerimaan default 'diterima'. Kolom detail penerimaan yang belum diketahui boleh dikosongkan."],
+  ["Progres kuliah", "Kolom periode, semester, status pendidikan, IPK, KIP-K, beasiswa, UKT, IPI, dan tanggal pembaruan opsional. Isi yang diketahui saja; sisanya boleh kosong dan dilengkapi guru nanti."],
+  ["Satu baris per penerimaan", "Jangan buat baris terpisah untuk progres. Masukkan detail progres terbaru pada baris penerimaan yang sama. Jika alumni punya penerimaan di PT lain, buat baris penerimaan tersendiri. Tanggal Masuk PT dan Tanggal Pembaruan gunakan YYYY-MM-DD atau DD/MM/YYYY."],
   ["Beasiswa & Durasi", "Isi nama beasiswa pada Beasiswa Diterima (contoh KIP-K / Beasiswa Unggulan), Status Beasiswa, dan Catatan Durasi Beasiswa (contoh 8 semester)."],
   ["Angka & Tanggal", "Tuliskan UKT/IPI/Nominal dalam rupiah tanpa Rp atau pemisah ribuan. Tanggal Pembaruan berformat YYYY-MM-DD (kosongkan untuk memakai tanggal impor hari ini)."],
   ["", ""],
-  ["3. Sinkronisasi Admin & Siswa", "Setelah diimpor dan dikonfirmasi, data langsung masuk ke Alumni di PT (Admin), Detail Alumni Admin, serta Jejak Alumni (Siswa)."],
+  ["2. Sinkronisasi Admin & Siswa", "Setelah diimpor dan dikonfirmasi, data masuk ke Alumni di PT, Detail Alumni Admin, serta Jejak Alumni (Siswa) sesuai izin publikasi."],
   ["Tanpa rumus", "Jangan menaruh rumus Excel (=SUM, =VLOOKUP, dll.) di dalam sel; isi nilai biasa saja."],
 ];
 PANDUAN_ROWS.forEach(([a, b]) => {
@@ -139,12 +119,13 @@ function buildStyles() {
     </border>
   </borders>
   <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-  <cellXfs count="5">
+  <cellXfs count="6">
     <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
     <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="left" vertical="center" wrapText="0"/></xf>
     <xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>
     <xf numFmtId="0" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>
     <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>
+    <xf numFmtId="49" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>
   </cellXfs>
 </styleSheet>`;
 }
@@ -166,12 +147,13 @@ function emptyCell(col, row, s) {
   return s ? `<c r="${cellRef(col, row)}" s="${s}"/>` : "";
 }
 
-function buildDataSheet(cols, dropdowns = {}) {
+function buildDataSheet(cols, dropdowns = {}, textCols = []) {
   const lastRow = DATA_ROWS + 1;
   const headerCells = cols.map((c, i) => strCell(i, 1, c, 1)).join("");
+  const textSet = new Set(textCols);
   let dataRows = "";
   for (let r = 2; r <= lastRow; r++) {
-    const cells = cols.map((_, i) => emptyCell(i, r, 4)).join("");
+    const cells = cols.map((_, i) => emptyCell(i, r, textSet.has(i) ? 5 : 4)).join("");
     dataRows += `<row r="${r}" spans="1:${cols.length}">${cells}</row>`;
   }
 
@@ -289,24 +271,20 @@ function buildZip(files) {
   return Buffer.concat([...parts, cd, eocd]);
 }
 
-const sheet1 = buildDataSheet(ALUMNI_COLS, {
+const sheet1 = buildDataSheet(CSV_COLS, {
   5: ["Negeri", "Swasta", "Kedinasan", "Luar Negeri"],
   7: ["S1", "D4", "D3", "S2", "S3"],
   8: ["SNBP", "SNBT", "Mandiri", "PMDP", "SIMAMA", "SIMAMI", "Tes Kedinasan", "Reguler", "Undangan", "Jalur Swasta", "UM PTKIN", "ADIK", "Luar Negeri", "Lainnya"],
   9: ["Rapor", "Skor UTBK", "Tes Kampus", "Konsorsium"],
   11: ["diterima", "menunggu", "tidak_diterima"],
   16: ["Ya", "Tidak"],
-});
+  19: ["aktif", "cuti", "lulus", "nonaktif"],
+  21: ["Ya", "Tidak"],
+  23: ["diterima", "proses", "ditolak"],
+}, [1, 13, 28]);
 
-const sheet2 = buildDataSheet(PROGRES_COLS, {
-  6: ["aktif", "cuti", "lulus", "nonaktif"],
-  8: ["Ya", "Tidak"],
-  10: ["diterima", "proses", "ditolak"],
-});
-
-const sheet3 = buildPanduanSheet();
-const table1 = buildTable(1, "TabelAlumniPT", ALUMNI_COLS, DATA_ROWS + 1);
-const table2 = buildTable(2, "TabelProgresKuliah", PROGRES_COLS, DATA_ROWS + 1);
+const sheet2 = buildPanduanSheet();
+const table1 = buildTable(1, "TabelDataAlumni", CSV_COLS, DATA_ROWS + 1);
 
 const CONTENT_TYPES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
@@ -315,11 +293,9 @@ const CONTENT_TYPES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
   <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
   <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
   <Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
-  <Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
   <Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>
   <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
   <Override PartName="/xl/tables/table1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"/>
-  <Override PartName="/xl/tables/table2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"/>
 </Types>`;
 
 const ROOT_RELS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -331,18 +307,16 @@ const WB_RELS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
   <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>
-  <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/>
-  <Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/>
-  <Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+  <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/>
+  <Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
 </Relationships>`;
 
 const WORKBOOK = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
   xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
   <sheets>
-    <sheet name="Alumni PT" sheetId="1" r:id="rId1"/>
-    <sheet name="Progres Kuliah" sheetId="2" r:id="rId2"/>
-    <sheet name="Panduan" sheetId="3" r:id="rId3"/>
+    <sheet name="Data Alumni" sheetId="1" r:id="rId1"/>
+    <sheet name="Panduan" sheetId="2" r:id="rId2"/>
   </sheets>
 </workbook>`;
 
@@ -362,11 +336,8 @@ const zipBuf = buildZip([
   { name: "xl/sharedStrings.xml", data: buildSharedStrings() },
   { name: "xl/worksheets/sheet1.xml", data: sheet1 },
   { name: "xl/worksheets/sheet2.xml", data: sheet2 },
-  { name: "xl/worksheets/sheet3.xml", data: sheet3 },
   { name: "xl/worksheets/_rels/sheet1.xml.rels", data: sheetRels(1) },
-  { name: "xl/worksheets/_rels/sheet2.xml.rels", data: sheetRels(2) },
   { name: "xl/tables/table1.xml", data: table1 },
-  { name: "xl/tables/table2.xml", data: table2 },
 ]);
 
 const xlsxOut = path.resolve("public/templates/template-import-alumni-pt.xlsx");

@@ -40,10 +40,24 @@ export interface AlumniBulkImportResponse {
   gagal?: number;
   error_detail?: Array<{ sheet: string; baris: number; pesan: string }>;
 }
-export function bulkImportAlumniRows(rows: unknown[], publishToStudent = true) {
+export interface AlumniImportExistingMatch {
+  row: number;
+  status: "existing_admission" | "existing_student" | "new" | "duplicate_in_file";
+  duplicate_of?: number;
+  name: string;
+  university: string;
+  program: string;
+}
+export function previewAlumniImportRows(rows: unknown[]) {
+  return request<{ data: AlumniImportExistingMatch[] }>("/import", {
+    method: "POST",
+    body: JSON.stringify({ preview: true, rows }),
+  });
+}
+export function bulkImportAlumniRows(rows: unknown[]) {
   return request<AlumniBulkImportResponse>("/import", {
     method: "POST",
-    body: JSON.stringify({ publish_to_student: publishToStudent, rows }),
+    body: JSON.stringify({ rows }),
   });
 }
 export function bulkImportLegacyAlumniFile(file: File) {

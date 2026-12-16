@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import { Upload } from "lucide-react";
 import { useUser } from "@/context/UserContext";
 import { ApiError } from "@/lib/eightracer-api";
-import { bulkImportAlumniRows, bulkImportLegacyAlumniFile } from "@/lib/b4-alumni-api";
+import { bulkImportAlumniRows, bulkImportLegacyAlumniFile, previewAlumniImportRows } from "@/lib/b4-alumni-api";
 import {
   ALUMNI_SHEET_COLUMNS,
+  ALUMNI_CSV_COLUMNS,
   PROGRESS_SHEET_COLUMNS,
   LEGACY_MULTI_SHEET_NAMES,
   alumniImportCsvTemplate,
@@ -28,7 +29,6 @@ export default function AlumniBulkImport({ onImported }: { onImported: () => voi
   const [fileName, setFileName] = useState("");
   const [message, setMessage] = useState("");
   const [confirmed, setConfirmed] = useState(false);
-  const [publishToStudent, setPublishToStudent] = useState(true);
   const [busy, setBusy] = useState(false);
   const [states, setStates] = useState<Record<number, string>>({});
   const [finished, setFinished] = useState(false);
@@ -49,6 +49,43 @@ export default function AlumniBulkImport({ onImported }: { onImported: () => voi
     link.download = "template-import-alumni-pt.xlsx";
     link.click();
   };
+
+  async function setRowsAndInspect(parsed: AlumniImportPreviewRow[]) {
+    setRows(parsed);
+    const validRows = parsed.map((row, index) => ({ row, index })).filter(({ row }) => row.input && row.errors.length === 0);
+    if (!validRows.length) return;
+    setStates(Object.fromEntries(validRows.map(({ row }) => [row.line, "Memeriksa data yang sudah ada…"])));
+    try {
+      const result = await previewAlumniImportRows(validRows.map(({ row }) => row.input));
+      const next: Record<number, string> = {};
+      result.data.forEach((match) => {
+        const source = validRows[match.row]?.row;
+        if (!source) return;
+        if (match.status === "existing_admission") next[source.line] = "Data penerimaan sudah ada — akan dilengkapi, tanpa membuat duplikat";
+        else if (match.status === "existing_student") next[source.line] = "Data siswa sudah ada — penerimaan PT ini baru";
+        else if (match.status === "duplicate_in_file") next[source.line] = `Duplikat di file — sama dengan baris ${match.duplicate_of}`;
+        else next[source.line] = "Data baru";
+      });
+      setStates(next);
+      const existing = result.data.filter((match) => match.status === "existing_admission");
+      const duplicated = result.data.filter((match) => match.status === "duplicate_in_file");
+      if (duplicated.length) {
+        setMessage(`Ada ${duplicated.length} baris duplikat di file. Hapus baris yang ditandai sebelum impor.`);
+      } else if (existing.length) {
+        const names = existing.map((match) => `${match.name} — ${match.university}, ${match.program}`).join("; ");
+        setMessage(`${existing.length} catatan penerimaan sudah ada. Saat impor, catatannya akan dilengkapi/diperbarui tanpa menambah duplikat: ${names}`);
+      } else {
+        setMessage("Pemeriksaan selesai: tidak ditemukan catatan penerimaan yang sama.");
+      }
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        void refreshSession();
+        router.replace("/login");
+      }
+      setStates(Object.fromEntries(validRows.map(({ row }) => [row.line, "Belum dapat diperiksa; sistem tetap akan mencocokkan sebelum menyimpan"])));
+      setMessage("Pemeriksaan data sebelumnya belum berhasil. Kamu tetap bisa lanjut; sistem akan mencegah penerimaan yang sama dibuat dua kali.");
+    }
+  }
 
   async function read(file?: File) {
     setRows([]);
@@ -77,11 +114,12 @@ export default function AlumniBulkImport({ onImported }: { onImported: () => voi
           sheetRows: 1005,
         });
 
-        const alumniSheetName = book.SheetNames.find((name) => name.trim().toLowerCase() === "alumni pt");
+        const unifiedSheetName = book.SheetNames.find((name) => name.trim().toLowerCase() === "data alumni");
+        const alumniSheetName = unifiedSheetName ?? book.SheetNames.find((name) => name.trim().toLowerCase() === "alumni pt");
         if (alumniSheetName) {
-          const progressSheetName = book.SheetNames.find((name) => name.trim().toLowerCase() === "progres kuliah");
+          const progressSheetName = unifiedSheetName ? undefined : book.SheetNames.find((name) => name.trim().toLowerCase() === "progres kuliah");
           const sheetSpecs: Array<readonly [string, readonly string[], number]> = [
-            [alumniSheetName, ALUMNI_SHEET_COLUMNS, 502],
+            [alumniSheetName, unifiedSheetName ? ALUMNI_CSV_COLUMNS : ALUMNI_SHEET_COLUMNS, 502],
             ...(progressSheetName ? [[progressSheetName, PROGRESS_SHEET_COLUMNS, 1002] as const] : []),
           ];
           for (const [sheetName, expectedCols, maxRows] of sheetSpecs) {
@@ -90,7 +128,11 @@ export default function AlumniBulkImport({ onImported }: { onImported: () => voi
             if (range.e.r >= maxRows) {
               throw new Error(`Terlalu banyak baris pada tab ${sheetName}. Maksimal 500 alumni per file.`);
             }
-            const header = XLSX.utils.sheet_to_json<string[]>(sheet, { header: 1, range: 0, blankrows: false })[0] ?? [];
+            const rawHeader = XLSX.utils.sheet_to_json<string[]>(sheet, { header: 1, range: 0, blankrows: false })[0] ?? [];
+            const header = [...rawHeader];
+            while (header.length > 0 && String(header[header.length - 1] ?? "").trim() === "") {
+              header.pop();
+            }
             if (header.length !== expectedCols.length || expectedCols.some((val, idx) => String(header[idx] ?? "").trim() !== val)) {
               throw new Error(`Judul kolom tab ${sheetName} tidak sesuai template.`);
             }
@@ -104,11 +146,13 @@ export default function AlumniBulkImport({ onImported }: { onImported: () => voi
               raw: false,
               dateNF: "yyyy-mm-dd",
             });
-          const parsed = parseAlumniExcelRows(toJson(alumniSheetName), progressSheetName ? toJson(progressSheetName) : []);
+          const parsed = unifiedSheetName
+            ? parseAlumniCsvRows(toJson(alumniSheetName))
+            : parseAlumniExcelRows(toJson(alumniSheetName), progressSheetName ? toJson(progressSheetName) : []);
           if (!parsed.length) {
             throw new Error("Tidak ada baris alumni yang diisi pada tab Alumni PT.");
           }
-          setRows(parsed);
+          await setRowsAndInspect(parsed);
         } else {
           const matchedLegacy = book.SheetNames.filter((name) =>
             LEGACY_MULTI_SHEET_NAMES.has(name.trim().toUpperCase()),
@@ -130,7 +174,7 @@ export default function AlumniBulkImport({ onImported }: { onImported: () => voi
             if (!parsed.length) {
               throw new Error("Tidak ada baris data alumni di file.");
             }
-            setRows(parsed);
+            await setRowsAndInspect(parsed);
           }
         }
       } else {
@@ -148,7 +192,7 @@ export default function AlumniBulkImport({ onImported }: { onImported: () => voi
         if (!parsed.length) {
           throw new Error("Tidak ada baris data alumni di file CSV.");
         }
-        setRows(parsed);
+        await setRowsAndInspect(parsed);
       }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "File belum dapat dibaca. Gunakan template Excel atau CSV.");
@@ -159,7 +203,7 @@ export default function AlumniBulkImport({ onImported }: { onImported: () => voi
   }
 
   async function save() {
-    if (lock.current || finished || !confirmed) return;
+    if (lock.current || finished || !confirmed || Object.values(states).some((state) => state.startsWith("Duplikat di file"))) return;
 
     if (legacyFile) {
       lock.current = true;
@@ -193,15 +237,13 @@ export default function AlumniBulkImport({ onImported }: { onImported: () => voi
     setMessage("");
     let saved = 0;
     try {
+      const existingAdmissions = rows.filter((row) => states[row.line]?.startsWith("Data penerimaan sudah ada"));
       setStates(Object.fromEntries(rows.map((row) => [row.line, "Menyimpan…"])));
-      const response = await bulkImportAlumniRows(
-        rows.map((row) => row.input!),
-        publishToStudent,
-      );
+      const response = await bulkImportAlumniRows(rows.map((row) => row.input!));
       saved = response.data?.imported_admissions ?? rows.length;
       setStates(Object.fromEntries(rows.map((row) => [row.line, "Tersimpan & Sinkron"])));
       setMessage(
-        `${response.message} (Baru: ${response.data?.created_students ?? 0}, Diperbarui: ${response.data?.updated_students ?? 0}, Progres tersimpan: ${response.data?.progress_saved ?? 0}).`,
+        `${response.message} (Baru: ${response.data?.created_students ?? 0}, Diperbarui: ${response.data?.updated_students ?? 0}, Progres tersimpan: ${response.data?.progress_saved ?? 0}).${existingAdmissions.length ? ` Data penerimaan yang sudah ada dilengkapi/diperbarui tanpa duplikat: ${existingAdmissions.map((row) => row.display.name).join(", ")}.` : ""}`,
       );
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
@@ -235,7 +277,8 @@ export default function AlumniBulkImport({ onImported }: { onImported: () => voi
     }
   }
 
-  const hasInvalidRows = rows.some((row) => row.errors.length > 0);
+  const hasInvalidRows = rows.some((row) => row.errors.length > 0)
+    || Object.values(states).some((state) => state.startsWith("Duplikat di file"));
   const canSubmit = !busy && !finished && confirmed && (Boolean(legacyFile) || (rows.length > 0 && !hasInvalidRows));
 
   return (
@@ -257,7 +300,7 @@ export default function AlumniBulkImport({ onImported }: { onImported: () => voi
         </div>
         <div className="bc4-dialogBody bc4-fields">
           <p>
-            Unduh template Excel (.xlsx) atau CSV, isi data penerimaan PT serta riwayat progres kuliah &amp; beasiswa, lalu unggah untuk
+            Unduh template Excel (.xlsx) atau CSV, isi satu baris per penerimaan alumni dengan data PT dan progres kuliah opsional, lalu unggah untuk
             dimasukkan secara serentak ke daftar Alumni di PT (Admin) dan Jejak Alumni (Siswa). Maksimal 500 alumni per unggahan.
           </p>
           <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginBottom: "0.25rem" }}>
@@ -279,9 +322,9 @@ export default function AlumniBulkImport({ onImported }: { onImported: () => voi
               Masuk PT (YYYY-MM-DD), Nilai Rapor Pendaftaran, Skor UTBK, dan Pelamar KIP-K (Ya/Tidak) otomatis tersinkron ke Detail Alumni.
             </p>
             <p>
-              <strong>Progres kuliah &amp; beasiswa (opsional):</strong> Pada CSV isi di baris yang sama; pada Excel bisa diisi di tab{" "}
-              <em>Progres Kuliah</em> (mendukung beberapa semester sekaligus) meliputi Periode, Semester, Status Pendidikan (aktif/cuti/lulus/nonaktif),
+              <strong>Progres kuliah &amp; beasiswa (opsional):</strong> Isi di baris alumni yang sama: Periode, Semester, Status Pendidikan (aktif/cuti/lulus/nonaktif),
               IPK, Penerima KIP-K, Beasiswa Diterima, Status Beasiswa, Catatan Durasi, UKT per Semester, IPI (khusus Mandiri), dan Tanggal Pembaruan.
+              Kolom detail yang belum diketahui boleh dikosongkan; guru bisa melengkapinya nanti dari detail alumni. Untuk file lama, tab Alumni PT dan Progres Kuliah tetap didukung.
             </p>
             <p>
               <strong>Workbook multi-sheet sekolah:</strong> File .xlsx dengan sheet jalur standar (SNBP, SNBT, MANDIRI, SIMAMA, SWASTA, dll.)
@@ -335,17 +378,7 @@ export default function AlumniBulkImport({ onImported }: { onImported: () => voi
 
           {(rows.length > 0 || legacyFile) && !finished && (
             <div className="bc4-fields" style={{ gap: 10 }}>
-              {rows.length > 0 && (
-                <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <input
-                    type="checkbox"
-                    checked={publishToStudent}
-                    disabled={busy}
-                    onChange={(e) => setPublishToStudent(e.target.checked)}
-                  />
-                  Publikasikan otomatis hasil impor ke halaman <strong>Alumni di PT (Admin)</strong> dan <strong>Jejak Alumni (Siswa)</strong>.
-                </label>
-              )}
+                <p className="bc4-formIntro">Data yang berhasil diimpor langsung tersinkron ke daftar alumni admin, ringkasan, analitik, dan tampilan siswa. Data kosong tetap bisa dilengkapi nanti dari halaman detail alumni.</p>
               <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <input
                   type="checkbox"

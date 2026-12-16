@@ -82,7 +82,6 @@ export default function AdminAlumniDetailPage({ id }: { id?: string }) {
     try { await archiveAlumniProgress(id, deleting.id); confirm.current?.close(); setDeleting(null); setMessage("Riwayat diarsipkan; jejak perubahan tetap tersimpan."); refresh(); }
     catch (error) { setMessage(failure(error)); } finally { setSaving(false); }
   }
-
   if (!alumni) return <B4Shell title="Informasi Detail Alumni" active="alumni" description="Kelola progres perkuliahan alumni." parent={{ label: "Alumni di PT", href: back }}>
     <div className="bc4-empty" role={current?.error ? "alert" : "status"}>
       {!allowed ? authStatus === "loading" ? "Memeriksa sesi akun…" : "Data alumni hanya untuk admin atau Guru BK yang berwenang."
@@ -103,9 +102,11 @@ export default function AdminAlumniDetailPage({ id }: { id?: string }) {
   return <B4Shell title="Informasi Detail Alumni" active="alumni" description="Kelola progres alumni selama menempuh pendidikan di Perguruan Tinggi berdasarkan periode." parent={{ label: "Alumni di PT", href: back }}>
     <div className="bc4-detailOuter">
       <div className="bc4-profileRow">
-        <div className="bc4-profile"><Avatar name={alumni.name} example={false} /><div><h2>{displayTitle(alumni.name)}</h2><p>{displayTitle(alumni.university)} · {displayTitle(alumni.studyProgram)}</p><p>NISN {nisn}</p></div></div>
-        <section className="bc4-current"><h2>Progres Terakhir Tercatat</h2><dl className="bc4-metrics">{[
-          ["Semester", latest?.semester ?? missing], ["Status Pendidikan", latest ? educationStatus(latest.status) : missing], ["IPK", latest?.gpa ?? missing], ["Beasiswa", latest ? acceptedAwards(latest) : missing], ["Status KIP-K", kipStatusLabel(latest?.kipk)], ["UKT/Semester", money(latest?.ukt ?? null)], ["Tanggal Pembaruan", latest?.updatedAt ?? missing],
+        <section className="bc4-profile" aria-label="Identitas dan penerimaan alumni">
+          <div className="bc4-profileIdentity"><Avatar name={alumni.name} example={false} /><div><h2>{displayTitle(alumni.name)}</h2><p>{displayTitle(alumni.university)} · {displayTitle(alumni.studyProgram)}</p><p>NISN {nisn}</p></div></div>
+        </section>
+        <section className="bc4-current"><h2>Status Terkini</h2><dl className="bc4-metrics">{[
+          ["Semester", latest?.semester ?? missing], ["IPK", latest?.gpa ?? missing], ["Beasiswa", latest ? acceptedAwards(latest) : missing], ["Status KIP-K", kipStatusLabel(latest?.kipk)], ["UKT/Semester", money(latest?.ukt ?? null)],
         ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></section>
       </div>
       {incomplete && <div className="bc4-adminNotice" role="status">
@@ -116,7 +117,7 @@ export default function AdminAlumniDetailPage({ id }: { id?: string }) {
       <div className="bc4-detailLayout">
         <section className="bc4-panel"><div className="bc4-panelHeading"><h2 className="bc4-underlined">Data Induk Alumni</h2><button type="button" className="bc4-button" disabled={saving || !admissionForm} onClick={() => { setFormError(""); setMessage(""); setEditingAdmission((value) => !value); if (!editingAdmission) setAdmissionForm(admissionFormFor(alumni)); }}>{editingAdmission ? "Batal Edit Data PT" : "Edit Data Penerimaan PT"}</button></div>
           {editingAdmission && admissionForm ? <form onSubmit={saveAdmission}>
-            <p className="bc4-formIntro">Perbarui informasi penerimaan berdasarkan data sekolah yang terverifikasi. Status penerimaan dan izin publikasi dikelola terpisah.</p>
+            <p className="bc4-formIntro">Perbarui informasi penerimaan berdasarkan data sekolah yang terverifikasi. Data tersinkron untuk tampilan admin dan siswa.</p>
             <div className="bc4-grid2 bc4-progressFields">
               <label className="bc4-field">Perguruan Tinggi *<select required disabled={saving} value={admissionForm.universityId} onChange={event => setAdmissionForm({...admissionForm, universityId:event.target.value})}>{(alumni.universityOptions.some(option => option.id === alumni.universityId) ? alumni.universityOptions : [{ id: alumni.universityId, name: alumni.university, kind: alumni.universityKind }]).map(option=><option key={option.id} value={option.id}>{option.name}{option.kind ? ` · ${option.kind}` : ""}</option>)}</select></label>
               <label className="bc4-field">Jenjang Pendidikan *<select required disabled={saving} value={admissionForm.degree} onChange={event => setAdmissionForm({...admissionForm, degree:event.target.value})}><option value="">Pilih Jenjang</option>{[...degreeOptions, ...(degreeOptions.includes(admissionForm.degree as typeof degreeOptions[number]) ? [] : [admissionForm.degree])].map(value=><option key={value} value={value}>{value}{!degreeOptions.includes(value as typeof degreeOptions[number]) ? " (Data Saat Ini)" : ""}</option>)}</select></label>

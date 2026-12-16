@@ -65,7 +65,7 @@ export async function POST(request: NextRequest) {
     if (!payload || typeof payload !== "object" || Array.isArray(payload) || !Array.isArray((payload as { rows?: unknown }).rows)) {
       throw new AuthError(422, "Kirim daftar alumni yang valid.");
     }
-    const { rows, publish_to_student } = payload as { rows: unknown[]; publish_to_student?: unknown };
+    const { rows, publish_to_student, preview } = payload as { rows: unknown[]; publish_to_student?: unknown; preview?: unknown };
     if (rows.length === 0 || rows.length > 500) {
       throw new AuthError(422, "Jumlah baris impor harus antara 1 dan 500.");
     }
@@ -73,9 +73,13 @@ export async function POST(request: NextRequest) {
       publish_to_student: publish_to_student !== false,
       rows,
     });
-    const result = await alumniBackend(request, "/bulk-import", { method: "POST", body, resource: "alumni" });
+    const result = await alumniBackend(request, preview === true ? "/bulk-import/preview" : "/bulk-import", {
+      method: "POST",
+      body: preview === true ? JSON.stringify({ rows }) : body,
+      resource: "alumni",
+    });
     if (result.response) return result.response;
-    return authResponse(result.payload, 201);
+    return authResponse(result.payload, preview === true ? 200 : 201);
   } catch (error) {
     return authFailure(error);
   }

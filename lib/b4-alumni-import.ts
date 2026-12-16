@@ -1,7 +1,7 @@
 export interface AlumniProgressImportRow {
-  periode: string;
-  semester: number;
-  status_pendidikan: string;
+  periode: string | null;
+  semester: number | null;
+  status_pendidikan: string | null;
   ipk_terkini: number | null;
   penerima_kipk: boolean | null;
   nama_beasiswa: string | null;
@@ -353,17 +353,31 @@ function parseDecimal(raw: string, min: number, max: number, label: string, erro
 
 function parseDateIso(raw: string, label: string, errors: string[]): string | null {
   if (!raw) return null;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
-    errors.push(`${label} harus berformat YYYY-MM-DD.`);
+  let y: number;
+  let m: number;
+  let d: number;
+
+  const iso = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(raw);
+  const dmy = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/.exec(raw);
+  if (iso) {
+    y = Number(iso[1]);
+    m = Number(iso[2]);
+    d = Number(iso[3]);
+  } else if (dmy) {
+    d = Number(dmy[1]);
+    m = Number(dmy[2]);
+    y = Number(dmy[3]);
+  } else {
+    errors.push(`${label} harus berformat YYYY-MM-DD (contoh 2025-08-18) atau DD/MM/YYYY.`);
     return null;
   }
-  const [y, m, d] = raw.split("-").map(Number);
+
   const dt = new Date(Date.UTC(y, m - 1, d));
   if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) {
     errors.push(`${label} bukan tanggal valid.`);
     return null;
   }
-  return raw;
+  return `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
 
 function parseProgressFromRecord(
@@ -386,13 +400,12 @@ function parseProgressFromRecord(
 
   if (!hasAny) return null;
 
-  if (!row.periode) errors.push("Periode wajib diisi jika mengisi progres kuliah.");
-  const semesterNum = row.semester ? Number(row.semester) : NaN;
-  if (!row.semester || !Number.isInteger(semesterNum) || semesterNum < 1 || semesterNum > 40) {
-    errors.push("Semester wajib angka 1–40 jika mengisi progres kuliah.");
+  const semesterNum = row.semester ? Number(row.semester) : null;
+  if (row.semester && (!Number.isInteger(semesterNum) || semesterNum! < 1 || semesterNum! > 40)) {
+    errors.push("Semester harus angka 1–40.");
   }
   const eduStatus = row.status_pendidikan ? VALID_EDU_STATUS.get(row.status_pendidikan.toLowerCase()) : undefined;
-  if (!eduStatus) {
+  if (row.status_pendidikan && !eduStatus) {
     errors.push("Status Pendidikan harus aktif, cuti, lulus, atau nonaktif.");
   }
 
@@ -417,9 +430,9 @@ function parseProgressFromRecord(
   }
 
   return {
-    periode: row.periode ?? "",
-    semester: Number.isInteger(semesterNum) ? semesterNum : 1,
-    status_pendidikan: eduStatus ?? "aktif",
+    periode: row.periode || null,
+    semester: semesterNum !== null && Number.isInteger(semesterNum) ? semesterNum : null,
+    status_pendidikan: eduStatus ?? null,
     ipk_terkini: ipk,
     penerima_kipk: kipk,
     nama_beasiswa: row.nama_beasiswa || null,
@@ -512,7 +525,7 @@ function parseSingleRow(raw: Record<string, string>, line: number, today: string
       admission: path ?? (raw.jalur_masuk || "–"),
       admissionStatus,
       progressSummary: inlineProgress
-        ? `Sem ${inlineProgress.semester} · ${inlineProgress.status_pendidikan}${inlineProgress.ipk_terkini !== null ? ` · IPK ${inlineProgress.ipk_terkini}` : ""}${inlineProgress.nama_beasiswa ? ` · ${inlineProgress.nama_beasiswa}` : ""}`
+        ? [inlineProgress.semester ? `Sem ${inlineProgress.semester}` : null, inlineProgress.status_pendidikan, inlineProgress.ipk_terkini !== null ? `IPK ${inlineProgress.ipk_terkini}` : null, inlineProgress.nama_beasiswa].filter(Boolean).join(" · ") || "Progres tercatat; periode belum diisi"
         : "Hanya data penerimaan",
     },
     input: errors.length

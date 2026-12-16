@@ -39,13 +39,15 @@ function compileTs(relPath, mocks = {}) {
 
 const parser = compileTs("lib/b4-alumni-import.ts");
 
-test("template XLSX Alumni PT & Progres Kuliah terbaca dan memetakan beberapa semester serentak", () => {
+test("template XLSX memuat satu baris per alumni dengan kolom progres opsional", () => {
   const buf = fs.readFileSync(path.resolve(ROOT, "public/templates/template-import-alumni-pt.xlsx"));
   const wb = XLSX.read(buf, { type: "buffer" });
-  assert.ok(wb.SheetNames.includes("Alumni PT"));
-  assert.ok(wb.SheetNames.includes("Progres Kuliah"));
+  assert.deepEqual(wb.SheetNames, ["Data Alumni", "Panduan"]);
+  const headers = XLSX.utils.sheet_to_json(wb.Sheets["Data Alumni"], { header: 1 })[0];
+  const csvHeaders = fs.readFileSync(path.resolve(ROOT, "public/templates/template-import-alumni-pt.csv"), "utf8").replace(/^\uFEFF/, "").trim().split(",");
+  assert.deepEqual(headers, csvHeaders);
 
-  const alumniRows = [
+  const rows = parser.parseAlumniCsvRows([
     {
       "Nama Lengkap": "Salsabila Putri",
       NISN: "0071234567",
@@ -64,48 +66,19 @@ test("template XLSX Alumni PT & Progres Kuliah terbaca dan memetakan beberapa se
       "Nilai Rapor Pendaftaran": "92.4",
       "Skor UTBK": "685.5",
       "Pelamar KIP-K": "Ya",
-    },
-  ];
-  const progressRows = [
-    {
-      "Nama Lengkap": "Salsabila Putri",
-      "Tahun Lulus": "2025",
-      "Nama Perguruan Tinggi": "Universitas Brawijaya",
-      "Program Studi": "Teknik Informatika",
-      Periode: "Ganjil 2025/2026",
-      Semester: "1",
-      "Status Pendidikan": "aktif",
       IPK: "3.85",
-      "Penerima KIP-K": "Ya",
       "Beasiswa Diterima": "Beasiswa Unggulan",
-      "Status Beasiswa": "diterima",
-      "Catatan Durasi Beasiswa": "8 semester",
-      "Nominal Beasiswa": "10000000",
       "UKT per Semester": "5000000",
-      "IPI Mandiri": "15000000",
-      "Tanggal Pembaruan": "2025-12-01",
     },
-    {
-      "Nama Lengkap": "Salsabila Putri",
-      "Tahun Lulus": "2025",
-      "Nama Perguruan Tinggi": "Universitas Brawijaya",
-      "Program Studi": "Teknik Informatika",
-      Periode: "Genap 2025/2026",
-      Semester: "2",
-      "Status Pendidikan": "aktif",
-      IPK: "3.90",
-      "Penerima KIP-K": "Ya",
-      "UKT per Semester": "5000000",
-      "Tanggal Pembaruan": "2026-06-01",
-    },
-  ];
-
-  const rows = parser.parseAlumniExcelRows(alumniRows, progressRows);
+  ]);
   assert.equal(rows.length, 1);
   assert.equal(rows[0].errors.length, 0);
-  assert.equal(rows[0].input.progress_rows.length, 2);
-  assert.equal(rows[0].input.progress_rows[0].nominal_ipi, 15000000);
-  assert.equal(rows[0].input.progress_rows[0].keterangan_durasi_beasiswa, "8 semester");
+  assert.equal(rows[0].input.progress_rows.length, 1);
+  assert.equal(rows[0].input.progress_rows[0].semester, null);
+  assert.equal(rows[0].input.progress_rows[0].periode, null);
+  assert.equal(rows[0].input.progress_rows[0].status_pendidikan, null);
+  assert.equal(rows[0].input.progress_rows[0].ipk_terkini, 3.85);
+  assert.equal(rows[0].input.progress_rows[0].nominal_ukt, 5000000);
 });
 
 test("template CSV alumni dapat diparse dan memvalidasi IPI non-Mandiri", () => {
@@ -128,16 +101,31 @@ test("template CSV alumni dapat diparse dan memvalidasi IPI non-Mandiri", () => 
     },
   ]);
   assert.ok(valid[0].errors.some((msg) => /IPI Mandiri hanya boleh/i.test(msg)));
+
+  // Indonesian semicolon CSV & DD/MM/YYYY dates parse cleanly
+  const semiCsv = "\uFEFFNama Lengkap;NISN;Tahun Lulus;Nama Perguruan Tinggi;Program Studi;Jenjang Pendidikan;Jalur Masuk;Tanggal Masuk PT;Periode;Semester;Status Pendidikan;IPK;UKT per Semester;Tanggal Pembaruan\n"
+    + "Nadia Putri;0089123456;2025;Universitas Airlangga;Kedokteran;S1;SNBP;18/08/2025;Ganjil 2025/2026;1;aktif;3,92;7.500.000;01-12-2025\n";
+  const semiBook = XLSX.read(semiCsv, { type: "string", raw: true });
+  const semiRows = parser.parseAlumniCsvRows(XLSX.utils.sheet_to_json(semiBook.Sheets[semiBook.SheetNames[0]], { defval: "", raw: true }));
+  assert.equal(semiRows.length, 1);
+  assert.equal(semiRows[0].errors.length, 0);
+  assert.equal(semiRows[0].input.nisn, "0089123456");
+  assert.equal(semiRows[0].input.tanggal_masuk_pt, "2025-08-18");
+  assert.equal(semiRows[0].input.progress_rows[0].ipk_terkini, 3.92);
+  assert.equal(semiRows[0].input.progress_rows[0].nominal_ukt, 7500000);
+  assert.equal(semiRows[0].input.progress_rows[0].tanggal_update, "2025-12-01");
 });
 
-test("proxy /api/b4/alumni/import dan filter tahun_lulus meneruskan ke endpoint backend yang tepat", async () => {
+test("proxy /api/b4/alumni/import meneruskan preview pencocokan dan penyimpanan ke endpoint B4", async () => {
   const calls = [];
   const fetcher = async (url, init) => {
     calls.push({ url: String(url), init });
-    return Response.json({
-      message: "1 data alumni PT berhasil diimpor.",
-      data: { imported_admissions: 1, created_students: 1, updated_students: 0, progress_saved: 1, published_count: 1 },
-    }, { status: 201 });
+    return String(url).endsWith("/bulk-import/preview")
+      ? Response.json({ data: [{ row: 0, status: "existing_admission", name: "Alumni A", university: "Universitas Uji", program: "Informatika" }] }, { status: 200 })
+      : Response.json({
+          message: "1 data alumni PT berhasil diimpor.",
+          data: { imported_admissions: 1, created_students: 1, updated_students: 0, progress_saved: 1, published_count: 1 },
+        }, { status: 201 });
   };
   const routeCode = ts.transpileModule(fs.readFileSync(path.resolve(ROOT, "app/api/b4/alumni/import/route.ts"), "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
@@ -176,9 +164,19 @@ test("proxy /api/b4/alumni/import dan filter tahun_lulus meneruskan ke endpoint 
       Origin: "http://localhost:3000",
       "Content-Type": "application/json",
     },
+    body: JSON.stringify({ preview: true, rows: [{ nama_lengkap: "Alumni A" }] }),
+  });
+  const previewRes = await mod.exports.POST(req);
+  assert.equal(previewRes.status, 200);
+  assert.equal(calls[0].url, "https://backend.example/api/alumni/bulk-import/preview");
+  assert.equal((await previewRes.json()).data[0].status, "existing_admission");
+
+  const saveReq = new NextRequest("http://localhost:3000/api/b4/alumni/import", {
+    method: "POST",
+    headers: { Cookie: "eightracer_session=token-uji", Origin: "http://localhost:3000", "Content-Type": "application/json" },
     body: JSON.stringify({ publish_to_student: true, rows: [{ nama_lengkap: "Alumni A" }] }),
   });
-  const res = await mod.exports.POST(req);
-  assert.equal(res.status, 201);
-  assert.equal(calls[0].url, "https://backend.example/api/alumni/bulk-import");
+  const saveRes = await mod.exports.POST(saveReq);
+  assert.equal(saveRes.status, 201);
+  assert.equal(calls[1].url, "https://backend.example/api/alumni/bulk-import");
 });
