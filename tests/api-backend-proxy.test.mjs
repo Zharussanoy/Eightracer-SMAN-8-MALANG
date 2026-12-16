@@ -55,6 +55,6 @@ test('proxy returns a bounded service error when Laravel cannot respond',async()
   const response=await route.GET(request,{params:Promise.resolve({segments:['faq']})});
   assert.equal(response.status,503);
   const payload=await response.json();
-  assert.match(payload.message,/server Laravel/i);
+  assert.match(payload.message,/Layanan belum dapat dihubungi/i);
   assert.doesNotMatch(JSON.stringify(payload),/private connection detail/);
 });

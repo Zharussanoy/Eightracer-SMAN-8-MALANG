@@ -33,10 +33,12 @@ test("katalog memetakan paginator dan menjaga filter tanpa mengarang tanggal ata
   assert.throws(() => catalog.parseScholarshipPage({ ...payload, data: [{ ...payload.data[0], is_active: "false" }] }));
 });
 
-test("identifier NISN mempertahankan nol awal dan hanya menerima satu identifier", () => {
+test("identifier NISN mempertahankan nol awal dan mendukung username", () => {
   assert.deepEqual(auth.loginIdentifier("0012345678"), { nisn: "0012345678" });
   assert.deepEqual(auth.loginIdentifier(" admin@example.test "), { email: "admin@example.test" });
-  for (const invalid of ["1234", "00123456789", "admin", "a@", ""]) assert.equal(auth.loginIdentifier(invalid), null);
+  assert.deepEqual(auth.loginIdentifier("admin"), { username: "admin" });
+  assert.deepEqual(auth.loginIdentifier("1234"), { username: "1234" });
+  assert.equal(auth.loginIdentifier(""), null);
 });
 
 test("akses guru biasa, guru BK, dan akun belum terverifikasi dibedakan", () => {

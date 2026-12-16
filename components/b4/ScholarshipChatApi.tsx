@@ -14,15 +14,43 @@ import {isRecommendationRequest,scholarshipFollowups} from "@/lib/b4-recommendat
 import { displayTitle } from "@/lib/display-copy";
 
 type Message={role:"user"|"bot";text:string;recommendationId?:string;followups?:string[]};
-const suggestions=["Beasiswa apa yang sesuai dengan profilku?","Bagaimana cara memilih beasiswa?","Apa saja persyaratannya?","Dokumen apa yang perlu disiapkan?"];
+const suggestions=["Beasiswa apa yang cocok buat aku?","Bagaimana cara memilih beasiswa?","Apa saja persyaratannya?","Apa yang perlu aku persiapkan?"];
 function isProgramIndependentQuestion(question:string){
  const q=question.toLocaleLowerCase("id-ID");
  if(/\b(?:program|beasiswa)\s+(?:ini|tersebut)\b/u.test(q))return false;
+ if(/(?:(?:bagaimana|gimana)\s+)?(?:cara\s+)?(?:memilih|milih|menentukan|nentukan|pilih)\s+(?:program\s+)?beasiswa|tips\s+memilih\s+beasiswa|beasiswa\s+mana\s+yang\s+(?:sebaiknya\s+)?dipilih/u.test(q))return true;
  return /(?:bagaimana|gimana|cara).{0,40}(?:memperbarui|memperbaiki|mengubah|ubah|edit|melengkapi).{0,40}(?:profil|biodata|data)|(?:profil|biodata|data).{0,40}(?:diperbarui|diubah|diisi|diedit)/u.test(q)
   || /(?:informasi|data).{0,35}(?:profil|biodata)|(?:profil|biodata).{0,35}(?:dilengkapi|diperbarui|diubah|diisi)/u.test(q)
   || /(?:program|beasiswa)\s+(?:mana|apa).{0,45}(?:tersedia|dibuka|sedang buka|aktif)|beasiswa apa yang tersedia/u.test(q)
   || /(?:dokumen|berkas)\s+apa.{0,35}(?:disiapkan|dibutuhkan|diperlukan)|apa saja persyaratan beasiswa/u.test(q)
   || (isRecommendationRequest(question)&&!/(?:beasiswa|program)\s+(?:ini|tersebut)/u.test(q));
+}
+function offlineGeneralGuidance(question:string):string|null{
+ const q=question.toLocaleLowerCase("id-ID");
+ const unavailable="Data katalog sekolah sedang tidak terbaca, jadi aku belum bisa memastikan nama program, syarat, atau jadwal terbaru. Ini panduan umum dulu; detail resminya perlu dicocokkan lagi saat katalog tersedia.";
+ if(/kriteria mana|terpenuhi|dipenuhi|belum (?:dapat|bisa) dinilai|mengapa.*direkomendasikan|kenapa.*direkomendasikan|alasan.*rekomendasi/u.test(q))
+  return "Alasan rekomendasi harus menunjukkan kriteria program yang cocok dengan data profilmu dan kriteria yang belum bisa dinilai. Aku tidak akan menebak hasilnya; data kosong bukan bukti memenuhi syarat. Coba muat ulang saat katalog dan profil sudah bisa dibaca, atau minta Guru BK memeriksa datanya.\n\n"+unavailable;
+ if(/profilku|raporku|nilaiku|penghasilanku|kecocokanku|sesuai dengan profil|rekomendasi|beasiswa apa yang cocok|cocok untukku|cocok buat aku/u.test(q))
+  return "Rekomendasi pribadi harus membandingkan data profilmu dengan kriteria setiap program yang aktif. Data yang kosong tidak dihitung sebagai nilai nol dan tidak boleh dianggap memenuhi syarat. Saat katalog/profil bisa dibaca, sistem akan menampilkan program yang kriterianya dapat dinilai beserta bagian yang belum diketahui. Untuk sekarang aku belum bisa memastikan program mana yang cocok. Lengkapi atau konfirmasi data profil ke Guru BK.\n\n"+unavailable;
+ if(/memilih|milih|menentukan|nentukan|cara pilih|tips memilih/u.test(q))
+  return "Cara memilih beasiswa:\n1. Pastikan jenjang dan tujuanmu.\n2. Cocokkan setiap kriteria resmi dengan data profilmu.\n3. Bandingkan manfaat, durasi, jadwal, dan kewajiban penerima.\n4. Utamakan program yang syaratnya tercatat dan paling sesuai.\n5. Pastikan dokumen serta jadwal di pengumuman resmi sebelum mendaftar.\n\nKecocokan ini bukan jaminan diterima. "+unavailable;
+ if(/persyaratan|persyaratannya|syarat|kriteria|ketentuan|layak|memenuhi/u.test(q))
+  return "Syarat tiap beasiswa berbeda. Penilaian yang benar harus memakai kriteria yang tercatat untuk program tersebut, lalu membandingkannya dengan data profilmu. Syarat yang tidak tercatat berarti belum diketahui, bukan otomatis terpenuhi atau tidak terpenuhi. Cek pengumuman resmi penyelenggara untuk syarat lengkap.\n\n"+unavailable;
+ if(/dokumen|berkas|persiap|siapkan/u.test(q))
+  return "Untuk persiapan awal, rapikan rapor, identitas, dan bukti prestasi atau kegiatan yang kamu punya. Dokumen wajib berbeda tiap program, jadi ikuti daftar pada pengumuman resmi. Jangan menganggap panduan umum ini sebagai daftar syarat resmi.\n\n"+unavailable;
+ if(/nominal|jumlah bantuan|manfaat|cakupan|benefit|uang beasiswa|berapa.*(?:beasiswa|bantuan)/u.test(q))
+  return "Nominal dan cakupan bantuan harus diambil dari informasi program yang tercatat atau pengumuman resmi. Aku tidak akan mengira-ngira jumlahnya. Periksa bagian manfaat pada katalog dan pastikan lagi ke penyelenggara.\n\n"+unavailable;
+ if(/kapan|jadwal|tanggal|tenggat|deadline|dibuka|masih buka|sedang buka/u.test(q))
+  return "Status buka dan tanggal pendaftaran harus mengikuti tanggal yang tercatat untuk programnya. Kalau tanggal belum tersedia, statusnya belum bisa dipastikan—jangan dianggap sedang buka. Cek pengumuman resmi penyelenggara.\n\n"+unavailable;
+ if(/cara mendaftar|bagaimana daftar|langkah pendaftaran|proses pendaftaran|tautan|link pendaftaran/u.test(q))
+  return "Alur umumnya: cek syarat dan jadwal resmi, siapkan dokumen yang diminta, lalu daftar lewat tautan resmi penyelenggara. Jangan kirim data pribadi lewat tautan yang belum dipastikan resmi.\n\n"+unavailable;
+ if(/penerima|alumni|kip-k|kipk/u.test(q))
+  return "Informasi penerima hanya bisa dipastikan dari catatan penerimaan yang cocok dengan program dan boleh ditampilkan. Kalau catatan tidak tersedia atau identitasnya belum cocok, jumlah penerima belum bisa dipastikan.\n\n"+unavailable;
+ if(/profil|biodata|data.*(?:dilengkapi|diisi|diperbarui)|memperbarui data/u.test(q))
+  return "Data profil yang dipakai untuk rekomendasi perlu diperbarui melalui Admin Sekolah atau Guru BK agar sesuai catatan sekolah. Setelah diperbarui, minta sistem menghitung rekomendasi lagi. Data yang belum tercatat tidak dianggap nol.\n\n"+unavailable;
+ if(/tersedia|jenjangku|program apa|beasiswa apa/u.test(q))
+  return "Program yang tersedia harus dilihat dari katalog aktif dan jenjang yang sesuai dengan profilmu. Aku belum bisa memastikan daftar program atau status terkininya selama katalog belum terbaca. Cek lagi katalog beasiswa atau tanyakan ke Guru BK.\n\n"+unavailable;
+ return null;
 }
 function ScholarshipChatSession({recommendationId,targetLevel}:{recommendationId?:string;targetLevel?:string}){
  const {currentUser,authStatus}=useUser();
@@ -84,7 +112,16 @@ function ScholarshipChatSession({recommendationId,targetLevel}:{recommendationId
     setCooldown(Math.max(1,Math.min(300,Math.ceil(seconds))));setInput(question.trim());
    }
    const failed=error&&typeof error==="object"&&"status" in error?Number(error.status):0;
-   setMessages(v=>[...v,{role:"bot",text:failed===429?"Pertanyaanmu belum bisa diproses karena batas penggunaan sementara tercapai. Tunggu sebentar, lalu kirim lagi.":"Maaf, jawaban belum dapat dimuat. Periksa koneksi lalu coba lagi."}]);
+   const fallback=(failed===0||failed>=500)?offlineGeneralGuidance(question):null;
+   const errorMessage=failed===429?"Pertanyaanmu belum bisa diproses karena batas penggunaan sementara tercapai. Tunggu sebentar, lalu kirim lagi."
+    :failed===401?"Sesi loginmu sudah berakhir. Masuk lagi, lalu kirim pertanyaanmu."
+    :failed===403?"Akun ini belum punya akses untuk memakai chat beasiswa. Hubungi Admin Sekolah atau Guru BK."
+    :failed===404?"Akun siswa belum terhubung ke data siswa sekolah. Minta Admin Sekolah atau Guru BK memeriksa akunmu."
+    :failed===422?"Pertanyaan belum bisa diproses. Coba tulis ulang dengan nama program atau pertanyaan yang lebih jelas."
+    :fallback?"Layanan katalog sedang tidak merespons, tapi ini panduan umum:\n\n"+fallback
+    :failed>=500?"Layanan beasiswa sedang bermasalah. Coba lagi sebentar; kalau tetap gagal, hubungi Admin Sekolah atau Guru BK."
+    :"Pertanyaan belum berhasil dikirim. Periksa koneksi, lalu coba lagi.";
+   setMessages(v=>[...v,{role:"bot",text:errorMessage}]);
   }
   finally{lock.current=false;setBusy(false);}
  }

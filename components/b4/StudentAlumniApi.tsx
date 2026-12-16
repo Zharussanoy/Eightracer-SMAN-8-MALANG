@@ -35,7 +35,7 @@ function useAlumni<T>(path: string) {
       if (running || disposed) return;
       running = true;
       try {
-        const response = await b4Fetch(path, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" }, signal: AbortSignal.timeout(20_000) });
+        const response = await b4Fetch(path, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" }, signal: AbortSignal.timeout(35_000) });
         const payload = await response.json();
         if (disposed) return;
         if (!response.ok) {
