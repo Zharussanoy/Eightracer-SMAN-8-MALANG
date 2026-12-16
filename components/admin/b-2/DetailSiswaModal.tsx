@@ -14,10 +14,15 @@ import { useEffect, useState } from "react";
 import { SiswaDataItem } from "./mockDataAdminB2";
 import {
   akademikService,
+  asesmenService,
   eligibilitasService,
+  siswaAdminService,
   type AkademikSiswaResponse,
+  type AsesmenSiswaResponse,
   type DetailSkorSiswaResponse,
+  type SiswaAdminRecord,
 } from "@/services/b2";
+import DetailSiswaAkademikView from "./DetailSiswaAkademikView";
 
 type SiswaModalSubject = Partial<SiswaDataItem> & {
   id: string | number;
@@ -41,6 +46,8 @@ export default function DetailSiswaModal({
 }: DetailSiswaModalProps) {
   const [downloadSuccess, setDownloadSuccess] = useState<string | null>(null);
   const [liveData, setLiveData] = useState<AkademikSiswaResponse | null>(null);
+  const [liveAsesmen, setLiveAsesmen] = useState<AsesmenSiswaResponse | null>(null);
+  const [liveSiswa, setLiveSiswa] = useState<SiswaAdminRecord | null>(null);
   const [detailSkor, setDetailSkor] = useState<DetailSkorSiswaResponse | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -53,19 +60,25 @@ export default function DetailSiswaModal({
 
       if (!isOpen || !siswa?.id) {
         setLiveData(null);
+        setLiveAsesmen(null);
+        setLiveSiswa(null);
         setDetailSkor(null);
         return;
       }
 
       setIsLoading(true);
       try {
-        const [akRes, skorRes] = await Promise.all([
+        const [akRes, skorRes, asesmenRes, siswaRes] = await Promise.all([
           akademikService.getAkademik({ siswa_id: siswa.id }).catch(() => null),
           eligibilitasService.getDetailSkorSiswaAdmin(siswa.id).catch(() => null),
+          asesmenService.getAsesmen({ siswa_id: siswa.id }).catch(() => null),
+          siswaAdminService.getById(siswa.id).catch(() => null),
         ]);
         if (isMounted) {
           setLiveData(akRes?.data ?? null);
           setDetailSkor(skorRes?.data ?? null);
+          setLiveAsesmen(asesmenRes?.data ?? null);
+          setLiveSiswa(siswaRes?.data ?? null);
         }
       } catch (err) {
         console.warn("Gagal memuat detail akademik live:", err);
@@ -343,7 +356,7 @@ export default function DetailSiswaModal({
       }}
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in overflow-y-auto"
     >
-      <div className="relative w-full max-w-[540px] max-h-[90vh] flex flex-col rounded-3xl bg-white shadow-xl shadow-purple-500/10 border border-purple-100 overflow-hidden text-[#1F2937] my-auto">
+      <div className="relative w-full max-w-[780px] max-h-[90vh] flex flex-col rounded-3xl bg-white shadow-xl shadow-purple-500/10 border border-purple-100 overflow-hidden text-[#1F2937] my-auto">
 
         {/* ─── BANNER HEADER UNGU SESUAI BINGKAI PEMETAAN POTENSI KOMPREHENSIF ─── */}
         <div
@@ -676,6 +689,18 @@ export default function DetailSiswaModal({
             </div>
           </div>
 
+          {siswa?.id !== undefined && (
+            <DetailSiswaAkademikView
+              siswaId={siswa.id}
+              liveSiswa={liveSiswa}
+              liveAkademik={liveData}
+              liveAsesmen={liveAsesmen}
+              fallbackNama={namaSiswa}
+              fallbackNisn={nisnSiswa}
+              fallbackKelas={kelasSiswa}
+              fallbackNilaiTka={nilaiTka}
+            />
+          )}
 
           {/* ─── FOOTER TOMBOL AKSI ─── */}
           <div className="space-y-2.5 pt-1">
