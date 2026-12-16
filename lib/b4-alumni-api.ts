@@ -14,8 +14,42 @@ async function request<T>(path: string, options: { signal?: AbortSignal; method?
   if (!response.ok) throw new ApiError(response.status, payload?.message ?? "Data alumni belum dapat diproses.", payload?.errors ?? {}, false, payload?.session_expired === true);
   return payload as T;
 }
-export function getAlumniPage(search: string, university: string, program: string, admission: string, page: number, signal?: AbortSignal) {
-  return request<AlumniPage>(`?${alumniQuery(search, university, program, admission, page)}`, { signal });
+export function getAlumniPage(
+  search: string,
+  university: string,
+  program: string,
+  admission: string,
+  page: number,
+  graduationYearOrSignal: string | AbortSignal = "",
+  maybeSignal?: AbortSignal,
+) {
+  const graduationYear = typeof graduationYearOrSignal === "string" ? graduationYearOrSignal : "";
+  const signal = typeof graduationYearOrSignal === "string" ? maybeSignal : graduationYearOrSignal;
+  return request<AlumniPage>(`?${alumniQuery(search, university, program, admission, page, graduationYear)}`, { signal });
+}
+export interface AlumniBulkImportResponse {
+  message: string;
+  data?: {
+    imported_admissions: number;
+    created_students: number;
+    updated_students: number;
+    progress_saved: number;
+    published_count: number;
+  };
+  berhasil?: number;
+  gagal?: number;
+  error_detail?: Array<{ sheet: string; baris: number; pesan: string }>;
+}
+export function bulkImportAlumniRows(rows: unknown[], publishToStudent = true) {
+  return request<AlumniBulkImportResponse>("/import", {
+    method: "POST",
+    body: JSON.stringify({ publish_to_student: publishToStudent, rows }),
+  });
+}
+export function bulkImportLegacyAlumniFile(file: File) {
+  const body = new FormData();
+  body.set("file", file);
+  return request<AlumniBulkImportResponse>("/import", { method: "POST", body });
 }
 export function getAlumniDetail(id: string, signal?: AbortSignal) { return request<{ data: AlumniDetail }>(`/${encodeURIComponent(id)}`, { signal }); }
 export function getTimelineAlumniPage(search: string, university: string, program: string, admission: string, page: number, signal?: AbortSignal) {

@@ -22,6 +22,7 @@ function harness() {
     'next/link': { __esModule: true, default: () => null },
     '@/components/b4/B4Shell': { __esModule: true, default: () => null },
     '@/components/b4/NumberPagination': { __esModule: true, default: () => null },
+    '@/components/admin/b-4/AlumniBulkImport': { __esModule: true, default: () => null },
   };
   const compiled = { exports: {} };
   vm.runInNewContext(ts.transpileModule(fs.readFileSync('components/admin/b-4/AlumniCollegePage.tsx', 'utf8'), {

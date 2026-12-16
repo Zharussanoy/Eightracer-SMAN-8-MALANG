@@ -6,7 +6,7 @@ export interface AlumniRow {
   latestStatus: string | null;
 }
 export interface AlumniFilters {
-  universities: { value: string; label: string }[]; studyPrograms: string[]; admissionPaths: string[];
+  universities: { value: string; label: string }[]; studyPrograms: string[]; admissionPaths: string[]; graduationYears?: string[];
 }
 export interface AlumniPage {
   data: AlumniRow[]; currentPage: number; lastPage: number; perPage: number; total: number; filters: AlumniFilters;
@@ -61,6 +61,7 @@ export function parseAlumniPage(payload: unknown): AlumniPage {
     filters: {
       universities: filters.universities.map((value) => { const item = obj(value); return { value: String(integer(item.id)), label: text(item.nama_pt) }; }),
       studyPrograms: filters.study_programs.map(text), admissionPaths: filters.admission_paths.map(text),
+      ...(Array.isArray(filters.graduation_years) ? { graduationYears: filters.graduation_years.map((v) => text(String(v))) } : {}),
     },
   };
   if (page.data.length > page.perPage || page.data.length > page.total) throw new Error("Data alumni belum dapat dibaca. Silakan coba lagi.");
@@ -92,11 +93,12 @@ export function parseAlumniDetail(payload: unknown): AlumniDetail {
     }),
   };
 }
-export function alumniQuery(search: string, university: string, program: string, admission: string, page: number) {
+export function alumniQuery(search: string, university: string, program: string, admission: string, page: number, graduationYear = "") {
   const query = new URLSearchParams({ page: String(page) });
   if (search.trim()) query.set("search", search.trim());
   if (university) query.set("perguruan_tinggi_id", university);
   if (program) query.set("program_studi", program);
   if (admission) query.set("jalur_masuk", admission);
+  if (graduationYear) query.set("tahun_lulus", graduationYear);
   return query.toString();
 }

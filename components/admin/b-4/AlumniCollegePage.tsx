@@ -11,6 +11,7 @@ import Link from "next/link";
 import { ChevronDown, Search, X } from "lucide-react";
 import B4Shell from "@/components/b4/B4Shell";
 import NumberPagination from "@/components/b4/NumberPagination";
+import AlumniBulkImport from "@/components/admin/b-4/AlumniBulkImport";
 import { displayTitle } from "@/lib/display-copy";
 
 const PAGE_SIZE = 8;
@@ -36,15 +37,16 @@ export default function AlumniCollegePage() {
   const [university, setUniversity] = useState("");
   const [program, setProgram] = useState("");
   const [admission, setAdmission] = useState("");
+  const [cohort, setCohort] = useState("");
   const [page, setPage] = useState(1);
   const { authStatus, authMessage, currentUser, refreshSession } = useUser();
   const router = useRouter();
   const allowed = authStatus === "authenticated" && currentUser.schoolStaff === true;
   const [retry, setRetry] = useState(0);
   const [result, setResult] = useState<Result | null>(null);
-  const [options, setOptions] = useState<AlumniFilters>({ universities: [], studyPrograms: [], admissionPaths: [] });
+  const [options, setOptions] = useState<AlumniFilters>({ universities: [], studyPrograms: [], admissionPaths: [], graduationYears: [] });
   const errorDialog = useRef<HTMLDialogElement>(null);
-  const key = JSON.stringify([query, university, program, admission, page, retry]);
+  const key = JSON.stringify([query, university, program, admission, cohort, page, retry]);
   const current = allowed && result?.key === key ? result : null;
   const data = current?.page;
   const visibleRows = data?.data ?? [];
@@ -52,7 +54,7 @@ export default function AlumniCollegePage() {
   const pageCount = data?.lastPage ?? 1;
   const currentPage = data?.currentPage ?? page;
   const start = (currentPage - 1) * PAGE_SIZE;
-  const universities = options.universities, studyPrograms = options.studyPrograms, admissionPaths = options.admissionPaths;
+  const universities = options.universities, studyPrograms = options.studyPrograms, admissionPaths = options.admissionPaths, graduationYears = options.graduationYears ?? [];
 
   useEffect(() => {
     if (authStatus === "authenticated" && currentUser.role === "siswa") {
@@ -72,7 +74,7 @@ export default function AlumniCollegePage() {
     }, 30_000);
     const timer = setTimeout(async () => {
       try {
-        const pageData = await getAlumniPage(query, university, program, admission, page, controller.signal);
+        const pageData = await getAlumniPage(query, university, program, admission, page, cohort, controller.signal);
         if (!disposed && !timedOut) { setResult({ key, page: pageData }); setOptions(pageData.filters); }
       } catch (error) {
         if (disposed || timedOut) return;
@@ -83,15 +85,15 @@ export default function AlumniCollegePage() {
       }
     }, 300);
     return () => { disposed = true; controller.abort(); clearTimeout(timer); clearTimeout(deadline); };
-  }, [allowed, query, university, program, admission, page, key, refreshSession, router]);
-  const hasFilters = Boolean(query || university || program || admission);
+  }, [allowed, query, university, program, admission, cohort, page, key, refreshSession, router]);
+  const hasFilters = Boolean(query || university || program || admission || cohort);
 
   const changeFilter = (setter: (value: string) => void) => (value: string) => {
     setter(value);
     setPage(1);
   };
   const resetFilters = () => {
-    setQuery(""); setUniversity(""); setProgram(""); setAdmission(""); setPage(1);
+    setQuery(""); setUniversity(""); setProgram(""); setAdmission(""); setCohort(""); setPage(1);
   };
 
   if (authStatus === "authenticated" && currentUser.role === "siswa") {
@@ -100,7 +102,16 @@ export default function AlumniCollegePage() {
 
   return <B4Shell title="Alumni di Perguruan Tinggi" active="alumni" description="Kelola progres alumni selama menempuh pendidikan di Perguruan Tinggi berdasarkan periode.">
     <section className={"b4-directory"} aria-label="Daftar alumni di perguruan tinggi">
-      <div className={"b4-filters"}>
+      <div className="bc4-adminHead">
+        <div className="bc4-adminHeadMain">
+          <h2>Daftar Alumni di Perguruan Tinggi</h2>
+          <p>Setiap baris mewakili catatan penerimaan alumni ke perguruan tinggi. Impor massal otomatis tersinkron ke Admin dan Jejak Alumni Siswa.</p>
+        </div>
+        <div className="bc4-catalogActions">
+          {allowed && <AlumniBulkImport onImported={() => { setPage(1); setRetry((value) => value + 1); }} />}
+        </div>
+      </div>
+      <div className={"b4-filters bc4-alumniFiltersGrid"}>
         <label className={"b4-searchField"}>
           <Search size={22} aria-hidden="true" />
           <span className={"b4-srOnly"}>Cari nama alumni</span>
@@ -109,6 +120,7 @@ export default function AlumniCollegePage() {
         <FilterSelect label="Perguruan Tinggi" value={university} options={universities} onChange={changeFilter(setUniversity)} />
         <FilterSelect label="Program Studi" value={program} options={studyPrograms} onChange={changeFilter(setProgram)} />
         <FilterSelect label="Jalur Masuk" value={admission} options={admissionPaths} onChange={changeFilter(setAdmission)} />
+        <FilterSelect label="Angkatan / Tahun Lulus" value={cohort} options={graduationYears} onChange={changeFilter(setCohort)} />
       </div>
       {hasFilters && <button type="button" className={"b4-resetFilters"} onClick={resetFilters}>Reset Pencarian dan Filter <X size={14} aria-hidden="true" /></button>}
 
@@ -119,21 +131,21 @@ export default function AlumniCollegePage() {
             <thead><tr>
               <th scope="col">Nama Alumni</th><th scope="col">Perguruan Tinggi</th>
               <th scope="col">Program Studi</th><th scope="col">Jalur Masuk</th>
-              <th scope="col">Status Terakhir</th><th scope="col"><span className={"b4-srOnly"}>Aksi</span></th>
+              <th scope="col">Status Penerimaan</th><th scope="col">Status Pendidikan Terakhir</th><th scope="col"><span className={"b4-srOnly"}>Aksi</span></th>
             </tr></thead>
             <tbody>
               {visibleRows.map((alumni) => (
                 <tr key={alumni.id}>
                   <td>{displayTitle(alumni.name)}</td><td>{displayTitle(alumni.university)}</td><td>{displayTitle(alumni.studyProgram)}</td>
-                  <td>{displayTitle(alumni.admissionPath ?? "-")}</td><td>{educationStatus(alumni.latestStatus)}</td>
+                  <td>{displayTitle(alumni.admissionPath ?? "-")}</td><td>{displayTitle(alumni.admissionStatus)}</td><td>{educationStatus(alumni.latestStatus)}</td>
                   <td><Link href={`/admin/alumni-perguruan-tinggi/informasi-detail?id=${encodeURIComponent(String(alumni.id))}`} className={"b4-detailButton"}
                     aria-label={`Lihat detail ${displayTitle(alumni.name)}`}>Lihat Detail</Link></td>
                 </tr>
               ))}
-              {!allowed ? <tr><td colSpan={6} className="b4-emptyState">{authStatus === "loading" ? "Memeriksa sesi akun…" : authStatus === "unavailable" ? <><p role="alert">{authMessage || "Sesi akun belum dapat diperiksa. Periksa koneksi layanan."}</p><button type="button" onClick={() => void refreshSession()}>Periksa Sesi Lagi</button></> : <>Data alumni sekolah hanya tersedia untuk admin atau Guru BK yang berwenang. <Link href="/login">Masuk</Link></>}</td></tr>
-                : !current ? <tr><td colSpan={6} className="b4-emptyState" role="status">Memuat data alumni sekolah…</td></tr>
-                : current.error ? <tr><td colSpan={6} className="b4-emptyState"><p role="alert">{current.error}</p><div className="bc4-feedbackActions"><button type="button" className="bc4-button" onClick={() => setRetry((value) => value + 1)}>Coba Lagi</button><button type="button" className="bc4-button" onClick={() => errorDialog.current?.showModal()}>Lihat Penjelasan</button></div></td></tr>
-                : visibleRows.length === 0 && <tr><td colSpan={6} className="b4-emptyState">Tidak ada data penerimaan yang cocok dengan pencarian dan filter.<button type="button" onClick={resetFilters}>Reset Filter</button></td></tr>}
+              {!allowed ? <tr><td colSpan={7} className="b4-emptyState">{authStatus === "loading" ? "Memeriksa sesi akun…" : authStatus === "unavailable" ? <><p role="alert">{authMessage || "Sesi akun belum dapat diperiksa. Periksa koneksi layanan."}</p><button type="button" onClick={() => void refreshSession()}>Periksa Sesi Lagi</button></> : <>Data alumni sekolah hanya tersedia untuk admin atau Guru BK yang berwenang. <Link href="/login">Masuk</Link></>}</td></tr>
+                : !current ? <tr><td colSpan={7} className="b4-emptyState" role="status">Memuat data alumni sekolah…</td></tr>
+                : current.error ? <tr><td colSpan={7} className="b4-emptyState"><p role="alert">{current.error}</p><div className="bc4-feedbackActions"><button type="button" className="bc4-button" onClick={() => setRetry((value) => value + 1)}>Coba Lagi</button><button type="button" className="bc4-button" onClick={() => errorDialog.current?.showModal()}>Lihat Penjelasan</button></div></td></tr>
+                : visibleRows.length === 0 && <tr><td colSpan={7} className="b4-emptyState">Tidak ada data penerimaan yang cocok dengan pencarian dan filter.<button type="button" onClick={resetFilters}>Reset Filter</button></td></tr>}
             </tbody>
           </table>
         </div>
