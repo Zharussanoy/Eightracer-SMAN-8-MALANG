@@ -64,6 +64,6 @@ test("batas pembacaan mencegah request katalog berlebihan", async () => {
   await assert.rejects(loadOrderedCatalog(async () => {
     calls++;
     return { data: [], currentPage: 1, total: 1001, perPage: 20, lastPage: 51 };
-  }), /terlalu besar/);
+  }), /belum dapat ditampilkan sekaligus/);
   assert.equal(calls, 1);
 });

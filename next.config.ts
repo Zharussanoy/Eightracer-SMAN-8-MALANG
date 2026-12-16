@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   /* config options here */
+  allowedDevOrigins: ["127.0.0.1"],
   images: {
     unoptimized: true,
     remotePatterns: [
@@ -32,25 +33,15 @@ const nextConfig: NextConfig = {
     ],
   },
   experimental: {
-    agentFeedback: true,
     agentUpgrade: "security",
+    agentFeedback: true,
   },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
-    rules: {
-      "*.css": {
-        loaders: [
-          {
-            loader: "@tailwindcss/turbopack",
-            options: {
-              optimize: false,
-            },
-          },
-        ],
-        as: "*.css",
-      },
-    },
+    // Keep loader resolution scoped to the frontend app, even when the repo is
+    // opened from its parent directory alongside the Laravel backend.
+    root: process.cwd(),
   },
 };
 

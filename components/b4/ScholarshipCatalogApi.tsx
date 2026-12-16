@@ -37,13 +37,13 @@ export default function ScholarshipCatalogApi() {
 
   useEffect(() => {
     if (!allowed) return;
-    const controller = new AbortController();
+    let disposed = false;
     const timer = setTimeout(async () => {
       try {
-        const response = await loadOrderedCatalog((page) => getScholarships({ search, level, page, signal: controller.signal }));
-        if (!controller.signal.aborted) setResult({ key, page: response });
+        const response = await loadOrderedCatalog((page) => getScholarships({ search, level, page }));
+        if (!disposed) setResult({ key, page: response });
       } catch (error) {
-        if (controller.signal.aborted) return;
+        if (disposed) return;
         if (error instanceof ApiError && error.status === 401) {
           void refreshSession();
           router.replace("/login");
@@ -52,7 +52,7 @@ export default function ScholarshipCatalogApi() {
         setResult({ key, error: error instanceof Error ? error.message : "Katalog belum dapat dimuat." });
       }
     }, 300);
-    return () => { clearTimeout(timer); controller.abort(); };
+    return () => { disposed = true; clearTimeout(timer); };
   }, [allowed, search, level, key, retry, refreshSession, router]);
 
   const data = current?.page ? catalogDisplayPage(current.page, page) : undefined;

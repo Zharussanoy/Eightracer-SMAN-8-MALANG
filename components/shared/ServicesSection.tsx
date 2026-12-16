@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useUser, getHomeRoute } from "@/context/UserContext";
+import { getB4HomeHref } from "@/lib/b4-navigation";
 import {
   UserCircle2,
   ChartPie,
@@ -57,6 +58,7 @@ const services: ServiceItem[] = [
 
 export default function ServicesSection() {
   const { authUser, isLoggedIn, currentUser } = useUser();
+  const alumniScholarshipHref = getB4HomeHref("/", currentUser.role, currentUser.schoolStaff);
   const b1Route = authUser
     ? getHomeRoute(authUser)
     : isLoggedIn
@@ -89,9 +91,11 @@ export default function ServicesSection() {
             const targetHref =
               service.id === "pemetaan-profil"
                 ? b1Route
-                : service.requiresAuth && !isLoggedIn
-                  ? `/login?redirect=${encodeURIComponent(service.link)}`
-                  : service.link;
+                : service.id === "karir-alumni"
+                  ? alumniScholarshipHref
+                  : service.requiresAuth && !isLoggedIn
+                    ? `/login?redirect=${encodeURIComponent(service.link)}`
+                    : service.link;
 
             return (
               <div

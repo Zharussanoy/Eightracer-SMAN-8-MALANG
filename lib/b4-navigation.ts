@@ -18,8 +18,19 @@ export function isB4Page(pathname: string) {
 
 // Pemilihan tujuan menu saja; izin akses tetap harus diperiksa oleh backend.
 export function getB4HomeHref(pathname: string, role: string, schoolStaff?: boolean) {
+  const normalizedRole = role.trim().toLowerCase();
+
+  // A stale/admin URL must not keep a student on an admin page when they use
+  // the shared Alumni dan Beasiswa navigation item.
+  if (normalizedRole === "admin" || normalizedRole === "administrator") return ADMIN_HOME;
+  if (normalizedRole === "guru") {
+    if (schoolStaff === false) return "/profile";
+    return schoolStaff ? ADMIN_HOME : STUDENT_HOME;
+  }
+  if (normalizedRole === "siswa" || normalizedRole === "alumni") return STUDENT_HOME;
+
+  // Preserve useful navigation for unknown/not-yet-loaded roles.
   if (pathname === "/admin" || pathname.startsWith("/admin/")) return ADMIN_HOME;
   if (pathname === "/siswa" || pathname.startsWith("/siswa/")) return STUDENT_HOME;
-  if (role === "guru" && schoolStaff === false) return "/profile";
-  return role === "admin" || role === "administrator" || (role === "guru" && schoolStaff) ? ADMIN_HOME : STUDENT_HOME;
+  return STUDENT_HOME;
 }
