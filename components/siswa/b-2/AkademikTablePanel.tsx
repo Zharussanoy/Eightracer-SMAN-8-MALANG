@@ -27,7 +27,7 @@ export default function AkademikTablePanel({
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 8;
 
-  const sourceData = data && data.length > 0 ? data : AKADEMIK_MAPEL_DATA;
+  const sourceData = data !== undefined ? data : AKADEMIK_MAPEL_DATA;
 
   const filteredData = useMemo(() => {
     return sourceData.filter((item) =>

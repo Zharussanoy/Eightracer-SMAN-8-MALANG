@@ -22,10 +22,12 @@ import { SiswaB1StudentDetailModal } from "./SiswaB1StudentDetailModal";
 
 interface SiswaB1DirektoriSectionProps {
   onShowToast: (msg: string) => void;
+  refreshTrigger?: number;
 }
 
 export const SiswaB1DirektoriSection: React.FC<SiswaB1DirektoriSectionProps> = ({
   onShowToast,
+  refreshTrigger = 0,
 }) => {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedAngkatan, setSelectedAngkatan] = useState("Semua Angkatan");
@@ -69,7 +71,7 @@ export const SiswaB1DirektoriSection: React.FC<SiswaB1DirektoriSectionProps> = (
             keahlian?: string[];
             mapel_pilihan?: string[];
           }>;
-        }>("/siswa/direktori?per_page=500");
+        }>("/siswa/direktori", { query: { per_page: 500 } });
 
         if (!active || !res) return;
 
@@ -119,7 +121,7 @@ export const SiswaB1DirektoriSection: React.FC<SiswaB1DirektoriSectionProps> = (
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshTrigger]);
 
   const filteredStudents = useMemo(() => {
     return directoryItems.filter((student) => {

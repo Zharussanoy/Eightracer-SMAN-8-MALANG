@@ -11,7 +11,10 @@ async function forward(request: NextRequest, context: RouteContext): Promise<Res
   const method = request.method.toUpperCase();
   const mutating = !["GET", "HEAD", "OPTIONS"].includes(method);
   const origin = request.headers.get("origin");
-  if (mutating && ((origin !== null && origin !== request.nextUrl.origin) || request.headers.get("sec-fetch-site") === "cross-site")) {
+  // NextURL menormalkan 127.0.0.1 menjadi localhost; browser tetap mengirim Host aslinya.
+  const host = request.headers.get("host") ?? request.nextUrl.host;
+  const expectedOrigin = `${request.nextUrl.protocol}//${host}`;
+  if (mutating && ((origin !== null && origin !== expectedOrigin) || request.headers.get("sec-fetch-site") === "cross-site")) {
     return failure("Permintaan harus berasal dari aplikasi ini.", 403);
   }
 
@@ -40,12 +43,17 @@ async function forward(request: NextRequest, context: RouteContext): Promise<Res
     body = await request.arrayBuffer();
   }
 
-  // Import alumni memproses ribuan baris; beri waktu 5 menit, sisanya tetap 20 detik.
-  const isImport = segments.join("/") === "alumni/import";
+  // Import massal memproses banyak baris; beri waktu 5 menit, sisanya tetap 20 detik.
+  const endpointPath = segments.join("/");
+  const isImport =
+    endpointPath === "alumni/import" ||
+    endpointPath === "siswa/import" ||
+    endpointPath === "nilai-rapor/import" ||
+    endpointPath === "asesmen/import";
   let upstream: Response;
   try {
     upstream = await fetch(target, {
-      method, headers, body, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(isImport ? 300_000 : 20_000),
+      method, headers, body, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(isImport ? 300_000 : 35_000),
     });
   } catch {
     return failure("Layanan belum dapat dihubungi. Silakan coba lagi beberapa saat.", 503);

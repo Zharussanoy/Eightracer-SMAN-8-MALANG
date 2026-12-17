@@ -81,3 +81,7 @@
 .bc4-referenceAlumni .bc4-profile p{font-size:14px;line-height:1.65;margin:3px 0;overflow-wrap:anywhere}
 .bc4-referenceAlumni .bc4-tag{font-size:12px;line-height:1.5;white-space:normal;margin:8px 8px 0 0}
 @media(max-width:520px){.bc4-referenceAlumni .bc4-profile{align-items:flex-start;gap:14px}.bc4-referenceAlumni .bc4-avatar{flex-basis:60px;width:60px;height:60px}.bc4-referenceAlumni .bc4-profile h2{font-size:19px}}
+
+.bc4-alumniFiltersGrid { grid-template-columns: 1.4fr 1fr 1fr .8fr .8fr; }
+@media(max-width:1050px) { .bc4-alumniFiltersGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media(max-width:560px) { .bc4-alumniFiltersGrid { grid-template-columns: 1fr; } }

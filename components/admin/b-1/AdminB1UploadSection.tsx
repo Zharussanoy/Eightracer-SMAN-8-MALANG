@@ -7,10 +7,40 @@ import {
   RotateCcw,
   CheckCircle2,
   FileSpreadsheet,
+  Download,
+  Loader2,
 } from "lucide-react";
+import { apiRequest } from "@/lib/api";
 import { UploadedFileState } from "./types";
 
 export type ImportCategory = "auto" | "biodata" | "nilai_rapor" | "asesmen";
+type TemplateKind = "biodata" | "nilai_rapor" | "asesmen";
+
+const TEMPLATE_ITEMS: Array<{
+  kind: TemplateKind;
+  title: string;
+  subtitle: string;
+  filename: string;
+}> = [
+  {
+    kind: "biodata",
+    title: "Template Biodata Murid",
+    subtitle: "Identitas, Kelas, Ortu, Bansos & Prestasi",
+    filename: "template_biodata_murid_b1.xlsx",
+  },
+  {
+    kind: "nilai_rapor",
+    title: "Template Nilai Rapor",
+    subtitle: "Semester & Nilai per Mata Pelajaran",
+    filename: "template_nilai_rapor_b1.xlsx",
+  },
+  {
+    kind: "asesmen",
+    title: "Template Asesmen RIASEC & MI",
+    subtitle: "RIASEC, Kecerdasan Majemuk & Minat Prodi",
+    filename: "template_asesmen_riasec_mi_b1.xlsx",
+  },
+];
 
 interface AdminB1UploadSectionProps {
   uploadedFile: UploadedFileState | null;
@@ -32,7 +62,49 @@ export default function AdminB1UploadSection({
   isSaving,
 }: AdminB1UploadSectionProps) {
   const [isDragging, setIsDragging] = useState(false);
+  const [downloadingTemplate, setDownloadingTemplate] = useState<TemplateKind | null>(null);
+  const [templateError, setTemplateError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleDownloadTemplate = async (kind: TemplateKind, fallbackFilename: string) => {
+    setDownloadingTemplate(kind);
+    setTemplateError(null);
+    try {
+      const res = await apiRequest<{
+        filename?: string;
+        mime?: string;
+        content_base64?: string;
+      }>(`/admin/manajemen-data/template/${kind}`, {
+        query: { format: "base64" },
+      });
+
+      if (!res?.content_base64) {
+        throw new Error("Data template Excel kosong.");
+      }
+
+      const binaryStr = window.atob(res.content_base64);
+      const bytes = new Uint8Array(binaryStr.length);
+      for (let i = 0; i < binaryStr.length; i++) {
+        bytes[i] = binaryStr.charCodeAt(i);
+      }
+
+      const blob = new Blob([bytes], {
+        type: res.mime || "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = res.filename || fallbackFilename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      setTemplateError(err instanceof Error ? err.message : "Gagal mengunduh template Excel.");
+    } finally {
+      setDownloadingTemplate(null);
+    }
+  };
 
   const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -130,6 +202,55 @@ export default function AdminB1UploadSection({
               <option value="asesmen">Asesmen RIASEC &amp; MI</option>
             </select>
           </div>
+        )}
+      </div>
+
+      {/* Template Excel B1 */}
+      <div className="mb-4 rounded-xl bg-[#FBF0FC] border border-purple-100 p-3.5 space-y-2.5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+          <span className="text-xs font-bold text-[#5F089E] tracking-wide uppercase">
+            Unduh Template Excel Resmi (.xlsx)
+          </span>
+          <span className="text-[11px] text-slate-500">
+            Kolom sudah disesuaikan dengan tampilan Pusat Manajemen Data &amp; Detail Murid
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+          {TEMPLATE_ITEMS.map((tpl) => {
+            const isLoading = downloadingTemplate === tpl.kind;
+            return (
+              <button
+                key={tpl.kind}
+                type="button"
+                disabled={downloadingTemplate !== null}
+                onClick={() => void handleDownloadTemplate(tpl.kind, tpl.filename)}
+                className="flex items-center justify-between gap-3 rounded-xl bg-white hover:bg-purple-50/70 border border-purple-200/80 hover:border-[#5F089E]/40 px-3.5 py-2.5 text-left transition-all cursor-pointer disabled:opacity-60 group"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-purple-100 text-[#5F089E] flex items-center justify-center shrink-0">
+                    <FileSpreadsheet className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-slate-800 truncate">{tpl.title}</p>
+                    <p className="text-[11px] text-slate-500 truncate">{tpl.subtitle}</p>
+                  </div>
+                </div>
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#5F089E] text-white text-[11px] font-semibold shrink-0 group-hover:bg-[#4d0680]">
+                  {isLoading ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5" />
+                  )}
+                  <span>Unduh</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {templateError && (
+          <p className="text-xs font-medium text-rose-600">{templateError}</p>
         )}
       </div>
 

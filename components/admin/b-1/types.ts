@@ -55,8 +55,52 @@ export interface StudentB1 {
   nisn: string;
   nama: string;
   namaPanggilan?: string;
+  fotoProfilUrl?: string | null;
   kelas: string;
   nilaiRapor: number;
+  nilaiRaporList?: Array<{ id?: number; semester: number; nama_mapel: string; nilai: number }>;
+  nilaiTka?: number | null;
+  kehadiran?: number | null;
+  presensiDetail?: {
+    per_semester: Array<{
+      id?: number;
+      semester: number;
+      persentase_kehadiran: number | null;
+      jumlah_hadir: number;
+      jumlah_sakit: number;
+      jumlah_izin: number;
+      jumlah_alpa: number;
+    }>;
+    total_sakit: number;
+    total_izin: number;
+    total_alpa: number;
+  } | null;
+  riasecDetail?: {
+    kode_hasil?: string | null;
+    skor: Record<string, number>;
+    tanggal_asesmen?: string | null;
+  } | null;
+  kecerdasanDetail?: {
+    dominan?: string | null;
+    skor: Array<{ key?: string; jenis: string; skor: number }>;
+    tanggal_asesmen?: string | null;
+  } | null;
+  prestasiList?: Array<{ id?: number; nama: string; tingkat?: string | null; tahun?: string | null }>;
+  nis?: string;
+  jenisKelamin?: string;
+  tempatLahir?: string;
+  tanggalLahir?: string;
+  agama?: string;
+  golonganDarah?: string;
+  tinggalBersama?: string;
+  anakKe?: number | null;
+  alamatRumah?: string;
+  ayahNama?: string;
+  ayahPekerjaanRaw?: string;
+  ayahPenghasilan?: number | null;
+  ibuNama?: string;
+  ibuPekerjaanRaw?: string;
+  ibuPenghasilan?: number | null;
   riasec: RiasecType | string;
   riasecScores: {
     R: number;

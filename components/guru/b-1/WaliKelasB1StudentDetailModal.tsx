@@ -55,8 +55,16 @@ export default function WaliKelasB1StudentDetailModal({
               Detail Profil Murid
             </span>
             <div className="flex items-center gap-3 mt-1.5">
-              <div className="w-10 h-10 rounded-full bg-linear-to-tr from-[#5F089E] to-[#8C3BE2] text-white font-extrabold text-sm flex items-center justify-center shadow-xs">
-                {student.initial}
+              <div className="w-10 h-10 rounded-full bg-linear-to-tr from-[#5F089E] to-[#8C3BE2] text-white font-extrabold text-sm flex items-center justify-center shadow-xs overflow-hidden shrink-0">
+                {student.fotoProfilUrl ? (
+                  <img
+                    src={student.fotoProfilUrl}
+                    alt={student.nama}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  student.initial
+                )}
               </div>
               <div>
                 <h3 className="text-base font-bold text-slate-900 leading-tight">

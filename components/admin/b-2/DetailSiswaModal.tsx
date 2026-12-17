@@ -12,7 +12,17 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { SiswaDataItem } from "./mockDataAdminB2";
-import { akademikService, type AkademikSiswaResponse } from "@/services/b2";
+import {
+  akademikService,
+  asesmenService,
+  eligibilitasService,
+  siswaAdminService,
+  type AkademikSiswaResponse,
+  type AsesmenSiswaResponse,
+  type DetailSkorSiswaResponse,
+  type SiswaAdminRecord,
+} from "@/services/b2";
+import DetailSiswaAkademikView from "./DetailSiswaAkademikView";
 
 type SiswaModalSubject = Partial<SiswaDataItem> & {
   id: string | number;
@@ -25,15 +35,20 @@ interface DetailSiswaModalProps {
   isOpen: boolean;
   onClose: () => void;
   siswa: SiswaModalSubject | null;
+  totalSiswa?: number;
 }
 
 export default function DetailSiswaModal({
   isOpen,
   onClose,
   siswa,
+  totalSiswa,
 }: DetailSiswaModalProps) {
   const [downloadSuccess, setDownloadSuccess] = useState<string | null>(null);
   const [liveData, setLiveData] = useState<AkademikSiswaResponse | null>(null);
+  const [liveAsesmen, setLiveAsesmen] = useState<AsesmenSiswaResponse | null>(null);
+  const [liveSiswa, setLiveSiswa] = useState<SiswaAdminRecord | null>(null);
+  const [detailSkor, setDetailSkor] = useState<DetailSkorSiswaResponse | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
@@ -45,14 +60,25 @@ export default function DetailSiswaModal({
 
       if (!isOpen || !siswa?.id) {
         setLiveData(null);
+        setLiveAsesmen(null);
+        setLiveSiswa(null);
+        setDetailSkor(null);
         return;
       }
 
       setIsLoading(true);
       try {
-        const res = await akademikService.getAkademik({ siswa_id: siswa.id });
-        if (isMounted && res?.data) {
-          setLiveData(res.data);
+        const [akRes, skorRes, asesmenRes, siswaRes] = await Promise.all([
+          akademikService.getAkademik({ siswa_id: siswa.id }).catch(() => null),
+          eligibilitasService.getDetailSkorSiswaAdmin(siswa.id).catch(() => null),
+          asesmenService.getAsesmen({ siswa_id: siswa.id }).catch(() => null),
+          siswaAdminService.getById(siswa.id).catch(() => null),
+        ]);
+        if (isMounted) {
+          setLiveData(akRes?.data ?? null);
+          setDetailSkor(skorRes?.data ?? null);
+          setLiveAsesmen(asesmenRes?.data ?? null);
+          setLiveSiswa(siswaRes?.data ?? null);
         }
       } catch (err) {
         console.warn("Gagal memuat detail akademik live:", err);
@@ -91,12 +117,234 @@ export default function DetailSiswaModal({
   const presensiList = liveData?.presensi || [];
   const karakterList = liveData?.catatan_karakter || [];
 
+  const buildKomponenRows = () => {
+    const rincian = detailSkor?.rincian_komponen;
+    const avgPresensi =
+      presensiList.length > 0
+        ? presensiList.reduce((acc, p) => acc + (Number(p.persentase_kehadiran) || 0), 0) / presensiList.length
+        : 0;
+    return [
+      {
+        komponen: "Nilai Rapor Akademik",
+        nilaiRaw: rincian ? Number(rincian.rapor.raw) : Number(rataRaporLive) || 0,
+        normalisasi: rincian ? Number(rincian.rapor.normalisasi) : Number(rataRaporLive) || 0,
+      },
+      {
+        komponen: "Skor TKA",
+        nilaiRaw: rincian ? Number(rincian.tka.raw) : Number(nilaiTka ?? 0) || 0,
+        normalisasi: rincian ? Number(rincian.tka.normalisasi) : Number(nilaiTka ?? 0) || 0,
+      },
+      {
+        komponen: "Prestasi Akademik & Non-Akademik",
+        nilaiRaw: rincian ? Number(rincian.prestasi.raw) : prestasiList.length,
+        normalisasi: rincian ? Number(rincian.prestasi.normalisasi) : 0,
+      },
+      {
+        komponen: "Presensi & Kehadiran",
+        nilaiRaw: rincian ? Number(rincian.presensi.raw) : avgPresensi,
+        normalisasi: rincian ? Number(rincian.presensi.normalisasi) : avgPresensi,
+      },
+      {
+        komponen: "Karakter & Kedisiplinan",
+        nilaiRaw: rincian ? Number(rincian.karakter.raw) : karakterList.length,
+        normalisasi: rincian ? Number(rincian.karakter.normalisasi) : 0,
+      },
+      {
+        komponen: "Keaktifan Organisasi",
+        nilaiRaw: rincian ? Number(rincian.organisasi.raw) : (liveData?.riwayat_organisasi?.length ?? 0),
+        normalisasi: rincian ? Number(rincian.organisasi.normalisasi) : 0,
+      },
+    ];
+  };
+
+  const escapeHtml = (val: string) =>
+    val
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+
   const handlePrintPdf = () => {
+    const komponenRows = buildKomponenRows();
+    const hasil = detailSkor?.hasil_eligibilitas;
+    const periodeLabel = hasil?.periode || "2025/2026";
+    const peringkatLabel = hasil?.peringkat ? `#${hasil.peringkat}` : "-";
+    const totalSkorLabel =
+      hasil?.total_skor_akhir !== undefined ? Number(hasil.total_skor_akhir).toFixed(2) : rataRaporLive;
+    const statusLabel = hasil?.status_eligible
+      ? hasil.status_eligible.charAt(0).toUpperCase() + hasil.status_eligible.slice(1)
+      : "Terdata";
+    const tanggalCetak = new Date().toLocaleDateString("id-ID", {
+      day: "2-digit",
+      month: "long",
+      year: "numeric",
+    });
+
+    const rowsHtml = komponenRows
+      .map(
+        (row, idx) => `
+          <tr>
+            <td style="text-align:center;">${idx + 1}</td>
+            <td>${escapeHtml(row.komponen)}</td>
+            <td style="text-align:right;">${row.nilaiRaw.toFixed(2)}</td>
+            <td style="text-align:right;font-weight:600;">${row.normalisasi.toFixed(2)}</td>
+          </tr>
+        `
+      )
+      .join("");
+
+    const docHtml = `
+      <!DOCTYPE html>
+      <html lang="id">
+      <head>
+        <meta charset="UTF-8" />
+        <title>Lembar Hasil Evaluasi Siswa - ${escapeHtml(namaSiswa)}</title>
+        <style>
+          body { font-family: Arial, Helvetica, sans-serif; color: #1F2937; margin: 28px; font-size: 12px; }
+          .header { border-bottom: 2px solid #2E125C; padding-bottom: 12px; margin-bottom: 18px; }
+          .header h1 { margin: 0; font-size: 17px; color: #2E125C; }
+          .header p { margin: 4px 0 0; font-size: 11px; color: #4B5563; }
+          .meta { width: 100%; border-collapse: collapse; margin-bottom: 18px; }
+          .meta td { padding: 5px 8px; border: 1px solid #E5E7EB; }
+          .meta td.label { width: 26%; background: #F9F5FF; font-weight: bold; color: #2E125C; }
+          table.skor { width: 100%; border-collapse: collapse; margin-top: 8px; }
+          table.skor th, table.skor td { border: 1px solid #D1D5DB; padding: 7px 10px; }
+          table.skor th { background: #2E125C; color: #FFFFFF; text-align: left; font-size: 11px; }
+          .summary { margin-top: 16px; padding: 10px 14px; background: #F9F5FF; border: 1px solid #E9D5FF; border-radius: 6px; }
+          .footer { margin-top: 28px; font-size: 10.5px; color: #6B7280; display: flex; justify-content: space-between; }
+          @media print { body { margin: 16px; } }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <h1>LEMBAR HASIL EVALUASI ELIGIBILITAS SISWA</h1>
+          <p>SMA Negeri 8 Malang (SMARIHASTA) &bull; Sistem Informasi Eightracer</p>
+        </div>
+        <table class="meta">
+          <tr>
+            <td class="label">Nama Lengkap</td>
+            <td><strong>${escapeHtml(namaSiswa)}</strong></td>
+            <td class="label">Periode</td>
+            <td>${escapeHtml(String(periodeLabel))}</td>
+          </tr>
+          <tr>
+            <td class="label">NISN</td>
+            <td>${escapeHtml(String(nisnSiswa))}</td>
+            <td class="label">Peringkat</td>
+            <td><strong>${escapeHtml(peringkatLabel)}</strong></td>
+          </tr>
+          <tr>
+            <td class="label">Kelas</td>
+            <td>${escapeHtml(String(kelasSiswa))}</td>
+            <td class="label">Status Eligibilitas</td>
+            <td><strong>${escapeHtml(statusLabel)}</strong></td>
+          </tr>
+          <tr>
+            <td class="label">Rata-rata Rapor</td>
+            <td>${escapeHtml(String(rataRaporLive))}</td>
+            <td class="label">Total Skor Akhir</td>
+            <td><strong>${escapeHtml(String(totalSkorLabel))}</strong></td>
+          </tr>
+        </table>
+        <h3 style="margin:0 0 6px;color:#2E125C;font-size:13px;">Rincian 6 Komponen Skor Eligibilitas</h3>
+        <table class="skor">
+          <thead>
+            <tr>
+              <th style="width:42px;text-align:center;">No</th>
+              <th>Komponen Penilaian</th>
+              <th style="width:120px;text-align:right;">Skor Mentah</th>
+              <th style="width:130px;text-align:right;">Skor Normalisasi</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+        <div class="summary">
+          <strong>Ringkasan Data Akademik:</strong>
+          Rapor (${nilaiRapor.length} entri) &bull;
+          Prestasi (${prestasiList.length} entri) &bull;
+          Presensi (${presensiList.length} entri) &bull;
+          Catatan Karakter (${karakterList.length} entri)
+        </div>
+        <div class="footer">
+          <span>Dicetak pada: ${escapeHtml(tanggalCetak)}</span>
+          <span>Eightracer — SMAN 8 Malang</span>
+        </div>
+      </body>
+      </html>
+    `;
+
+    const printFrame = document.createElement("iframe");
+    printFrame.style.position = "fixed";
+    printFrame.style.right = "0";
+    printFrame.style.bottom = "0";
+    printFrame.style.width = "0";
+    printFrame.style.height = "0";
+    printFrame.style.border = "0";
+    document.body.appendChild(printFrame);
+
+    const frameDoc = printFrame.contentWindow?.document;
+    if (frameDoc) {
+      frameDoc.open();
+      frameDoc.write(docHtml);
+      frameDoc.close();
+      setTimeout(() => {
+        printFrame.contentWindow?.focus();
+        printFrame.contentWindow?.print();
+        setTimeout(() => {
+          printFrame.remove();
+        }, 1000);
+      }, 250);
+    } else {
+      printFrame.remove();
+    }
+
     setDownloadSuccess("Lembar Evaluasi Siswa (PDF) berhasil dipersiapkan untuk dicetak!");
     setTimeout(() => setDownloadSuccess(null), 3000);
   };
 
   const handleDownloadCsv = () => {
+    const komponenRows = buildKomponenRows();
+    const hasil = detailSkor?.hasil_eligibilitas;
+    const csvEscape = (val: string | number) => {
+      const str = String(val ?? "");
+      const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
+
+    const lines: string[] = [
+      ["Field", "Nilai"].map(csvEscape).join(";"),
+      ["Nama Siswa", namaSiswa].map(csvEscape).join(";"),
+      ["NISN", nisnSiswa].map(csvEscape).join(";"),
+      ["Kelas", kelasSiswa].map(csvEscape).join(";"),
+      ["Periode", hasil?.periode || "2025/2026"].map(csvEscape).join(";"),
+      ["Peringkat", hasil?.peringkat ?? "-"].map(csvEscape).join(";"),
+      [
+        "Total Skor Akhir",
+        hasil?.total_skor_akhir !== undefined ? Number(hasil.total_skor_akhir).toFixed(2) : rataRaporLive,
+      ]
+        .map(csvEscape)
+        .join(";"),
+      ["Status Eligibilitas", hasil?.status_eligible || "Terdata"].map(csvEscape).join(";"),
+      "",
+      ["No", "Komponen Penilaian", "Skor Mentah", "Skor Normalisasi"].map(csvEscape).join(";"),
+      ...komponenRows.map((row, idx) =>
+        [idx + 1, row.komponen, row.nilaiRaw.toFixed(2), row.normalisasi.toFixed(2)].map(csvEscape).join(";")
+      ),
+    ];
+
+    const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const safeName = namaSiswa.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "siswa";
+    const filename = `rincian-skor-${nisnSiswa}-${safeName}.csv`;
+
+    const downloadUrl = window.URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = downloadUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(downloadUrl);
+
     setDownloadSuccess("Rincian Skor Siswa (CSV) berhasil diunduh!");
     setTimeout(() => setDownloadSuccess(null), 3000);
   };
@@ -108,7 +356,7 @@ export default function DetailSiswaModal({
       }}
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in overflow-y-auto"
     >
-      <div className="relative w-full max-w-[540px] max-h-[90vh] flex flex-col rounded-3xl bg-white shadow-xl shadow-purple-500/10 border border-purple-100 overflow-hidden text-[#1F2937] my-auto">
+      <div className="relative w-full max-w-[780px] max-h-[90vh] flex flex-col rounded-3xl bg-white shadow-xl shadow-purple-500/10 border border-purple-100 overflow-hidden text-[#1F2937] my-auto">
 
         {/* ─── BANNER HEADER UNGU SESUAI BINGKAI PEMETAAN POTENSI KOMPREHENSIF ─── */}
         <div
@@ -129,10 +377,39 @@ export default function DetailSiswaModal({
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="px-3 py-1 rounded-full bg-white text-emerald-600 text-[10.5px] font-bold flex items-center gap-1.5 shadow-xs">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                ELIGIBLE KUOTA
-              </span>
+              {(() => {
+                const st = (detailSkor?.hasil_eligibilitas?.status_eligible || "").toLowerCase();
+                const badgeText =
+                  st === "eligible"
+                    ? "ELIGIBLE KUOTA"
+                    : st === "cadangan"
+                    ? "CADANGAN"
+                    : st
+                    ? "TIDAK ELIGIBLE"
+                    : "TERDATA";
+                const badgeClass =
+                  st === "eligible"
+                    ? "bg-white text-emerald-600"
+                    : st === "cadangan"
+                    ? "bg-white text-amber-600"
+                    : st
+                    ? "bg-white text-rose-600"
+                    : "bg-white text-purple-700";
+                const dotClass =
+                  st === "eligible"
+                    ? "bg-emerald-500"
+                    : st === "cadangan"
+                    ? "bg-amber-500"
+                    : st
+                    ? "bg-rose-500"
+                    : "bg-purple-500";
+                return (
+                  <span className={`px-3 py-1 rounded-full text-[10.5px] font-bold flex items-center gap-1.5 shadow-xs ${badgeClass}`}>
+                    <span className={`w-2 h-2 rounded-full animate-pulse ${dotClass}`} />
+                    {badgeText}
+                  </span>
+                );
+              })()}
               <button
                 type="button"
                 onClick={onClose}
@@ -164,7 +441,9 @@ export default function DetailSiswaModal({
               </p>
               <div className="flex items-center gap-2 mt-1">
                 <span className="text-[11px] font-semibold text-purple-200 bg-white/10 px-2 py-0.5 rounded-md backdrop-blur-xs border border-white/10">
-                  Peringkat #1 dari 420
+                  {detailSkor?.hasil_eligibilitas?.peringkat
+                    ? `Peringkat #${detailSkor.hasil_eligibilitas.peringkat}${totalSiswa ? ` dari ${totalSiswa}` : ""}`
+                    : "Belum Dikalkulasi"}
                 </span>
                 <span className="text-[11px] font-medium text-purple-300">
                   Akreditasi A
@@ -410,6 +689,18 @@ export default function DetailSiswaModal({
             </div>
           </div>
 
+          {siswa?.id !== undefined && (
+            <DetailSiswaAkademikView
+              siswaId={siswa.id}
+              liveSiswa={liveSiswa}
+              liveAkademik={liveData}
+              liveAsesmen={liveAsesmen}
+              fallbackNama={namaSiswa}
+              fallbackNisn={nisnSiswa}
+              fallbackKelas={kelasSiswa}
+              fallbackNilaiTka={nilaiTka}
+            />
+          )}
 
           {/* ─── FOOTER TOMBOL AKSI ─── */}
           <div className="space-y-2.5 pt-1">

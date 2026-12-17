@@ -30,11 +30,13 @@ import { apiRequest } from "@/lib/api";
 interface SiswaB1ProfilSectionProps {
   onShowToast: (msg: string) => void;
   student?: StudentB1Account;
+  onPhotoChange?: () => void;
 }
 
 export const SiswaB1ProfilSection: React.FC<SiswaB1ProfilSectionProps> = ({
   onShowToast,
   student,
+  onPhotoChange,
 }) => {
   const [namaLengkap, setNamaLengkap] = useState(student?.nama || "");
   const [namaPanggilan, setNamaPanggilan] = useState(student?.namaPanggilan || "");
@@ -72,7 +74,6 @@ export const SiswaB1ProfilSection: React.FC<SiswaB1ProfilSectionProps> = ({
 
   const loadProfilFromBackend = async () => {
     try {
-      const query = student?.nisn ? `?nisn=${encodeURIComponent(student.nisn)}` : "";
       const res = await apiRequest<{
         identitas_diri?: {
           nama_lengkap?: string;
@@ -127,7 +128,9 @@ export const SiswaB1ProfilSection: React.FC<SiswaB1ProfilSectionProps> = ({
             kategori?: string;
           }>;
         };
-      }>(`/siswa/profil${query}`);
+      }>("/siswa/profil", {
+        query: { nisn: student?.nisn || undefined },
+      });
 
       if (!res) return;
 
@@ -226,9 +229,9 @@ export const SiswaB1ProfilSection: React.FC<SiswaB1ProfilSectionProps> = ({
     const nextSkills = skills.filter((s) => s !== skillToRemove);
     setSkills(nextSkills);
     try {
-      const q = student?.nisn ? `?nisn=${encodeURIComponent(student.nisn)}` : "";
-      await apiRequest(`/siswa/profil/keahlian${q}`, {
+      await apiRequest("/siswa/profil/keahlian", {
         method: "PUT",
+        query: { nisn: student?.nisn || undefined },
         body: { keahlian: nextSkills, nisn: student?.nisn },
       });
     } catch {
@@ -240,9 +243,9 @@ export const SiswaB1ProfilSection: React.FC<SiswaB1ProfilSectionProps> = ({
   const handleSaveSkills = async (newSkills: string[]) => {
     setSkills(newSkills);
     try {
-      const q = student?.nisn ? `?nisn=${encodeURIComponent(student.nisn)}` : "";
-      await apiRequest(`/siswa/profil/keahlian${q}`, {
+      await apiRequest("/siswa/profil/keahlian", {
         method: "PUT",
+        query: { nisn: student?.nisn || undefined },
         body: { keahlian: newSkills, nisn: student?.nisn },
       });
     } catch {
@@ -252,7 +255,7 @@ export const SiswaB1ProfilSection: React.FC<SiswaB1ProfilSectionProps> = ({
   };
 
   const handleSaveAward = async (awardData: PenghargaanSiswaItem) => {
-    const q = student?.nisn ? `?nisn=${encodeURIComponent(student.nisn)}` : "";
+    const nisnQuery = { nisn: student?.nisn || undefined };
 
     if (editingAward) {
       // Mode Edit: Update data yang ada
@@ -269,8 +272,9 @@ export const SiswaB1ProfilSection: React.FC<SiswaB1ProfilSectionProps> = ({
             tingkat?: string;
             deskripsi?: string;
           };
-        }>(`/siswa/profil/prestasi/${editingAward.id}${q}`, {
+        }>(`/siswa/profil/prestasi/${editingAward.id}`, {
           method: "PUT",
+          query: nisnQuery,
           body: {
             nama_kompetisi: awardData.judul,
             penyelenggara: awardData.penyelenggara,
@@ -326,8 +330,9 @@ export const SiswaB1ProfilSection: React.FC<SiswaB1ProfilSectionProps> = ({
             tingkat?: string;
             deskripsi?: string;
           };
-        }>(`/siswa/profil/prestasi${q}`, {
+        }>("/siswa/profil/prestasi", {
           method: "POST",
+          query: nisnQuery,
           body: {
             nisn: student?.nisn,
             nama_kompetisi: awardData.judul,
@@ -376,10 +381,10 @@ export const SiswaB1ProfilSection: React.FC<SiswaB1ProfilSectionProps> = ({
     setAwards((prev) => prev.filter((a) => a.id !== target.id));
 
     try {
-      const q = student?.nisn ? `?nisn=${encodeURIComponent(student.nisn)}` : "";
       if (!isNaN(Number(target.id))) {
-        const res = await apiRequest<{ message?: string }>(`/siswa/profil/prestasi/${target.id}${q}`, {
+        const res = await apiRequest<{ message?: string }>(`/siswa/profil/prestasi/${target.id}`, {
           method: "DELETE",
+          query: { nisn: student?.nisn || undefined },
         });
         onShowToast(res?.message || `Prestasi "${target.judul}" berhasil dihapus.`);
       } else {
@@ -418,11 +423,11 @@ export const SiswaB1ProfilSection: React.FC<SiswaB1ProfilSectionProps> = ({
       if (student?.nisn) {
         formData.append("nisn", student.nisn);
       }
-      const q = student?.nisn ? `?nisn=${encodeURIComponent(student.nisn)}` : "";
       const res = await apiRequest<{ message?: string; foto_profil_url?: string; inisial?: string }>(
-        `/siswa/profil/foto${q}`,
+        "/siswa/profil/foto",
         {
           method: "POST",
+          query: { nisn: student?.nisn || undefined },
           body: formData,
         }
       );
@@ -432,6 +437,7 @@ export const SiswaB1ProfilSection: React.FC<SiswaB1ProfilSectionProps> = ({
       if (res?.inisial) {
         setAvatarInitials(res.inisial);
       }
+      onPhotoChange?.();
       onShowToast(res?.message || "Foto profil berhasil diperbarui!");
     } catch {
       onShowToast("Gagal mengunggah foto profil ke server.");
@@ -444,14 +450,15 @@ export const SiswaB1ProfilSection: React.FC<SiswaB1ProfilSectionProps> = ({
   const handlePhotoDelete = async () => {
     try {
       setIsUploadingPhoto(true);
-      const q = student?.nisn ? `?nisn=${encodeURIComponent(student.nisn)}` : "";
-      const res = await apiRequest<{ message?: string; inisial?: string }>(`/siswa/profil/foto${q}`, {
+      const res = await apiRequest<{ message?: string; inisial?: string }>("/siswa/profil/foto", {
         method: "DELETE",
+        query: { nisn: student?.nisn || undefined },
       });
       setFotoProfilUrl(null);
       if (res?.inisial) {
         setAvatarInitials(res.inisial);
       }
+      onPhotoChange?.();
       onShowToast("Foto profil berhasil dihapus dan dikembalikan ke inisial nama.");
     } catch {
       setFotoProfilUrl(null);
@@ -464,9 +471,9 @@ export const SiswaB1ProfilSection: React.FC<SiswaB1ProfilSectionProps> = ({
 
   const handleSaveChanges = async () => {
     try {
-      const q = student?.nisn ? `?nisn=${encodeURIComponent(student.nisn)}` : "";
-      await apiRequest(`/siswa/profil${q}`, {
+      await apiRequest("/siswa/profil", {
         method: "PUT",
+        query: { nisn: student?.nisn || undefined },
         body: {
           nisn: student?.nisn,
           nama_panggilan: namaPanggilan,

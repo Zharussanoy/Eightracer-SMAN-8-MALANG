@@ -8,7 +8,7 @@ import { useUser } from "@/context/UserContext";
 import { ApiError } from "@/lib/eightracer-api";
 import { archiveAlumniProgress, saveAlumniAdmission, saveAlumniProgress } from "@/lib/b4-alumni-api";
 import type { AlumniDetail, AlumniProgressRow } from "@/lib/b4-alumni";
-import { blankProgress, newProgressForAlumni, progressScholarshipOptions, educationStatusLabels, formFromProgress, periodLocked, progressNeedsCompletion, progressPayload, type ProgressForm } from "@/lib/b4-progress";
+import { blankProgress, educationStatus, newProgressForAlumni, progressScholarshipOptions, educationStatusLabels, formFromProgress, periodLocked, progressNeedsCompletion, progressPayload, type ProgressForm } from "@/lib/b4-progress";
 import B4Shell, { Avatar } from "./B4Shell";
 import { displayTitle } from "@/lib/display-copy";
 import { getAlumniTimeline } from "@/lib/b4-alumni-api";
@@ -82,7 +82,6 @@ export default function AdminAlumniDetailPage({ id }: { id?: string }) {
     try { await archiveAlumniProgress(id, deleting.id); confirm.current?.close(); setDeleting(null); setMessage("Riwayat diarsipkan; jejak perubahan tetap tersimpan."); refresh(); }
     catch (error) { setMessage(failure(error)); } finally { setSaving(false); }
   }
-
   if (!alumni) return <B4Shell title="Informasi Detail Alumni" active="alumni" description="Kelola progres perkuliahan alumni." parent={{ label: "Alumni di PT", href: back }}>
     <div className="bc4-empty" role={current?.error ? "alert" : "status"}>
       {!allowed ? authStatus === "loading" ? "Memeriksa sesi akun…" : "Data alumni hanya untuk admin atau Guru BK yang berwenang."
@@ -103,8 +102,10 @@ export default function AdminAlumniDetailPage({ id }: { id?: string }) {
   return <B4Shell title="Informasi Detail Alumni" active="alumni" description="Kelola progres alumni selama menempuh pendidikan di Perguruan Tinggi berdasarkan periode." parent={{ label: "Alumni di PT", href: back }}>
     <div className="bc4-detailOuter">
       <div className="bc4-profileRow">
-        <div className="bc4-profile"><Avatar name={alumni.name} example={false} /><div><h2>{displayTitle(alumni.name)}</h2><p>{displayTitle(alumni.university)} · {displayTitle(alumni.studyProgram)}</p><p>NISN {nisn}</p></div></div>
-        <section className="bc4-current"><h2>Progres Terakhir Tercatat</h2><dl className="bc4-metrics">{[
+        <section className="bc4-profile" aria-label="Identitas dan penerimaan alumni">
+          <div className="bc4-profileIdentity"><Avatar name={alumni.name} example={false} /><div><h2>{displayTitle(alumni.name)}</h2><p>{displayTitle(alumni.university)} · {displayTitle(alumni.studyProgram)}</p><p>NISN {nisn}</p></div></div>
+        </section>
+        <section className="bc4-current"><h2>Status Terkini</h2><dl className="bc4-metrics">{[
           ["Semester", latest?.semester ?? missing], ["IPK", latest?.gpa ?? missing], ["Beasiswa", latest ? acceptedAwards(latest) : missing], ["Status KIP-K", kipStatusLabel(latest?.kipk)], ["UKT/Semester", money(latest?.ukt ?? null)],
         ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></section>
       </div>
@@ -116,7 +117,7 @@ export default function AdminAlumniDetailPage({ id }: { id?: string }) {
       <div className="bc4-detailLayout">
         <section className="bc4-panel"><div className="bc4-panelHeading"><h2 className="bc4-underlined">Data Induk Alumni</h2><button type="button" className="bc4-button" disabled={saving || !admissionForm} onClick={() => { setFormError(""); setMessage(""); setEditingAdmission((value) => !value); if (!editingAdmission) setAdmissionForm(admissionFormFor(alumni)); }}>{editingAdmission ? "Batal Edit Data PT" : "Edit Data Penerimaan PT"}</button></div>
           {editingAdmission && admissionForm ? <form onSubmit={saveAdmission}>
-            <p className="bc4-formIntro">Perbarui informasi penerimaan berdasarkan data sekolah yang terverifikasi. Status penerimaan dan izin publikasi dikelola terpisah.</p>
+            <p className="bc4-formIntro">Perbarui informasi penerimaan berdasarkan data sekolah yang terverifikasi. Data tersinkron untuk tampilan admin dan siswa.</p>
             <div className="bc4-grid2 bc4-progressFields">
               <label className="bc4-field">Perguruan Tinggi *<select required disabled={saving} value={admissionForm.universityId} onChange={event => setAdmissionForm({...admissionForm, universityId:event.target.value})}>{(alumni.universityOptions.some(option => option.id === alumni.universityId) ? alumni.universityOptions : [{ id: alumni.universityId, name: alumni.university, kind: alumni.universityKind }]).map(option=><option key={option.id} value={option.id}>{option.name}{option.kind ? ` · ${option.kind}` : ""}</option>)}</select></label>
               <label className="bc4-field">Jenjang Pendidikan *<select required disabled={saving} value={admissionForm.degree} onChange={event => setAdmissionForm({...admissionForm, degree:event.target.value})}><option value="">Pilih Jenjang</option>{[...degreeOptions, ...(degreeOptions.includes(admissionForm.degree as typeof degreeOptions[number]) ? [] : [admissionForm.degree])].map(value=><option key={value} value={value}>{value}{!degreeOptions.includes(value as typeof degreeOptions[number]) ? " (Data Saat Ini)" : ""}</option>)}</select></label>
@@ -168,9 +169,9 @@ export default function AdminAlumniDetailPage({ id }: { id?: string }) {
       </div>
       {message && <p className="bc4-status" role="status">{message}</p>}
       <section className="bc4-panel bc4-historyPanel"><h2 className="bc4-underlined">Riwayat Progres Perkuliahan</h2>
-        <div className="b4-tableScroll"><table className="bc4-progressTable"><thead><tr>{["PERIODE SEMESTER", "IPK", "PENERIMA KIP-K", "BEASISWA TERDAFTAR", "UKT", "AKSI"].map((title) => <th key={title}>{displayTitle(title)}</th>)}</tr></thead><tbody>{records.map((row) => <tr key={row.id}>
-          <td>{row.period ?? missing} (Semester {row.semester ?? missing}){progressNeedsCompletion(row) && <><br /><span className="bc4-statusChip bc4-statusChip-pending">Perlu dilengkapi</span></>}</td><td>{row.gpa ?? missing}</td><td>{kipStatusLabel(row.kipk)}</td>
-          <td>{row.scholarships.map((award) => `${award.name ?? missing} (${award.status}${award.durationNote ? ` · ${award.durationNote}` : ""})`).join(", ") || missing}</td><td>{money(row.ukt)}</td>
+        <div className="b4-tableScroll"><table className="bc4-progressTable"><thead><tr>{["PERIODE SEMESTER", "STATUS", "IPK", "PENERIMA KIP-K", "BEASISWA TERDAFTAR", "UKT", "IPI", "PEMBARUAN", "AKSI"].map((title) => <th key={title}>{displayTitle(title)}</th>)}</tr></thead><tbody>{records.map((row) => <tr key={row.id}>
+          <td>{row.period ?? missing} (Semester {row.semester ?? missing}){progressNeedsCompletion(row) && <><br /><span className="bc4-statusChip bc4-statusChip-pending">Perlu dilengkapi</span></>}</td><td>{educationStatus(row.status)}</td><td>{row.gpa ?? missing}</td><td>{kipStatusLabel(row.kipk)}</td>
+          <td>{row.scholarships.map((award) => `${award.name ?? missing} (${award.status}${award.durationNote ? ` · ${award.durationNote}` : ""})`).join(", ") || missing}</td><td>{money(row.ukt)}</td><td>{mandiri ? money(row.ipi) : missing}</td><td>{row.updatedAt ?? missing}</td>
           <td><div className="bc4-actions"><button disabled={saving} type="button" aria-label={`Edit progres ${row.period ?? `tanpa periode (ID ${row.id})`}`} onClick={() => edit(row)}><Pencil size={18} /></button><button disabled={saving} type="button" aria-label={`Arsipkan progres ${row.period ?? `tanpa periode (ID ${row.id})`}`} onClick={() => { setDeleting(row); confirm.current?.showModal(); }}><Trash2 size={18} /></button></div></td>
         </tr>)}</tbody></table>{!records.length && <p className="bc4-empty">Belum ada riwayat progres untuk alumni ini.</p>}</div>
       </section>

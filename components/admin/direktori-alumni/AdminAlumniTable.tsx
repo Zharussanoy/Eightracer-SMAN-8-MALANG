@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { AlumniItem, AdminRole, KategoriPerguruanTinggi } from "./types";
 import { exportToPDF } from "@/utils/exportToPdf";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, getErrorMessage } from "@/lib/api";
 import { alumniKipkLabel, mapApiAlumniToItem, type ApiAlumni, type ApiAlumniFilterOptions } from "@/lib/alumni";
 import SearchableSelect, { Option } from "./SearchableSelect";
 
@@ -49,7 +49,7 @@ interface AdminAlumniTableProps {
   onOpenAddModal?: () => void;
   onOpenEditModal: (alumni: AlumniItem) => void;
   onOpenImportModal: () => void;
-  onDeleteRow: (id: string) => void;
+  onDeleteRow: (id: string) => void | Promise<void>;
 }
 
 export default function AdminAlumniTable({
@@ -69,6 +69,8 @@ export default function AdminAlumniTable({
   const [searchQuery, setSearchQuery] = useState("");
   const [viewCertAlumni, setViewCertAlumni] = useState<AlumniItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AlumniItem | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [detailAlumni, setDetailAlumni] = useState<AlumniItem | null>(null);
   const [isLoadingDetail, setIsLoadingDetail] = useState(false);
   const [errorDetail, setErrorDetail] = useState<string | null>(null);
@@ -218,8 +220,10 @@ export default function AdminAlumniTable({
         item.kampus.toLowerCase().includes(searchQuery.toLowerCase()) ||
         (item.kelas && item.kelas.toLowerCase().includes(searchQuery.toLowerCase()));
 
+      const normalizedJenis: KategoriPerguruanTinggi | undefined =
+        item.jenisKampus === "Ikatan Dinas" ? "Kedinasan" : item.jenisKampus;
       const itemKategori: KategoriPerguruanTinggi =
-        item.jenisKampus ||
+        normalizedJenis ||
         (item.kampusKode === "STAN"
           ? "Kedinasan"
           : item.kampusKode === "TELKOM"
@@ -514,7 +518,10 @@ export default function AdminAlumniTable({
                         </button>
                         <button
                           type="button"
-                          onClick={() => setDeleteTarget(alumni)}
+                          onClick={() => {
+                            setDeleteError(null);
+                            setDeleteTarget(alumni);
+                          }}
                           title="Hapus"
                           className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
                         >
@@ -786,7 +793,10 @@ export default function AdminAlumniTable({
                             </button>
                             <button
                               type="button"
-                              onClick={() => setDeleteTarget(alumni)}
+                              onClick={() => {
+                                setDeleteError(null);
+                                setDeleteTarget(alumni);
+                              }}
                               title="Hapus"
                               className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                             >
@@ -960,23 +970,43 @@ export default function AdminAlumniTable({
                   Yakin ingin menghapus <strong>{deleteTarget.nama}</strong> dari direktori alumni? Tindakan ini tidak bisa dibatalkan.
                 </p>
               </div>
+              {deleteError && (
+                <div role="alert" className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700 font-medium">
+                  {deleteError}
+                </div>
+              )}
               <div className="flex gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setDeleteTarget(null)}
-                  className="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold hover:bg-slate-50 transition-colors cursor-pointer"
+                  disabled={isDeleting}
+                  onClick={() => {
+                    setDeleteError(null);
+                    setDeleteTarget(null);
+                  }}
+                  className="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold hover:bg-slate-50 disabled:opacity-50 transition-colors cursor-pointer"
                 >
                   Batal
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    onDeleteRow(deleteTarget.id);
-                    setDeleteTarget(null);
+                  disabled={isDeleting}
+                  onClick={async () => {
+                    setIsDeleting(true);
+                    setDeleteError(null);
+                    try {
+                      await onDeleteRow(deleteTarget.id);
+                      setDeleteTarget(null);
+                    } catch (err) {
+                      setDeleteError(
+                        getErrorMessage(err, "Gagal menghapus data alumni. Silakan coba lagi."),
+                      );
+                    } finally {
+                      setIsDeleting(false);
+                    }
                   }}
-                  className="flex-1 px-4 py-2.5 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 transition-colors cursor-pointer"
+                  className="flex-1 px-4 py-2.5 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 disabled:opacity-50 transition-colors cursor-pointer"
                 >
-                  Ya, Hapus
+                  {isDeleting ? "Menghapus..." : "Ya, Hapus"}
                 </button>
               </div>
             </div>

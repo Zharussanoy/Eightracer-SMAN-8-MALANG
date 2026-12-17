@@ -98,6 +98,7 @@ export default function SiswaB1Page() {
   });
 
   const [isSuratValidated, setIsSuratValidated] = useState<boolean>(false);
+  const [photoVersion, setPhotoVersion] = useState<number>(0);
   const selectedNisn = authUser?.profil?.nisn || "";
   const [hasVisitedEvaluasi, setHasVisitedEvaluasi] = useState(false);
   const [hasVisitedProfil, setHasVisitedProfil] = useState(false);
@@ -179,9 +180,6 @@ export default function SiswaB1Page() {
     let active = true;
     (async () => {
       try {
-        const query = targetNisn
-          ? `?nisn=${encodeURIComponent(targetNisn)}`
-          : "";
         const res = await apiRequest<{
           header_portal?: {
             siswa_id?: number;
@@ -236,7 +234,9 @@ export default function SiswaB1Page() {
             item_terbaru?: FeedbackStrategiItem | null;
             daftar_feedback?: FeedbackStrategiItem[];
           };
-        }>(`/siswa/rekomendasi-mapel${query}`);
+        }>("/siswa/rekomendasi-mapel", {
+          query: { nisn: targetNisn || undefined },
+        });
 
         if (!active || !res) return;
 
@@ -1242,6 +1242,7 @@ export default function SiswaB1Page() {
             <SiswaB1ProfilSection
               student={currentStudent}
               onShowToast={triggerToast}
+              onPhotoChange={() => setPhotoVersion((v) => v + 1)}
             />
           </div>
         )}
@@ -1249,7 +1250,10 @@ export default function SiswaB1Page() {
         {/* TAB 4: DIREKTORI MURID */}
         {(hasVisitedDirektori || activeTab === "Direktori Murid" || activeTab === "Direktori Siswa") && (
           <div className={activeTab === "Direktori Murid" || activeTab === "Direktori Siswa" ? "" : "hidden"}>
-            <SiswaB1DirektoriSection onShowToast={triggerToast} />
+            <SiswaB1DirektoriSection
+              onShowToast={triggerToast}
+              refreshTrigger={photoVersion}
+            />
           </div>
         )}
       </main>

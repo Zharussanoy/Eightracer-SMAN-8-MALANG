@@ -53,13 +53,13 @@ const DEFAULT_AVAILABLE_CLASSES: AvailableKelasOption[] = [
 ];
 
 export default function WaliKelasB1Page() {
-  const { authUser, currentUser, ready } = useAuthGuard(["guru"], ["wali_kelas"]);
+  const { authUser, currentUser, ready } = useAuthGuard(["guru"]);
   const [students, setStudents] = useState<StudentB1WaliKelas[]>([]);
   const [availableClasses, setAvailableClasses] = useState<AvailableKelasOption[]>(DEFAULT_AVAILABLE_CLASSES);
 
   const isRealGuru = authUser?.role === "guru" || currentUser?.role === "guru";
   const [kelasBinaanLabel, setKelasBinaanLabel] = useState<string>(
-    isRealGuru ? (authUser?.profil?.kelas_binaan?.nama_kelas || currentUser?.waliKelas || "X-3") : "X-3"
+    authUser?.profil?.kelas_binaan?.nama_kelas || currentUser?.waliKelas || ""
   );
   const [namaWaliLabel, setNamaWaliLabel] = useState<string>(
     isRealGuru ? (authUser?.profil?.nama_lengkap || authUser?.nama_lengkap || currentUser?.name || "Wali Kelas") : "Wali Kelas"
@@ -67,7 +67,7 @@ export default function WaliKelasB1Page() {
   const [nipWaliLabel, setNipWaliLabel] = useState<string>(
     isRealGuru ? (authUser?.profil?.nip || (currentUser as { nip?: string })?.nip || "") : ""
   );
-  const effectiveKelasBinaanLabel = authUser?.profil?.kelas_binaan?.nama_kelas || currentUser?.waliKelas || kelasBinaanLabel;
+  const effectiveKelasBinaanLabel = kelasBinaanLabel || authUser?.profil?.kelas_binaan?.nama_kelas || currentUser?.waliKelas || "X-1";
   const effectiveNamaWaliLabel = authUser?.profil?.nama_lengkap || authUser?.nama_lengkap || currentUser?.name || namaWaliLabel;
   const effectiveNipWaliLabel = authUser?.profil?.nip || currentUser?.nip || nipWaliLabel;
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -99,10 +99,6 @@ export default function WaliKelasB1Page() {
         authUser?.profil?.kelas_binaan?.nama_kelas;
       const semToFetch = targetSem !== undefined ? targetSem : selectedSemester;
 
-      const url = kelasToFetch
-        ? `/wali-kelas/pemantauan-kelas?kelas=${encodeURIComponent(kelasToFetch)}&semester=${semToFetch}&per_page=100`
-        : `/wali-kelas/pemantauan-kelas?semester=${semToFetch}&per_page=100`;
-
       const res = await apiRequest<{
         header_halaman?: {
           kelas_binaan?: { nama_kelas?: string };
@@ -121,6 +117,7 @@ export default function WaliKelasB1Page() {
             siswa_id: number;
             nama_lengkap: string;
             inisial?: string;
+            foto_profil_url?: string | null;
             nisn: string;
             kelas?: string;
             semester?: number;
@@ -147,7 +144,13 @@ export default function WaliKelasB1Page() {
             };
           }>;
         };
-      }>(url);
+      }>("/wali-kelas/pemantauan-kelas", {
+        query: {
+          kelas: kelasToFetch || undefined,
+          semester: semToFetch,
+          per_page: 100,
+        },
+      });
 
       if (!res) return;
 
@@ -294,6 +297,7 @@ export default function WaliKelasB1Page() {
               .map((w) => w[0]?.toUpperCase() || "")
               .join("") ||
             "SW",
+          fotoProfilUrl: item.foto_profil_url || null,
           nisn: item.nisn,
           kelas: item.kelas || activeKelasName,
           semester: item.label_semester || antrean?.label_semester || `Semester ${semToFetch}`,
@@ -343,11 +347,12 @@ export default function WaliKelasB1Page() {
 
   useEffect(() => {
     if (!ready) return;
-    const target = effectiveKelasBinaanLabel;
+    const target = kelasBinaanLabel || authUser?.profil?.kelas_binaan?.nama_kelas || undefined;
     // Loading is tied to the authenticated teacher and their assigned class.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadDataForKelas(target);
-  }, [ready, effectiveKelasBinaanLabel]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
 
   const selectedStudent =
     students.find((s) => s.id === selectedStudentId) || students[0] || null;
@@ -986,8 +991,16 @@ export default function WaliKelasB1Page() {
               <>
                 <div className="flex items-center justify-between p-3.5 rounded-xl bg-purple-50/50 border border-purple-100 mb-4">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-10 h-10 rounded-xl bg-[#5F089E] text-white font-extrabold text-xs flex items-center justify-center shadow-2xs">
-                      {selectedStudent.initial}
+                    <div className="w-10 h-10 rounded-xl bg-[#5F089E] text-white font-extrabold text-xs flex items-center justify-center shadow-2xs overflow-hidden shrink-0">
+                      {selectedStudent.fotoProfilUrl ? (
+                        <img
+                          src={selectedStudent.fotoProfilUrl}
+                          alt={selectedStudent.nama}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        selectedStudent.initial
+                      )}
                     </div>
                     <div>
                       <h4 className="text-xs sm:text-sm font-bold text-slate-900 leading-tight">

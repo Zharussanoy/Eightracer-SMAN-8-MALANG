@@ -6,7 +6,7 @@ export interface AlumniRow {
   latestStatus: string | null;
 }
 export interface AlumniFilters {
-  universities: { value: string; label: string }[]; studyPrograms: string[]; admissionPaths: string[];
+  universities: { value: string; label: string }[]; studyPrograms: string[]; admissionPaths: string[]; graduationYears?: string[];
 }
 export interface AlumniPage {
   data: AlumniRow[]; currentPage: number; lastPage: number; perPage: number; total: number; filters: AlumniFilters;
@@ -14,7 +14,7 @@ export interface AlumniPage {
 export interface AlumniProgressRow {
   id: number; semester: number | null; period: string | null; status: string | null;
   gpa: number | null; kipk: boolean | null; ukt: number | null; ipi: number | null;
-  revision: number | null; updatedAt: string | null; published: boolean; publishFinancials: boolean;
+  revision: number | null; updatedAt: string | null;
   scholarships: { id: number; name: string | null; status: string; amount: number | null; durationNote?: string | null }[];
 }
 export interface AlumniDetail extends AlumniRow {
@@ -61,6 +61,7 @@ export function parseAlumniPage(payload: unknown): AlumniPage {
     filters: {
       universities: filters.universities.map((value) => { const item = obj(value); return { value: String(integer(item.id)), label: text(item.nama_pt) }; }),
       studyPrograms: filters.study_programs.map(text), admissionPaths: filters.admission_paths.map(text),
+      ...(Array.isArray(filters.graduation_years) ? { graduationYears: filters.graduation_years.map((v) => text(String(v))) } : {}),
     },
   };
   if (page.data.length > page.perPage || page.data.length > page.total) throw new Error("Data alumni belum dapat dibaca. Silakan coba lagi.");
@@ -84,7 +85,7 @@ export function parseAlumniDetail(payload: unknown): AlumniDetail {
       const gpa = decimal(item.ipk_terkini);
       if (gpa !== null && gpa > 4) throw new Error("Data alumni belum dapat dibaca. Silakan coba lagi.");
       return { id: integer(item.id), revision: maybeInteger(item.revision), updatedAt: maybeText(item.tanggal_update),
-        published: item.is_published === true, publishFinancials: item.publish_financials === true, semester: maybeInteger(item.semester), period: maybeText(item.periode),
+        semester: maybeInteger(item.semester), period: maybeText(item.periode),
         status: maybeText(item.status_pendidikan), gpa, kipk: item.penerima_kipk,
         ukt: decimal(item.nominal_ukt), ipi: decimal(item.nominal_ipi),
         scholarships: item.beasiswa.map((value) => { const scholarship = obj(value); return { id: integer(scholarship.beasiswa_id), name: maybeText(scholarship.nama_beasiswa), status: text(scholarship.status), amount: decimal(scholarship.nominal_beasiswa), durationNote: maybeText(scholarship.keterangan_durasi) }; }),
@@ -92,11 +93,12 @@ export function parseAlumniDetail(payload: unknown): AlumniDetail {
     }),
   };
 }
-export function alumniQuery(search: string, university: string, program: string, admission: string, page: number) {
+export function alumniQuery(search: string, university: string, program: string, admission: string, page: number, graduationYear = "") {
   const query = new URLSearchParams({ page: String(page) });
   if (search.trim()) query.set("search", search.trim());
   if (university) query.set("perguruan_tinggi_id", university);
   if (program) query.set("program_studi", program);
   if (admission) query.set("jalur_masuk", admission);
+  if (graduationYear) query.set("tahun_lulus", graduationYear);
   return query.toString();
 }
