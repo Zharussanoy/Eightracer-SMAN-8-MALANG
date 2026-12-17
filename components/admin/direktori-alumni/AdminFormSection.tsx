@@ -354,6 +354,7 @@ export default function AdminFormSection({
         setProdiJenjang(jenjang);
         setProdiOptions(options);
       } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
         console.error("Gagal memuat daftar program studi:", err);
         setProdiOptions([]);
         setProdiJenjang({});
