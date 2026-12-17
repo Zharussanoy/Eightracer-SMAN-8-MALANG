@@ -43,6 +43,7 @@ export function parseSchoolAnalytics(payload: unknown): AnalyticsData {
     tuitionRanges: grouped ? { university: groupedRanges(grouped.by_university), program: groupedRanges(grouped.by_program) } : undefined,
     asOf: text(source.as_of), total: n(summary.alumni), recipients: n(summary.all_aid), kipk: n(summary.kip),
     notes: Array.isArray(source.notes) ? source.notes.filter((v): v is string => typeof v === "string") : [],
+    scholarshipOptions: schoolScholarshipOptions(payload).map((v) => ({ value: v.id, label: v.name })),
     distribution: rows(source.scholarships).map((v) => ({ id: null, label: label(v.label), count: n(v.count) })),
     cohorts: rows(source.kip_by_cohort).map((v) => ({ label: label(v.label), count: n(v.count) })),
     measuredAlumni: n(finance.measured_alumni), ukt: metric(finance.ukt), ipk: metric(finance.ipk),
@@ -55,7 +56,9 @@ export function parseSchoolAnalytics(payload: unknown): AnalyticsData {
 }
 
 export function schoolScholarshipOptions(payload: unknown): { id: string; name: string }[] {
-  return rows(row(row(row(payload).data).filters).scholarships).map((v) => {
+  const data = row(payload).data;
+  const options = Array.isArray(data) ? data : row(row(data).filters).scholarships;
+  return rows(options).map((v) => {
     if (typeof v.value !== "string" || !/^([1-9][0-9]*|kip|program:[a-f0-9]{20})$/.test(v.value)) throw new Error("Pilihan analitik tidak valid.");
     return { id: v.value, name: label(v.label) };
   });

@@ -1,15 +1,21 @@
 "use client";
 
-import { useState, useRef, useEffect, useSyncExternalStore, Suspense } from "react";
-import Link from "next/link";
-import Image from "next/image";
-import { usePathname } from "next/navigation";
-import { ChevronDown, Menu, X, ArrowUpRight, User, LogOut } from "lucide-react";
 import { getHomeRoute, useUser } from "@/context/UserContext";
 import { getB4HomeHref } from "@/lib/b4-navigation";
 import { useLoginHref } from "@/lib/useLoginHref";
+import { ArrowUpRight, ChevronDown, LogOut, Menu, User, X } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
-const emptySubscribe = () => () => { };
+const emptySubscribe = () => () => {};
 
 function NavbarContent() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -22,12 +28,17 @@ function NavbarContent() {
   const isHydrated = useSyncExternalStore(
     emptySubscribe,
     () => true,
-    () => false
+    () => false,
   );
   const pathname = usePathname();
   const { isLoggedIn, authUser, currentUser, logout } = useUser();
   const showLoggedIn = isHydrated && isLoggedIn;
   const { loginHref, rememberCurrentPath } = useLoginHref();
+  const alumniScholarshipHref = getB4HomeHref(
+    "/",
+    currentUser.role,
+    currentUser.schoolStaff,
+  );
 
   const pemetaanProfilNilaiHref = !isLoggedIn
     ? "/login"
@@ -43,7 +54,8 @@ function NavbarContent() {
   const isB4Staff = authUser
     ? authUser.role === "administrator" ||
       (authUser.role === "guru" &&
-        (authUser.profil?.sub_peran === "guru_bk" || currentUser.schoolStaff === true))
+        (authUser.profil?.sub_peran === "guru_bk" ||
+          currentUser.schoolStaff === true))
     : currentUser.role === "admin" || currentUser.schoolStaff === true;
   const alumniDanBeasiswaHref = !isLoggedIn
     ? "/login"
@@ -56,7 +68,10 @@ function NavbarContent() {
   // Menutup dropdown profile saat klik di luar area
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(event.target as Node)
+      ) {
         setProfileDropdownOpen(false);
       }
     }
@@ -158,7 +173,7 @@ function NavbarContent() {
                       <ArrowUpRight className="w-3.5 h-3.5 opacity-50" />
                     </Link>
                     <Link
-                      href={alumniDanBeasiswaHref}
+                      href={alumniScholarshipHref}
                       className="flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-purple-50 text-slate-700 hover:text-[#5F089E] text-xs font-semibold transition-colors"
                       onClick={() => setServicesDropdownOpen(false)}
                     >
@@ -180,13 +195,17 @@ function NavbarContent() {
 
           {/* Sudut Kanan Atas: Hanya Menampilkan Foto/Inisial Saja */}
           {showLoggedIn ? (
-            <div className="hidden md:flex items-center gap-3 relative" ref={dropdownRef}>
+            <div
+              className="hidden md:flex items-center gap-3 relative"
+              ref={dropdownRef}
+            >
               <button
                 onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
-                className={`relative w-10 h-10 rounded-full border-2 transition-all cursor-pointer overflow-hidden flex items-center justify-center bg-purple-50 ${isProfile || profileDropdownOpen
-                  ? "border-[#5F089E] shadow-sm ring-2 ring-purple-500/20"
-                  : "border-slate-200 hover:border-purple-300"
-                  }`}
+                className={`relative w-10 h-10 rounded-full border-2 transition-all cursor-pointer overflow-hidden flex items-center justify-center bg-purple-50 ${
+                  isProfile || profileDropdownOpen
+                    ? "border-[#5F089E] shadow-sm ring-2 ring-purple-500/20"
+                    : "border-slate-200 hover:border-purple-300"
+                }`}
                 aria-expanded={profileDropdownOpen}
                 title={currentUser.name}
               >
@@ -210,8 +229,12 @@ function NavbarContent() {
                 <div className="absolute right-0 top-full mt-2 w-56 pt-1 animate-in fade-in slide-in-from-top-2 duration-150 z-50">
                   <div className="bg-white rounded-2xl shadow-xl shadow-purple-950/10 border border-purple-100 p-2 space-y-1">
                     <div className="px-3 py-2 border-b border-slate-100 mb-1">
-                      <p className="text-xs font-bold text-slate-900 truncate">{currentUser.name}</p>
-                      <p className="text-[11px] text-slate-500 truncate">{currentUser.email || "Akun Terverifikasi"}</p>
+                      <p className="text-xs font-bold text-slate-900 truncate">
+                        {currentUser.name}
+                      </p>
+                      <p className="text-[11px] text-slate-500 truncate">
+                        {currentUser.email || "Akun Terverifikasi"}
+                      </p>
                     </div>
 
                     <Link
@@ -323,8 +346,11 @@ function NavbarContent() {
             <Link
               href="/"
               onClick={() => setMobileMenuOpen(false)}
-              className={`px-3 py-2 rounded-lg transition-colors ${isHome ? "text-purple-700 font-semibold bg-purple-50" : "hover:bg-purple-50"
-                }`}
+              className={`px-3 py-2 rounded-lg transition-colors ${
+                isHome
+                  ? "text-purple-700 font-semibold bg-purple-50"
+                  : "hover:bg-purple-50"
+              }`}
             >
               Beranda
             </Link>
@@ -345,8 +371,11 @@ function NavbarContent() {
             <Link
               href="/tim-pengembang"
               onClick={() => setMobileMenuOpen(false)}
-              className={`px-3 py-2 rounded-lg transition-colors ${isTeam ? "text-purple-700 font-semibold bg-purple-50" : "hover:bg-purple-50"
-                }`}
+              className={`px-3 py-2 rounded-lg transition-colors ${
+                isTeam
+                  ? "text-purple-700 font-semibold bg-purple-50"
+                  : "hover:bg-purple-50"
+              }`}
             >
               Tim Pengembang
             </Link>

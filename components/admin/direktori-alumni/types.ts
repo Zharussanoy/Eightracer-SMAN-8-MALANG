@@ -30,7 +30,7 @@ export type JalurMasuk =
 
 export interface AlumniItem {
   id: string;
-  siswaId: string;
+  siswaId?: string;
   nisn: string;
   nama: string;
   kelas?: string;

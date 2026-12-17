@@ -1,6 +1,7 @@
 import "server-only";
 import { NextRequest } from "next/server";
 import { AuthError, authResponse, checkMutation, clearSession, sessionToken } from "./backend-auth";
+import { b4UnauthorizedError } from "./b4-session";
 
 class RecommendationThrottleError extends AuthError {
   constructor(public retryAfter:number){super(429, "Pesan dikirim terlalu cepat. Coba lagi dalam "+retryAfter+" detik; pertanyaanmu tetap tersimpan.");}
@@ -39,8 +40,12 @@ export async function backendRecommendations(request: NextRequest, path: string,
     signal:AbortSignal.timeout(method==="POST"?120_000:30_000),
   });}catch{throw new AuthError(503,method==="GET"?"Data rekomendasi belum dapat dihubungi.":"Respons belum diterima. Muat ulang untuk memeriksa draft sebelum mencoba lagi.");}
   const payload:unknown=await response.json().catch(()=>null);
+  const responseBody=payload&&typeof payload==="object"&&!Array.isArray(payload)?payload as Record<string,unknown>:{};
+  // Handle local backend responses that return an unauthenticated envelope
+  // with a 200 status, so it cannot be mistaken for recommendation data.
+  if(response.status===401||responseBody.message==="Unauthenticated.")throw await b4UnauthorizedError(token,"Layanan beasiswa menolak permintaan ini, tetapi sesi akunmu masih aktif.");
   if(!response.ok){
-    const p=payload&&typeof payload==="object"?payload as Record<string,unknown>:{};
+    const p=responseBody;
     if(response.status===429){
       const raw=response.headers.get("retry-after")??p.retry_after;
       const seconds=Number(raw);

@@ -68,6 +68,14 @@ export interface AuthUser {
     username: string;
     role: "administrator" | "guru" | "siswa";
     nama_lengkap: string;
+    full_name?: string;
+    email?: string | null;
+    email_verified?: boolean;
+    account_active?: boolean;
+    school_provisioned?: boolean;
+    password_change_recommended?: boolean;
+    school_staff?: boolean;
+    school_role?: string | null;
     profil: {
         id?: number | null;
         nip?: string | null;
@@ -189,9 +197,11 @@ export function UserProvider({ children }: { children: ReactNode }) {
     const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false);
     const [authUser, setAuthUser] = useState<AuthUser | null>(null);
     const [authReady, setAuthReady] = useState<boolean>(false);
+    const [authUserVerified, setAuthUserVerified] = useState(false);
 
     const applyAuthUser = useCallback((user: AuthUser, expiresAt?: string | null) => {
         setAuthUser(user);
+        setAuthUserVerified(true);
         setCurrentPreset(presetForAuthUser(user));
         setCurrentUser(toUserProfile(user));
         setIsLoggedIn(true);
@@ -210,6 +220,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
     const clearAuth = useCallback((skipCookieClearRequest = false) => {
         setToken(null);
         setAuthUser(null);
+        setAuthUserVerified(false);
         setIsLoggedIn(false);
         // Close only the legacy local cookie; do not issue another BE logout.
         if (!skipCookieClearRequest) {
@@ -226,7 +237,8 @@ export function UserProvider({ children }: { children: ReactNode }) {
         }
     }, []);
 
-    const b4Session = useB4Session(authReady, authUser?.id ?? null, clearAuth, authUser?.role);
+    const b4Session = useB4Session(authReady, authUser?.id ?? null, clearAuth, authUser?.role,
+        authUserVerified ? authUser : undefined);
     const schoolStaff =
         b4Session.user?.schoolStaff === true ||
         authUser?.role === "administrator" ||
@@ -254,10 +266,8 @@ export function UserProvider({ children }: { children: ReactNode }) {
 
         queueMicrotask(() => {
             if (cancelled) return;
-            // Identitas di localStorage hanya untuk pemulihan tampilan. Sesi resmi
-            // tetap diverifikasi lewat cookie HttpOnly pada endpoint same-origin.
+            // Identitas lokal hanya memulihkan tampilan; cookie tetap menjadi sesi resmi.
             try {
-                // Pulihkan identitas cache agar navbar tidak berkedip saat sesi diverifikasi.
                 const savedUserStr = localStorage.getItem(AUTH_USER_KEY);
                 if (savedUserStr) {
                     const parsedUser = normalizeSharedAuthUser(JSON.parse(savedUserStr));
@@ -267,9 +277,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
                     setIsLoggedIn(true);
                 } else {
                     const savedAuth = localStorage.getItem(IS_LOGGED_IN_KEY);
-                    if (savedAuth === "true") {
-                        setIsLoggedIn(true);
-                    }
+                    if (savedAuth === "true") setIsLoggedIn(true);
                     const saved = localStorage.getItem(ROLE_PRESET_KEY) as PresetKey | null;
                     if (saved && MOCK_USERS[saved]) {
                         setCurrentPreset(saved);

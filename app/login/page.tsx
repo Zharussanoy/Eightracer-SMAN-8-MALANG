@@ -21,6 +21,7 @@ function LoginPageContent() {
   const prefersReducedMotion = useReducedMotion();
 
   const submitBtnRef = useRef<HTMLButtonElement>(null);
+  const submitInFlightRef = useRef(false);
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -33,7 +34,7 @@ function LoginPageContent() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isLoading || isTransitioning) return;
+    if (submitInFlightRef.current || isLoading || isTransitioning) return;
 
     setErrorMessage('');
 
@@ -43,6 +44,7 @@ function LoginPageContent() {
       return;
     }
 
+    submitInFlightRef.current = true;
     setIsLoading(true);
     try {
       const loggedInUser = await login(username, password);
@@ -92,6 +94,7 @@ function LoginPageContent() {
           : 'Login gagal. Periksa username dan kata sandi.';
       setErrorMessage(message);
       setErrorKey((prev) => prev + 1);
+      submitInFlightRef.current = false;
       setIsLoading(false);
     }
   };

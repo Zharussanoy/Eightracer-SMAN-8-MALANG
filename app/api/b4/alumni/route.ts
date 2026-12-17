@@ -6,10 +6,11 @@ import { AuthError, authFailure, authResponse } from "@/lib/server/backend-auth"
 export async function GET(request: NextRequest) {
   try {
     const query = request.nextUrl.searchParams;
-    const allowed = ["search", "perguruan_tinggi_id", "program_studi", "jalur_masuk", "page", "timeline_complete"];
+    const allowed = ["search", "perguruan_tinggi_id", "program_studi", "jalur_masuk", "tahun_lulus", "page", "timeline_complete"];
     if ([...query.keys()].some((key) => !allowed.includes(key) || query.getAll(key).length !== 1)
       || (query.get("search") ?? "").length > 100 || (query.get("program_studi") ?? "").length > 255
       || (query.get("jalur_masuk") ?? "").length > 50
+      || (query.has("tahun_lulus") && !/^\d{4}$/.test(query.get("tahun_lulus")!))
       || (query.has("timeline_complete") && query.get("timeline_complete") !== "1")
       || ["page", "perguruan_tinggi_id"].some((key) => query.has(key)
         && (!/^[1-9]\d*$/.test(query.get(key)!) || !Number.isSafeInteger(Number(query.get(key)))))) {

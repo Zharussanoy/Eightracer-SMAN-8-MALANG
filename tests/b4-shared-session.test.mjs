@@ -83,11 +83,14 @@ test('school NISN login preserves leading zeroes and does not send username or e
   assert.equal(input.nisn,'0012345678');assert.equal(input.username,undefined);assert.equal(input.email,undefined);
 });
 
-test('login rejects identifiers the school login contract does not accept before sending',async()=>{
-  let calls=0;
-  const {sharedSignIn}=loader({'./api':{ApiError:class extends Error{constructor(message){super(message);}}}},{fetch:async()=>{calls++;return Response.json({});}})('lib/shared-auth.ts');
-  await assert.rejects(()=>sharedSignIn('nama siswa','synthetic-password'),/email yang valid atau NISN/);
-  assert.equal(calls,0);
+test('login sends a username when the identifier is neither email nor NISN',async()=>{
+  let calls=0,body;
+  const {sharedSignIn}=loader({'./api':{ApiError:class extends Error{constructor(message){super(message);}}}},{fetch:async(_url,init)=>{calls++;body=JSON.parse(init.body);return Response.json({user:{id:4,username:'admin',nama_lengkap:'Admin Sintetis',role:'administrator'}});}})('lib/shared-auth.ts');
+  await sharedSignIn('admin','synthetic-password');
+  assert.equal(calls,1);
+  assert.equal(body.username,'admin');
+  assert.equal(body.email,undefined);
+  assert.equal(body.nisn,undefined);
 });
 
 test('common API uses same-origin backend proxy and does not send browser bearer tokens',async()=>{
@@ -102,7 +105,7 @@ test('common API uses same-origin backend proxy and does not send browser bearer
 for(const status of [401,403,422,429,503]) test(`shared login reports HTTP ${status} without retrying another account`,async()=>{
   const calls=[];
   const { sharedSignIn }=loader({'./api':{ApiError:class extends Error { constructor(message,status,errors,data){super(message);this.status=status;this.errors=errors;this.data=data;} }},'./auth':{loginIdentifier:()=>({email:'admin@example.test'})}},{fetch:async(url,init)=>{calls.push({url,init});return Response.json({message:'Synthetic failure'},{status});}})('lib/shared-auth.ts');
-  await assert.rejects(()=>sharedSignIn('admin@example.test','synthetic-password'),/Synthetic failure/);
+  await assert.rejects(()=>sharedSignIn('admin@example.test','synthetic-password'),status>=500?/Login belum dapat diproses/:/Synthetic failure/);
   assert.equal(calls.length,1);assert.equal(calls[0].url,'/api/auth/login');
 });
 
