@@ -253,8 +253,11 @@ export default function AdminFormSection({
   const [ptId, setPtId] = useState<Record<string, number>>(
     () => cachedPtDirectory?.ids ?? {},
   );
-  const [prodiOptions, setProdiOptions] = useState<Option[]>([]);
-  const [prodiJenjang, setProdiJenjang] = useState<Record<string, string>>({});
+  const [dataProdi, setDataProdi] = useState<{
+    id: number;
+    options: Option[];
+    jenjang: Record<string, string>;
+  } | null>(null);
   const [jurusanManual, setJurusanManual] = useState(false);
 
   useEffect(() => {
@@ -296,15 +299,9 @@ export default function AdminFormSection({
 
   useEffect(() => {
     if (!allowed) return;
-    if (cachedPtDirectory) {
-      setPtJenis(cachedPtDirectory.jenis);
-      setPtId(cachedPtDirectory.ids);
-      setPtOptions(cachedPtDirectory.options);
-      setIsLoadingPt(false);
-      return;
-    }
+
     let cancelled = false;
-    setIsLoadingPt(true);
+
     loadPtDirectory()
       .then((result) => {
         if (cancelled) return;
@@ -325,13 +322,22 @@ export default function AdminFormSection({
   }, [allowed]);
 
   const kampusAktif = drafts?.[mode]?.kampus ?? "";
+  const kampusid = ptId[kampusAktif];
+
+  const prodiOptions: Option[] =
+    allowed && kampusid && dataProdi?.id === kampusid
+      ? dataProdi.options
+      : [];
+
+  const prodiJenjang: Record<string, string> =
+    allowed && kampusid && dataProdi?.id === kampusid
+      ? dataProdi.jenjang
+      : {};
+
   useEffect(() => {
     const id = ptId[kampusAktif];
-    if (!allowed || !id) {
-      setProdiOptions([]);
-      setProdiJenjang({});
-      return;
-    }
+    if (!allowed || !id) return;
+
     const controller = new AbortController();
     (async () => {
       try {
@@ -351,13 +357,17 @@ export default function AdminFormSection({
           options.push({ value: nama, label: nama });
         }
         options.sort((a, b) => a.label.localeCompare(b.label));
-        setProdiJenjang(jenjang);
-        setProdiOptions(options);
+        if (!controller.signal.aborted) {
+          setDataProdi({ id, options, jenjang });
+        }
       } catch (err) {
-        if (err instanceof DOMException && err.name === "AbortError") return;
+        if (
+          controller.signal.aborted ||
+          (err instanceof DOMException && err.name === "AbortError")
+        ) return;
+
         console.error("Gagal memuat daftar program studi:", err);
-        setProdiOptions([]);
-        setProdiJenjang({});
+        setDataProdi(null);
       }
     })();
     return () => controller.abort();
