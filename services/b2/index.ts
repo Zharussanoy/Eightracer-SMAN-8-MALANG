@@ -233,6 +233,8 @@ export interface SiswaAdminRecord {
   agama?: string | null;
   golongan_darah?: string | null;
   alamat_rumah?: string | null;
+  email?: string | null;
+  no_telp?: string | null;
   nilai_tka?: number | null;
   catatan?: string | null;
   foto_profil_url?: string | null;
@@ -533,6 +535,8 @@ export interface AsesmenData {
     };
   }>;
 }
+
+export type AsesmenSiswaResponse = AsesmenData;
 
 export interface SaveAsesmenPayload {
   siswa_id?: string | number;
