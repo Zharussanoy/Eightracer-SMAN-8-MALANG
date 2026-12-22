@@ -27,6 +27,7 @@ interface ApiSkor {
 }
 
 interface ApiHasil extends ApiSkor {
+  mapel_pendukung?: string[];
   hasil_id: number;
   program_studi: string | null;
   keketatan: ApiNumber;
@@ -47,6 +48,7 @@ interface ApiRiwayat extends ApiSkor {
 }
 
 export interface HasilRasionalisasi {
+  mapelPendukung?: string[];
   id: number;
   pilihanKe: 1 | 2;
   prodi: string;
@@ -146,6 +148,7 @@ export async function hitungRasionalisasi(
         return {
           ...petaSkor(item),
           id: item.hasil_id,
+          mapelPendukung: item.mapel_pendukung ?? [],
           prodi: item.program_studi || input.program_studi_nama_bebas || "Program studi",
           dayaTampung: input.daya_tampung_snbp,
           peminat: input.peminat_snbp,
