@@ -214,6 +214,10 @@ function HasilKartu({ hasil }: { hasil: HasilRasionalisasi }) {
     ["Daya tampung SNBP", format(hasil.dayaTampung)], ["Peminat", format(hasil.peminat)],
     ["Keketatan", format(hasil.keketatan, "%")],
   ];
+  const namaMapel = hasil.mapelPendukung?.join(", ");
+  if (namaMapel) {
+    rincian.push(["Mata pelajaran pendukung", namaMapel]);
+  }
   if (hasil.ambang) {
     const { rataRata, minimum, sampel } = hasil.ambang;
     rincian.push(["Rata-rata lolos", format(rataRata)], ["Minimum lolos", format(minimum)], [
@@ -228,7 +232,9 @@ function HasilKartu({ hasil }: { hasil: HasilRasionalisasi }) {
       <span className={`rounded-full px-3 py-1 font-semibold ${warna}`}>{hasil.kategori}</span>
     </div>
     <dl className="grid grid-cols-2 gap-3">
-      {SKOR.map((label, index) => <div key={label}><dt className="text-slate-600">{label}</dt><dd className="font-semibold">{format(hasil.skor[index])}</dd></div>)}
+      {SKOR.map((label, index) => <div key={label}><dt className="text-slate-600">
+        {namaMapel && label === "Mapel pendukung" ? "Skor mapel pendukung" : label}
+      </dt><dd className="font-semibold">{format(hasil.skor[index])}</dd></div>)}
       {rincian.map(([label, value]) => <div key={label}><dt className="text-slate-600">{label}</dt><dd className="font-semibold">{value}</dd></div>)}
       <div><dt className="text-slate-600">Sumber ambang</dt><dd className="font-semibold">{sumber}</dd></div>
     </dl>
