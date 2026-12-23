@@ -26,6 +26,10 @@ export const metadata: Metadata = {
     "Alumni SMAN 8",
     "Pemetaan Nilai",
   ],
+  icons: {
+    icon: "/images/logo.svg",
+    apple: "/images/logo.svg",
+  },
 };
 
 export default function RootLayout({
@@ -38,7 +42,6 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col bg-white text-slate-900 selection:bg-purple-100 selection:text-purple-900">
         <UserProvider>
           <LoginTransitionProvider>
-            {/* Universal Navbar aktif di SEMUA halaman (kecuali login) */}
             <Suspense fallback={<div className="h-20 border-b border-purple-100 bg-white/95" />}>
               <ConditionalNavbar />
             </Suspense>

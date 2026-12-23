@@ -87,11 +87,19 @@ export default function AdminSummarySection({
               <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block mb-1">
                 Total Alumni Terdata
               </span>
-              <span className="text-3xl font-black text-slate-900 tracking-tight">
-                {formatVal(totalAlumni)}
+              <span className="text-3xl font-black text-slate-900 tracking-tight block">
+                {isLoading ? (
+                  <span className="inline-block h-9 w-20 rounded-lg bg-slate-200 animate-pulse align-middle" />
+                ) : (
+                  formatVal(totalAlumni)
+                )}
               </span>
               <span className="text-xs text-slate-400 font-medium block mt-1">
-                {isLoading ? "Memuat data..." : `${numberFormatter.format(nasionalDiterima)} diterima nasional`}
+                {isLoading ? (
+                  <span className="inline-block h-3.5 w-32 rounded bg-slate-200 animate-pulse" />
+                ) : (
+                  `${numberFormatter.format(nasionalDiterima)} diterima nasional`
+                )}
               </span>
             </div>
             <div className="w-11 h-11 rounded-xl bg-purple-50 text-[#5F089E] flex items-center justify-center border border-purple-100">
@@ -112,11 +120,19 @@ export default function AdminSummarySection({
               <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block mb-1">
                 Diterima di PTN
               </span>
-              <span className="text-3xl font-black text-slate-900 tracking-tight">
-                {formatVal(diterimaPtn)}
+              <span className="text-3xl font-black text-slate-900 tracking-tight block">
+                {isLoading ? (
+                  <span className="inline-block h-9 w-20 rounded-lg bg-slate-200 animate-pulse align-middle" />
+                ) : (
+                  formatVal(diterimaPtn)
+                )}
               </span>
               <span className="text-xs text-blue-600 font-semibold block mt-1">
-                {isLoading ? "Memuat..." : `${ptnPct}% dari Total Kelulusan`}
+                {isLoading ? (
+                  <span className="inline-block h-3.5 w-32 rounded bg-slate-200 animate-pulse" />
+                ) : (
+                  `${ptnPct}% dari Total Kelulusan`
+                )}
               </span>
             </div>
             <div className="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100">
@@ -137,11 +153,19 @@ export default function AdminSummarySection({
               <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block mb-1">
                 Jalur SNBP & SNBT
               </span>
-              <span className="text-3xl font-black text-slate-900 tracking-tight">
-                {formatVal(jalurSnbpSnbt)}
+              <span className="text-3xl font-black text-slate-900 tracking-tight block">
+                {isLoading ? (
+                  <span className="inline-block h-9 w-20 rounded-lg bg-slate-200 animate-pulse align-middle" />
+                ) : (
+                  formatVal(jalurSnbpSnbt)
+                )}
               </span>
               <span className="text-xs text-emerald-600 font-semibold block mt-1">
-                {isLoading ? "Memuat..." : `${snbpSnbtPct}% Seleksi Nasional`}
+                {isLoading ? (
+                  <span className="inline-block h-3.5 w-32 rounded bg-slate-200 animate-pulse" />
+                ) : (
+                  `${snbpSnbtPct}% Seleksi Nasional`
+                )}
               </span>
             </div>
             <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100">
@@ -162,11 +186,19 @@ export default function AdminSummarySection({
               <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block mb-1">
                 Jalur Mandiri & Swasta
               </span>
-              <span className="text-3xl font-black text-slate-900 tracking-tight">
-                {formatVal(jalurMandiriSwasta)}
+              <span className="text-3xl font-black text-slate-900 tracking-tight block">
+                {isLoading ? (
+                  <span className="inline-block h-9 w-20 rounded-lg bg-slate-200 animate-pulse align-middle" />
+                ) : (
+                  formatVal(jalurMandiriSwasta)
+                )}
               </span>
               <span className="text-xs text-amber-600 font-semibold block mt-1">
-                {isLoading ? "Memuat..." : `${mandiriPct}% Kemitraan Mandiri & PTS`}
+                {isLoading ? (
+                  <span className="inline-block h-3.5 w-32 rounded bg-slate-200 animate-pulse" />
+                ) : (
+                  `${mandiriPct}% Kemitraan Mandiri & PTS`
+                )}
               </span>
             </div>
             <div className="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center border border-amber-100">

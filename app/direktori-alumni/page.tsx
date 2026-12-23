@@ -21,10 +21,10 @@ import {
 import { INITIAL_ALUMNI } from "@/components/admin/direktori-alumni/mockData";
 import { api } from "@/lib/api";
 import {
+  fetchAlumniDirectory,
+  fetchAlumniStatistik,
   invalidateAlumniDirectoryCache,
-  mapApiAlumniToItem,
   type ApiAlumniFilterOptions,
-  type ApiAlumniPage,
   type ApiAlumniStatistik,
 } from "@/lib/alumni";
 import { FormDataPendataan } from "@/types/user";
@@ -38,38 +38,6 @@ import {
 import { useUser } from "@/context/UserContext";
 import { peranOperator } from "@/components/admin/kalkulator-analisis/calculator";
 import { bisaBukaKalkulatorSiswa } from "@/components/admin/kalkulator-analisis/student-model";
-
-interface DirectoryFetchResult {
-  items: AlumniItem[];
-  total: number;
-  filterOptions: ApiAlumniFilterOptions | null;
-}
-
-async function fetchDirectory(
-  signal: AbortSignal,
-): Promise<DirectoryFetchResult> {
-  const loadPage = (page: number) =>
-    api.get<ApiAlumniPage>("/alumni", {
-      query: { per_page: 250, page },
-      signal,
-    });
-  const firstPage = await loadPage(1);
-  const rows = [...firstPage.data];
-
-  for (let page = 2; page <= firstPage.meta.last_page; page++) {
-    const result = await loadPage(page);
-    rows.push(...result.data);
-  }
-
-  const items = [
-    ...new Map(rows.map((row) => [row.id, mapApiAlumniToItem(row)])).values(),
-  ];
-  return {
-    items,
-    total: firstPage.meta.total ?? items.length,
-    filterOptions: firstPage.filter_options ?? null,
-  };
-}
 
 // B3 records remain local until a backend write contract is available.
 function withSavedPendataan(items: AlumniItem[], userId: string): AlumniItem[] {
@@ -157,13 +125,12 @@ function AlumniPageContent() {
       setAlumniLoadError(false);
       try {
         if (process.env.NEXT_PUBLIC_API_URL) {
+          const forceRefresh = alumniRefresh > 0;
           const [dirResult, statResult] = await Promise.all([
-            fetchDirectory(controller.signal),
-            api
-              .get<ApiAlumniStatistik>("/alumni/statistik", {
-                signal: controller.signal,
-              })
-              .catch(() => null),
+            fetchAlumniDirectory(controller.signal, forceRefresh),
+            fetchAlumniStatistik(controller.signal, forceRefresh).catch(
+              () => null,
+            ),
           ]);
           if (!controller.signal.aborted) {
             setRawAlumniList(dirResult.items);
