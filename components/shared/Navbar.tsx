@@ -42,7 +42,13 @@ function NavbarContent() {
 
   const isHome = pathname === "/";
   const isTeam = pathname === "/tim-pengembang";
+  const isKelolaAkun = pathname.startsWith("/admin/kelola-akun");
   const isProfile = pathname === "/profile";
+  const isAdminUser =
+    showLoggedIn &&
+    (currentUser.role === "admin" ||
+      Boolean(currentUser.schoolStaff) ||
+      authUser?.backendRole === "administrator");
 
   // Menutup dropdown profile saat klik di luar area
   useEffect(() => {
@@ -167,6 +173,14 @@ function NavbarContent() {
             >
               Tim Pengembang
             </Link>
+            {isAdminUser && (
+              <Link
+                href="/admin/kelola-akun"
+                className={`transition-colors ${isKelolaAkun ? "text-[#5F089E] font-semibold" : "hover:text-[#5F089E]"}`}
+              >
+                Kelola Akun
+              </Link>
+            )}
           </nav>
 
           {/* Sudut Kanan Atas: Hanya Menampilkan Foto/Inisial Saja */}
@@ -341,6 +355,16 @@ function NavbarContent() {
             >
               Tim Pengembang
             </Link>
+            {isAdminUser && (
+              <Link
+                href="/admin/kelola-akun"
+                onClick={() => setMobileMenuOpen(false)}
+                className={`px-3 py-2 rounded-lg transition-colors ${isKelolaAkun ? "text-purple-700 font-semibold bg-purple-50" : "hover:bg-purple-50"
+                  }`}
+              >
+                Kelola Akun
+              </Link>
+            )}
           </div>
 
           {!showLoggedIn && (
