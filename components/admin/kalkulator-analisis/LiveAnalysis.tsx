@@ -218,6 +218,12 @@ function HasilKartu({ hasil }: { hasil: HasilRasionalisasi }) {
   if (namaMapel) {
     rincian.push(["Mata pelajaran pendukung", namaMapel]);
   }
+  for (const mapel of hasil.rincianMapelPendukung ?? []) {
+    const perSemester = [1, 2, 3, 4, 5]
+      .map((semester) => format(mapel.nilai_per_semester[String(semester)] ?? null))
+      .join(" · ");
+    rincian.push([`Nilai ${mapel.nama_mapel} (sem 1–5)`, `${perSemester} — rata-rata ${format(mapel.rata_rata)}`]);
+  }
   if (hasil.ambang) {
     const { rataRata, minimum, sampel } = hasil.ambang;
     rincian.push(["Rata-rata lolos", format(rataRata)], ["Minimum lolos", format(minimum)], [
