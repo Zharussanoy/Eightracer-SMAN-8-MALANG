@@ -176,16 +176,15 @@ function AlumniPageContent() {
 
   // Validasi tab jika role berubah dan pengguna berada di formulir yang tidak diizinkan
   useEffect(() => {
-    if (
-      activeTab === "Formulir Pendataan" &&
-      currentRole !== "alumni" &&
-      currentRole !== "admin" &&
-      currentRole !== "siswa"
-    ) {
+    const canAccessPendataan =
+      currentRole === "alumni" ||
+      currentRole === "admin" ||
+      (currentUser.role === "siswa" && currentUser.isActive === false);
+    if (activeTab === "Formulir Pendataan" && !canAccessPendataan) {
       const timer = setTimeout(() => setActiveTab("Ringkasan"), 0);
       return () => clearTimeout(timer);
     }
-  }, [currentRole, activeTab]);
+  }, [currentRole, currentUser.role, currentUser.isActive, activeTab]);
 
   // Handlers untuk seleksi baris (khusus admin)
   const handleSelectAll = () => {
@@ -275,6 +274,11 @@ function AlumniPageContent() {
           role={currentRole}
           canViewStrategyTab={canViewStrategyTab}
           showAnalysisCalculator={showAnalysisCalculator}
+          canViewFormTab={
+            currentRole === "alumni" ||
+            currentRole === "admin" ||
+            (currentUser.role === "siswa" && currentUser.isActive === false)
+          }
         />
 
         {/* Konten Tab 1: Ringkasan */}

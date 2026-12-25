@@ -115,14 +115,16 @@ function toUserProfile(user: AuthUser): UserProfile {
     const p = user.profil ?? {};
     const initials = (p.inisial || user.nama_lengkap?.slice(0, 2) || "US").toUpperCase();
     const avatar = p.foto_profil_url || avatarDataUri(initials);
-    const base = { id: `api-${user.id}`, name: user.nama_lengkap || user.username, avatar };
+    const rawActive = (user as { is_active?: boolean | number | string | null }).is_active;
+    const isActive = rawActive !== false && rawActive !== 0 && rawActive !== "0";
+    const base = { id: `api-${user.id}`, name: user.nama_lengkap || user.username, avatar, isActive };
 
     if (user.role === "siswa") {
         return {
             ...base,
             email: p.email || "",
             role: "siswa",
-            statusSiswa: "aktif",
+            statusSiswa: isActive ? "aktif" : "lulus",
             nisn: p.nisn || undefined,
             kelas: p.kelas || undefined,
         };

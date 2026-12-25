@@ -11,6 +11,7 @@ interface AdminTabNavProps {
   role?: AdminRole | B3Role;
   canViewStrategyTab: boolean;
   showAnalysisCalculator?: boolean;
+  canViewFormTab?: boolean;
 }
 
 export default function AdminTabNav({
@@ -21,10 +22,11 @@ export default function AdminTabNav({
   role = "admin",
   canViewStrategyTab,
   showAnalysisCalculator = false,
+  canViewFormTab: canViewFormTabProp,
 }: AdminTabNavProps) {
-  // Tab Formulir Pendataan hanya muncul jika role pengguna adalah Alumni atau Admin, siswa
+  // Tab Formulir Pendataan hanya muncul jika role pengguna adalah Alumni atau Admin
   const canViewFormTab =
-    role === "alumni" || role === "admin" || role === "siswa";
+    canViewFormTabProp ?? (role === "alumni" || role === "admin");
   const isCalculatorTabActive = activeTab === "AI Strategi Jurusan";
 
   return (
