@@ -305,7 +305,9 @@ export default function KelolaAkunPage() {
           : `Berhasil mengubah status ${count} akun menjadi ${label}.`,
       );
     } catch {
-      setToastMessage("Gagal mengubah status akun terpilih. Silakan coba lagi.");
+      setToastMessage(
+        "Gagal mengubah status akun terpilih. Silakan coba lagi.",
+      );
     } finally {
       setIsBulkSubmitting(false);
     }
@@ -389,9 +391,7 @@ export default function KelolaAkunPage() {
           isActive,
         });
         setAccounts((prev) =>
-          prev.map((item) =>
-            item.id === editingAccount.id ? res.item : item,
-          ),
+          prev.map((item) => (item.id === editingAccount.id ? res.item : item)),
         );
         setToastMessage(
           res.fromFallback
@@ -408,6 +408,12 @@ export default function KelolaAkunPage() {
         setAccounts((prev) => [res.item, ...prev]);
       }
       setIsModalOpen(false);
+    } catch (error) {
+      setFormError(
+        error instanceof Error
+          ? error.message
+          : "Perubahan akun gagal disimpan.",
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -646,8 +652,9 @@ export default function KelolaAkunPage() {
                     return (
                       <tr
                         key={acc.id}
-                        className={`hover:bg-purple-50/30 transition-colors ${isSelected ? "bg-purple-50/20" : ""
-                          }`}
+                        className={`hover:bg-purple-50/30 transition-colors ${
+                          isSelected ? "bg-purple-50/20" : ""
+                        }`}
                       >
                         <td className="py-3.5 px-4 text-center">
                           <input
@@ -765,10 +772,11 @@ export default function KelolaAkunPage() {
                     key={page}
                     type="button"
                     onClick={() => setCurrentPage(page)}
-                    className={`w-7 h-7 rounded-lg font-bold text-xs flex items-center justify-center transition-colors cursor-pointer ${page === safeCurrentPage
-                      ? "bg-[#5F089E] text-white shadow-2xs"
-                      : "hover:bg-slate-200 text-slate-600"
-                      }`}
+                    className={`w-7 h-7 rounded-lg font-bold text-xs flex items-center justify-center transition-colors cursor-pointer ${
+                      page === safeCurrentPage
+                        ? "bg-[#5F089E] text-white shadow-2xs"
+                        : "hover:bg-slate-200 text-slate-600"
+                    }`}
                   >
                     {page}
                   </button>
@@ -795,9 +803,7 @@ export default function KelolaAkunPage() {
           <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden border border-slate-100">
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
               <h3 className="text-base font-bold text-slate-900">
-                {editingAccount
-                  ? "Edit Akun Pengguna"
-                  : "Tambah Akun Pengguna"}
+                {editingAccount ? "Edit Akun Pengguna" : "Tambah Akun Pengguna"}
               </h3>
               <button
                 type="button"
@@ -949,7 +955,8 @@ export default function KelolaAkunPage() {
                 <span className="font-bold text-[#5F089E]">
                   Angkatan {angkatanFilter}
                 </span>{" "}
-                menjadi <span className="font-bold text-slate-900">Alumni</span>?
+                menjadi <span className="font-bold text-slate-900">Alumni</span>
+                ?
               </p>
 
               <div className="flex items-center justify-end gap-2.5">

@@ -1,4 +1,4 @@
-import { api } from "@/lib/api";
+import { api, isApiConfigured } from "@/lib/api";
 
 export type AccountRole = "Alumni" | "Siswa" | "Guru" | "Admin";
 
@@ -25,10 +25,31 @@ interface ApiUserRecord {
   nisn?: string | null;
   nik?: string | null;
   nisn_nik?: string | null;
+  nip?: string | null;
+
   nama?: string | null;
   name?: string | null;
+  full_name?: string | null;
+  nama_lengkap?: string | null;
+
   angkatan?: string | number | null;
-  siswa?: { tahun_lulus?: string | number | null } | null;
+
+  siswa?: {
+    nisn?: string | null;
+    nama_lengkap?: string | null;
+    tahun_lulus?: string | number | null;
+  } | null;
+
+  guru?: {
+    nip?: string | null;
+    nama_lengkap?: string | null;
+  } | null;
+
+  administrator?: {
+    nip?: string | null;
+    nama_lengkap?: string | null;
+  } | null;
+
   role?: string | null;
   is_active?: boolean | number | null;
 }
@@ -41,6 +62,12 @@ interface LaravelPaginator<T> {
   total?: number;
   from?: number | null;
   to?: number | null;
+}
+
+interface ApiUserResponse {
+  status?: string;
+  message?: string;
+  data?: ApiUserRecord;
 }
 
 interface ApiUserListResponse {
@@ -138,13 +165,47 @@ export function extractYear(value?: string | number | null): string {
 
 function mapApiUserToAccount(record: ApiUserRecord): AdminAccountItem {
   const role = normalizeRole(record.role);
-  const year = extractYear(record.angkatan ?? record.siswa?.tahun_lulus ?? null);
+
+  const nama = (
+    record.nama ??
+    record.siswa?.nama_lengkap ??
+    record.guru?.nama_lengkap ??
+    record.administrator?.nama_lengkap ??
+    record.nama_lengkap ??
+    record.full_name ??
+    record.name ??
+    ""
+  ).trim();
+
+  let nisnNik = "";
+
+  if (role === "Siswa" || role === "Alumni") {
+    nisnNik = (
+      record.siswa?.nisn ??
+      record.nisn_nik ??
+      record.nisn ??
+      record.nik ??
+      ""
+    ).trim();
+  } else if (role === "Guru") {
+    nisnNik = (record.guru?.nip ?? record.nisn_nik ?? record.nip ?? "").trim();
+  } else {
+    nisnNik = (
+      record.administrator?.nip ??
+      record.nisn_nik ??
+      record.nik ??
+      ""
+    ).trim();
+  }
+
+  const year = extractYear(
+    record.angkatan ?? record.siswa?.tahun_lulus ?? null,
+  );
+
   return {
     id: String(record.id),
-    nisnNik:
-      (record.username ?? record.nisn_nik ?? record.nisn ?? record.nik ?? "")
-        .trim() || "-",
-    nama: (record.nama ?? record.name ?? "").trim() || "-",
+    nisnNik: nisnNik || "-",
+    nama: nama || "-",
     angkatan: role === "Siswa" || role === "Alumni" ? year : "-",
     role,
     isActive: record.is_active === undefined ? true : Boolean(record.is_active),
@@ -154,7 +215,7 @@ function mapApiUserToAccount(record: ApiUserRecord): AdminAccountItem {
 export async function fetchAdminAccounts(
   params: FetchAdminAccountsParams = {},
 ): Promise<FetchAdminAccountsResult> {
-  if (!process.env.NEXT_PUBLIC_API_URL) {
+  if (!isApiConfigured()) {
     return {
       items: FALLBACK_ACCOUNTS,
       total: FALLBACK_ACCOUNTS.length,
@@ -215,7 +276,8 @@ export async function createAdminAccount(
     nisn_nik: payload.nisnNik.trim(),
     nama: payload.nama.trim(),
     angkatan: payload.role === "Siswa" ? payload.angkatan.trim() : null,
-    role: payload.role === "Admin" ? "administrator" : payload.role.toLowerCase(),
+    role:
+      payload.role === "Admin" ? "administrator" : payload.role.toLowerCase(),
     is_active: payload.isActive ?? true,
   };
 
@@ -250,29 +312,47 @@ export async function updateAdminAccount(
     nisn_nik: payload.nisnNik.trim(),
     nama: payload.nama.trim(),
     angkatan: payload.role === "Siswa" ? payload.angkatan.trim() : null,
-    role: payload.role === "Admin" ? "administrator" : payload.role.toLowerCase(),
+    role:
+      payload.role === "Admin" ? "administrator" : payload.role.toLowerCase(),
     is_active: payload.isActive ?? true,
   };
 
-  if (process.env.NEXT_PUBLIC_API_URL && !id.startsWith("acc-")) {
-    try {
-      const updated = await api.put<ApiUserRecord>(`/v1/admin/users/${id}`, body);
-      return { item: mapApiUserToAccount(updated), fromFallback: false };
-    } catch {
-      // Fallback to local state when backend endpoint is not yet available
-    }
+  // ID acc-* merupakan akun simulasi, bukan data database.
+  if (id.startsWith("acc-")) {
+    return {
+      item: {
+        id,
+        nisnNik: payload.nisnNik.trim(),
+        nama: payload.nama.trim(),
+        angkatan:
+          payload.role === "Siswa" ? payload.angkatan.trim() || "-" : "-",
+        role: payload.role,
+        isActive: payload.isActive ?? true,
+      },
+      fromFallback: true,
+    };
+  }
+
+  if (!process.env.NEXT_PUBLIC_API_URL) {
+    throw new Error(
+      "Konfigurasi API belum tersedia. Perubahan akun tidak dapat disimpan.",
+    );
+  }
+
+  // Kirim perubahan ke Laravel.
+  const response = await api.put<ApiUserResponse>(
+    `/v1/admin/users/${id}`,
+    body,
+  );
+
+  // Laravel mengembalikan objek pengguna di dalam properti data.
+  if (!response?.data || response.status !== "success") {
+    throw new Error(response?.message || "Respons pembaruan akun tidak valid.");
   }
 
   return {
-    item: {
-      id,
-      nisnNik: payload.nisnNik.trim(),
-      nama: payload.nama.trim(),
-      angkatan: payload.role === "Siswa" ? payload.angkatan.trim() || "-" : "-",
-      role: payload.role,
-      isActive: true,
-    },
-    fromFallback: true,
+    item: mapApiUserToAccount(response.data),
+    fromFallback: false,
   };
 }
 
